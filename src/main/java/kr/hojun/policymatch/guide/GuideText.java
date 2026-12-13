@@ -91,7 +91,7 @@ public final class GuideText {
         return s.substring(start, end);
     }
 
-    private static boolean isPythonSpace(char c) {
+    static boolean isPythonSpace(char c) {
         return Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\u0085';
     }
 
