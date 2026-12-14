@@ -20,7 +20,7 @@ import java.util.Map;
 public final class GuidePrompts {
 
     /** 프롬프트 판 번호. 프롬프트 · 스키마 파일을 고치면 올린다. */
-    public static final String VERSION = "2026-12-12.1";
+    public static final String VERSION = "2026-12-14.1";
 
     private static final String DIR = "/guide/";
 

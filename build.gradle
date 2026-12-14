@@ -78,6 +78,7 @@ tasks.named('test') {
 // 유료 호출이라 ./gradlew test · CI 에서는 돌지 않는다. 키는 로컬 .env 의 GEMINI_API_KEY.
 //   1건 확인:  ./gradlew guidePilot -Psmoke
 //   전체:      ./gradlew guidePilot              (모델 바꾸기: -Pmodels=gemini-3.1-flash-lite)
+//   정답만:    ./gradlew guidePilot -Pgold -Pout=docs/guide-pilot/v2-2026-12-14   (이전 결과를 덮어쓰지 않음)
 tasks.register('guidePilot', JavaExec) {
 	group = 'verification'
 	description = 'Gemini 파일럿 (유료 호출)'
@@ -87,5 +88,12 @@ tasks.register('guidePilot', JavaExec) {
 	systemProperty 'pilot.smoke', project.hasProperty('smoke') ? 'true' : 'false'
 	if (project.hasProperty('models')) {
 		systemProperty 'pilot.models', project.property('models')
+	}
+	// 12/14 프롬프트 v2 재파일럿: ./gradlew guidePilot -Pgold -Pout=docs/guide-pilot/v2-2026-12-14
+	if (project.hasProperty('gold')) {
+		systemProperty 'pilot.gold-only', 'true'
+	}
+	if (project.hasProperty('out')) {
+		systemProperty 'pilot.out', project.property('out')
 	}
 }

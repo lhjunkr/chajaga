@@ -30,12 +30,15 @@ D-040 판정 (12/13 본인 결정: 위험도별 2단계 · 표본 부족은 원�
 D-043 선택 순서: 지어냄 합계 적은 쪽 → D-040 통과 칸 수 많은 쪽 → 전체 정밀도 높은 쪽 → 전체 1회 배치 비용 낮은 쪽
 
 사용: python3 scripts/guide-score.py            (채점)
+      python3 scripts/guide-score.py --pilot-dir docs/guide-pilot/v2-2026-12-14 --out docs/guide-score/v2-2026-12-14
+                                                  (12/14 프롬프트 v2 재파일럿 — 같은 기준 · 같은 채점기, 결과만 다른 폴더)
       python3 scripts/guide-score.py --self-test (정답을 정답으로 채점하면 100% · 일부러 틀리게 한 경우가 잡히는지)
 """
 import copy
 import importlib.util
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -114,6 +117,7 @@ def numbers_conflict(a, g):
 
 
 ADJUDICATION = OUT_DIR / "adjudication-2026-12-13.tsv"
+EXTRA_ADJUDICATION = []   # --out 폴더의 adjudication.tsv (재파일럿에서 새로 나온 문구만, 같은 기준)
 ADJ = {}    # (id, 칸, AI 문구(공백 제거), 정답 문구(공백 제거)) → '같은 뜻' | '같은 항목'
 
 
@@ -125,12 +129,13 @@ def load_adjudication():
       같은 항목  같은 사실을 원문의 다른 문장에서 근거로 들었거나, 정답 근거가 값보다 좁아서 위치가 안 겹침.
     이유는 표에 적는다. 표는 docs/guide-score/adjudication-2026-12-13.tsv"""
     ADJ.clear()
-    if not ADJUDICATION.exists():
-        return
-    for line in ADJUDICATION.read_text(encoding="utf-8").splitlines()[1:]:
-        if line.strip():
-            c = line.split("\t")
-            ADJ[(int(c[0]), c[2], gold.squeeze(c[3]), gold.squeeze(c[4]))] = c[5]
+    for path in [ADJUDICATION] + EXTRA_ADJUDICATION:
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+            if line.strip():
+                c = line.split("\t")
+                ADJ[(int(c[0]), c[2], gold.squeeze(c[3]), gold.squeeze(c[4]))] = c[5]
 
 
 def judge_single(unit, a, g):
@@ -370,7 +375,41 @@ def table(res, view):
     return lines
 
 
+def configure(argv):
+    """--pilot-dir · --out 으로 입력 · 출력 폴더만 바꾼다. 채점 정의 · 기준값(RULE · MIN_SAMPLE)은 그대로."""
+    global OUT_DIR, REPORT
+    def opt(name):
+        return argv[argv.index(name) + 1] if name in argv else None
+    pilot_dir = opt("--pilot-dir")
+    out = opt("--out")
+    if pilot_dir:
+        val.PILOT_DIR = ROOT / pilot_dir
+    if out:
+        OUT_DIR = ROOT / out
+        REPORT = OUT_DIR / "report.md"
+        EXTRA_ADJUDICATION.append(OUT_DIR / "adjudication.tsv")
+    # 비용(4순위): 입력 폴더 summary.txt 의 '1회 표준 $x' — 12/14 결정으로 전체 배치는 동기 호출(표준 가격)
+    summary = val.PILOT_DIR / "summary.txt"
+    if pilot_dir and summary.exists():
+        model = None
+        for line in summary.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"== (\S+) ==", line)
+            if m:
+                model = m.group(1)
+            m = re.search(r"1회 표준 \$([0-9.]+)", line)
+            if m and model:
+                BATCH_COST[model] = float(m.group(1))
+
+
+def prompt_version():
+    try:
+        return json.loads((val.PILOT_DIR / f"{val.MODELS[0]}.json").read_text(encoding="utf-8")).get("prompt_version", "?")
+    except FileNotFoundError:
+        return "?"
+
+
 def main():
+    configure(sys.argv)
     data = json.loads(val.GOLD.read_text(encoding="utf-8"))
     golds = [g for g in data["policies"] if g["set"] == "gold"]
     raws = val.read_raws()
@@ -401,12 +440,13 @@ def main():
     ranked = sorted(summary, key=lambda x: (x[1], -x[2], -(x[3] or 0), x[4]))
     pick = ranked[0][0]
 
-    L = ["# 정답 세트 채점 — 칸별 정확도 · D-040 표시 기준 · D-043 모델 선택 (2026-12-13)", "",
+    pv = prompt_version()
+    L = [f"# 정답 세트 채점 — 칸별 정확도 · D-040 표시 기준 · D-043 모델 선택 (프롬프트 판 `{pv}`)", "",
          "> 자동 생성 파일 — `python3 scripts/guide-score.py`. 채점 정의 · 기준은 [`README.md`](README.md) · `docs/decisions.md` D-040.", "",
-         f"- 입력: 정답 {len(golds)}개(`docs/guide-gold/gold-2026-12-11.json`) · 파일럿 추출(`docs/guide-pilot/{{모델}}.json`, 프롬프트 판 `2026-12-12.1`)",
+         f"- 입력: 정답 {len(golds)}개(`docs/guide-gold/gold-2026-12-11.json`) · 파일럿 추출(`{val.PILOT_DIR.relative_to(ROOT)}/{{모델}}.json`, 프롬프트 판 `{pv}`)",
          "- '검증기 후' 표가 D-040 판정의 기준이다(검증기를 통과한 칸만 화면에 나간다고 본다).", "",
          "## D-043 모델 선택", "",
-         "| 모델 | 지어냄 합계 | D-040 통과 칸 | 전체 정밀도 | 전체 1회 배치 비용 |", "|---|---|---|---|---|"]
+         "| 모델 | 지어냄 합계 | D-040 통과 칸 | 전체 정밀도 | 전체 1회 비용 |", "|---|---|---|---|---|"]
     for m, fab, n_on, prec, cost, ok, shown in summary:
         L.append(f"| `{m}` | {fab} | {n_on}/13 | {pct(prec)} ({ok}/{shown}) | ${cost:.2f} |")
     L += ["", f"→ **선택: `{pick}`** (순서: 지어냄 합계 → 통과 칸 수 → 전체 정밀도 → 비용)", ""]
@@ -427,7 +467,7 @@ def main():
           "- 지어냄 = 정답이 '없음'인 칸에 어느 칸의 정답과도 겹치지 않는 항목을 낸 정책 수.",
           "- 항목별 판정: `items-{모델}.tsv` (검증기 후 기준, 정답 · 오답 · 누락 · 칸 다름 · 근거 밖 · 지어냄)."]
     REPORT.write_text("\n".join(L) + "\n", encoding="utf-8")
-    console = [f"{m}: 지어냄 {fab} · D-040 통과 {n_on}/13 · 전체 정밀도 {pct(prec)} ({ok}/{shown}) · 배치 ${cost:.2f}"
+    console = [f"{m}: 지어냄 {fab} · D-040 통과 {n_on}/13 · 전체 정밀도 {pct(prec)} ({ok}/{shown}) · 비용 ${cost:.2f}"
                for m, fab, n_on, prec, cost, ok, shown in summary]
     console.append(f"D-043 선택: {pick}")
     for m in val.MODELS:
