@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -87,8 +88,16 @@ public class GuideStore {
                 new DocumentDictionary.Entry(rs.getString(1), Pattern.compile(rs.getString(2), Pattern.UNICODE_CHARACTER_CLASS)));
     }
 
-    /** 정책 1건의 가이드를 통째로 바꾼다. 칸 · 서류 행은 지우고 다시 넣는다(새 추출이면 이전 검수 · 신고는 맞지 않음). */
-    @Transactional
+    /**
+     * 정책 1건의 가이드를 통째로 바꾼다. 칸 · 서류 행은 지우고 다시 넣는다(새 추출이면 이전 검수 · 신고는 맞지 않음).
+     *
+     * 격리 수준 READ COMMITTED (12/14 운영 시험 5건 중 1건 교착 → 수정):
+     * 기본값 REPEATABLE READ 에서는 없는 행을 지우는 DELETE 도 그 자리의 '빈 구간'을 잠근다(갭 락).
+     * 새 가이드는 id 가 모두 맨 끝이라 스레드 여러 개가 같은 빈 구간을 잠근 채 서로의 INSERT 를 기다려 교착이 난다.
+     * READ COMMITTED 는 갭 락을 쓰지 않는다. 이 트랜잭션은 자기가 쓴 행만 다시 읽으므로 읽기 일관성 차이는 영향이 없다.
+     * 그래도 남는 드문 교착은 GuideGenerator 가 다시 시도한다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void save(GuideRecord r) {
         jdbc.update(UPSERT_GUIDE, r.policyId(), r.sourceHash(), r.status(), cut(r.failReason(), 200), r.model(),
                 cut(r.modelVersion(), 80), r.promptVersion(), r.rawOutput(), r.promptTokens(), r.outputTokens(),

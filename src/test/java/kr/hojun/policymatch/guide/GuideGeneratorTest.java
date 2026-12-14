@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -185,6 +186,22 @@ class GuideGeneratorTest {
     }
 
     @Test
+    void 저장이_DB_교착으로_실패하면_다시_저장하고_AI는_다시_부르지_않는다() {
+        AtomicInteger calls = new AtomicInteger();
+        FakeStore store = new FakeStore(targets(1), Map.of());
+        store.failSaves = 2;   // 12/14 운영 시험에서 난 'Deadlock found when trying to get lock' 과 같은 예외
+        GuideGenerator.Summary s = generator(req -> {
+            calls.incrementAndGet();
+            return ok(OK_JSON);
+        }, store, 1, 30).runNow(null, 0, false);
+
+        assertEquals(1, s.counts().ready());
+        assertEquals(0, s.counts().failed());
+        assertEquals(1, calls.get());
+        assertEquals(1, store.saved.size());
+    }
+
+    @Test
     void 키가_없으면_시작하지_않는다() {
         GuideModel off = new GuideModel() {
             @Override
@@ -204,6 +221,7 @@ class GuideGeneratorTest {
     /** DB 없는 가짜 저장소. 저장한 가이드를 목록에 모은다. */
     static final class FakeStore extends GuideStore {
         final List<GuideRecord> saved = Collections.synchronizedList(new ArrayList<>());
+        int failSaves;
         private final List<GuideTarget> targets;
         private final Map<Long, Existing> existing;
 
@@ -229,7 +247,11 @@ class GuideGeneratorTest {
         }
 
         @Override
-        public void save(GuideRecord r) {
+        public synchronized void save(GuideRecord r) {
+            if (failSaves > 0) {
+                failSaves--;
+                throw new CannotAcquireLockException("Deadlock found when trying to get lock; try restarting transaction");
+            }
             saved.add(r);
         }
 
