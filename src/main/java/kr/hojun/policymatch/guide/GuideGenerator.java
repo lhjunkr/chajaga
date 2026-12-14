@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -44,6 +45,7 @@ public class GuideGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(GuideGenerator.class);
     private static final int MAX_ATTEMPTS = 3;
+    private static final int SAVE_ATTEMPTS = 3;
 
     private final GuideModel model;
     private final GuideStore store;
@@ -167,8 +169,8 @@ public class GuideGenerator {
         String status = pr.stopped.get() ? "STOPPED" : "DONE";
         String note = pr.stopped.get() ? "API 실패가 연달아 " + stopAfterFailures + "건 — 남은 정책을 부르지 않음(키 · 결제 · 한도 확인)" : null;
         store.finishRun(p.runId, status, c, cost, note);
-        log.info("가이드 배치 #{} {} — READY {} · 실패 {} · 건너뜀 {} · 토큰 입력 {} · 출력 {} · 약 ${}", p.runId, status,
-                c.ready(), c.failed(), c.skipped(), c.promptTokens(), c.outputTokens(), cost);
+        log.info("가이드 배치 #{} {} — READY {} · 실패 {} · 건너뜀 {} · 저장 재시도 {} · 토큰 입력 {} · 출력 {} · 약 ${}", p.runId,
+                status, c.ready(), c.failed(), c.skipped(), pr.saveRetries.get(), c.promptTokens(), c.outputTokens(), cost);
         return new Summary(p.runId, status, p.targets.size(), c, cost);
     }
 
@@ -240,8 +242,20 @@ public class GuideGenerator {
                 p.runId, LocalDateTime.now(), List.of(), List.of());
     }
 
+    /** 저장. DB 교착 · 잠금 대기 초과는 같은 내용으로 3번까지 다시 저장한다(이미 낸 AI 호출 비용을 버리지 않으려고). */
     private void save(GuideRecord r, Progress pr) {
-        store.save(r);
+        for (int attempt = 1; ; attempt++) {
+            try {
+                store.save(r);
+                break;
+            } catch (PessimisticLockingFailureException e) {
+                if (attempt >= SAVE_ATTEMPTS) {
+                    throw e;
+                }
+                pr.saveRetries.incrementAndGet();
+                sleep(50L * attempt + (long) (Math.random() * 100));
+            }
+        }
         if ("READY".equals(r.status())) {
             pr.ready.incrementAndGet();
         } else {
@@ -343,6 +357,7 @@ public class GuideGenerator {
         final AtomicInteger ready = new AtomicInteger();
         final AtomicInteger failed = new AtomicInteger();
         final AtomicInteger apiFailStreak = new AtomicInteger();
+        final AtomicInteger saveRetries = new AtomicInteger();
         final AtomicLong promptTokens = new AtomicLong();
         final AtomicLong outputTokens = new AtomicLong();
         final AtomicBoolean stopped = new AtomicBoolean(false);
