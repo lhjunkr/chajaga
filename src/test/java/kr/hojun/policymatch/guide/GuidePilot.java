@@ -40,7 +40,10 @@ public final class GuidePilot {
     static final Path GOLD_RAW = Path.of("docs/guide-gold/raw-2026-12-11.jsonl");
     static final Path EXTRA_RAW = Path.of("docs/guide-pilot/raw-extra-2026-12-12.jsonl");
     static final Path POPULATION = Path.of("docs/guide-pilot/population-2026-12-12.tsv");
-    static final Path OUT_DIR = Path.of("docs/guide-pilot");
+    /** 출력 폴더. 12/14 프롬프트 v2 재파일럿처럼 이전 결과를 남겨야 하면 -Pout=docs/guide-pilot/v2-2026-12-14 */
+    static final Path OUT_DIR = Path.of(System.getProperty("pilot.out", "docs/guide-pilot"));
+    /** -Pgold: 정답 20개만(추가 10개 제외) — 프롬프트를 고친 뒤 채점용 재파일럿 */
+    static final boolean GOLD_ONLY = Boolean.parseBoolean(System.getProperty("pilot.gold-only", "false"));
     static final long EXAMPLE_ID = 5210;   // 정답 작성 예시 — 채점 대상이 아니므로 파일럿에서 뺀다
 
     /** 100만 토큰당 달러 [표준 입력, 표준 출력, 배치 입력, 배치 출력]. 출처: https://ai.google.dev/gemini-api/docs/pricing (2026-12-12 확인) */
@@ -98,7 +101,9 @@ public final class GuidePilot {
     void run(List<String> models) throws IOException {
         List<Item> items = new ArrayList<>();
         RawSnapshot.read(GOLD_RAW, mapper).stream().filter(r -> r.id() != EXAMPLE_ID).forEach(r -> items.add(new Item(r, "gold")));
-        if (Files.exists(EXTRA_RAW)) {
+        if (GOLD_ONLY) {
+            System.out.println("[정답만] 정답 " + items.size() + "개만 돌립니다 → " + OUT_DIR);
+        } else if (Files.exists(EXTRA_RAW)) {
             RawSnapshot.read(EXTRA_RAW, mapper).forEach(r -> items.add(new Item(r, "extra")));
         } else {
             System.out.println("[주의] " + EXTRA_RAW + " 가 없어 정답 20개만 돌립니다 (scripts/guide-pilot-export.sh 먼저)");
@@ -130,7 +135,8 @@ public final class GuidePilot {
             doc.put("model_version", modelVersion);
             doc.put("prompt_version", GuidePrompts.VERSION);
             doc.put("run_at", runAt);
-            doc.put("inputs", List.of(GOLD_RAW.toString() + " (5210 제외)", EXTRA_RAW.toString()));
+            doc.put("inputs", GOLD_ONLY ? List.of(GOLD_RAW.toString() + " (5210 제외)")
+                    : List.of(GOLD_RAW.toString() + " (5210 제외)", EXTRA_RAW.toString()));
             doc.put("policies", policies);
             Files.writeString(OUT_DIR.resolve(model + ".json"), mapper.writeValueAsString(doc) + "\n", StandardCharsets.UTF_8);
         }

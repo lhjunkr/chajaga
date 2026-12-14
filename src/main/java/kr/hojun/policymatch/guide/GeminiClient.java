@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  *  6. 공개 원문만 보낸다. 사용자 입력은 이 클래스로 들어올 길이 없다(GuideInput 이 policy 칼럼만 묶음, D-041 ②).
  */
 @Component
-public class GeminiClient {
+public class GeminiClient implements GuideModel {
 
     private static final int MAX_ERROR_MESSAGE = 300;
 
@@ -53,10 +53,12 @@ public class GeminiClient {
         this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
+    @Override
     public boolean enabled() {
         return !apiKey.isEmpty();
     }
 
+    @Override
     public GeminiResult generate(GeminiRequest request) {
         if (!enabled()) {
             throw new IllegalStateException("Gemini 설정(guide.gemini.api-key)이 없습니다.");

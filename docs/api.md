@@ -41,6 +41,8 @@
 | `GET` | `/api/v1/admin/subscriptions` | 알림 구독 상태별 줄 수 `{active, pending}` — 주소는 보여 주지 않음 (ADMIN) |
 | `POST` | `/api/v1/admin/subscriptions/digest` | 주간 요약을 지금 한 번 실행(예약과 같은 규칙: 마지막 처리 뒤 7일 지난 구독만). `?force=true`는 7일 조건 없이 — 시험용, 실제로 발송됨 (ADMIN) |
 | `GET` | `/api/v1/admin/usage?days=7` | 사용 지표 날짜별 합계 — 검색(시도별) · 0건 검색 · 탭 · 신청처 이동(정책별) · 뺀 요청 (ADMIN) |
+| `POST` | `/api/v1/admin/guide/generate` | 신청 완주 가이드 AI 생성(유료 Gemini 호출) — 대상은 활성 · 숨김 아님 · 청소년 전용 제외. 바로 `202 {runId, targets}` 후 백그라운드 실행. `?limit=5` 시험 · `?source=youth` 출처 하나 · `?force=true` 같은 원문 · 같은 판이어도 다시. 같은 원문 · 모델 · 프롬프트 판의 READY 는 건너뜀(이어 하기). 실행 중이면 `409`, 키가 없으면 `503` (ADMIN, D-044) |
+| `GET` | `/api/v1/admin/guide/runs/latest` · `/guide/summary` | 마지막 가이드 실행의 진행(100건마다 갱신) · 토큰 · 비용 추정 / 가이드 상태별 수 · 칸별 판정 수 (ADMIN) |
 
 **ADMIN** = 스프링 시큐리티의 `ADMIN` 역할(D-036). 두 가지로 얻습니다. ① 관리자 화면: 카카오 로그인 + 회원번호가 `ADMIN_KAKAO_MEMBER_NOS`에 있음(`POST`는 `X-CSRF-TOKEN` 헤더 필요, 화면이 알아서 실음) ② 스크립트 · curl: `X-Admin-Token: <ADMIN_TOKEN 값>` 헤더 — 그 요청만 ADMIN이고 세션 · 쿠키를 만들지 않습니다. 비로그인 `401`, 일반 회원 `403`, 틀린 토큰 `401`.
 
