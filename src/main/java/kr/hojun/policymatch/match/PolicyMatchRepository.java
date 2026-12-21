@@ -139,7 +139,7 @@ public class PolicyMatchRepository {
             """;
 
     /** 원본에 나이 칸이 있는 출처. 이 출처들만 "나이 무관"이라고 말할 수 있다. */
-    static final List<String> AGE_SOURCES = List.of(Source.YOUTH.code(), Source.KSTARTUP.code());
+    public static final List<String> AGE_SOURCES = List.of(Source.YOUTH.code(), Source.KSTARTUP.code());
 
     private final NamedParameterJdbcTemplate jdbc;
     private final CategoryCatalog catalog;

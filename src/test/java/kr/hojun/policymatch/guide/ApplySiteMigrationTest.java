@@ -28,12 +28,8 @@ class ApplySiteMigrationTest {
 
     static final Path TSV = Path.of("docs/guide-dictionary/apply-sites.tsv");
 
-    static final String RESOLVE = """
-            SELECT s.code FROM apply_site_domain d JOIN apply_site s ON s.id = d.site_id
-            WHERE ? = d.domain OR ? LIKE CONCAT('%.', d.domain)
-            ORDER BY CHAR_LENGTH(d.domain) DESC LIMIT 1""";
-
     @Autowired JdbcTemplate jdbc;
+    @Autowired ApplySiteStore store;
 
     record Site(String role, Set<String> domains, boolean reviewed) {
     }
@@ -86,12 +82,12 @@ class ApplySiteMigrationTest {
         cases.put("www.gov.kr", "gov24");
         cases.put("plus.gov.kr", "gov24");
         cases.put("apply.lh.or.kr", "lh");
-        cases.forEach((host, site) -> assertEquals(site, jdbc.queryForObject(RESOLVE, String.class, host, host), host));
+        cases.forEach((host, site) -> assertEquals(site, store.resolve(host).orElseThrow().code(), host));
     }
 
     @Test
     void 맞는_사이트가_없으면_빈_결과() {
-        assertTrue(jdbc.queryForList(RESOLVE, String.class, "example.com", "example.com").isEmpty());
-        assertTrue(jdbc.queryForList(RESOLVE, String.class, "www.lh.or.kr", "www.lh.or.kr").isEmpty());
+        assertTrue(store.resolve("example.com").isEmpty());
+        assertTrue(store.resolve("www.lh.or.kr").isEmpty());
     }
 }

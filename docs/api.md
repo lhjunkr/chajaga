@@ -10,6 +10,7 @@
 | `GET` | `/api/v1/categories` | 분야 탭 · 세부 칩 목록 |
 | `GET` | `/api/v1/data-status` | 정책 정보 기준 시각 (마지막으로 성공한 수집의 시작 시각) |
 | `POST` | `/api/v1/policies/match` | 조건에 맞는 정책 매칭 (목록, 긴 글 제외). 같은 결과가 나오는 조건의 두 번째 검색부터는 DB 없이 응답(결과 캐시, 정규화가 끝나면 비움) |
+| `GET` | `/api/v1/recommendations?age=&sido=&income=&job=&purpose=` | 추천 3개 `{candidates, items}` — 순위 · 확인할 것 · 마감 임박 · 신청 경로(SITE · GUIDE · TEXT) · 중복 주의. `age` · `sido` 필수, `purpose`는 탭 코드(생략하면 전체). 횟수 제한은 검색과 합쳐서 셈 (D-046) |
 | `GET` | `/api/v1/policies/{id}` | 정책 하나의 지원 내용. 같은 IP에서 1분에 30번까지(넘으면 `429`) |
 | `POST` | `/api/v1/feedback` | 의견 보내기 (`message` 필수, `email` · `consent` 선택) |
 | `GET` | `/api/v1/subscriptions/available` | 알림 구독을 받을 수 있는가 `{available}` — 서버에 메일 발송 키가 없으면 `false`(화면은 '알림 받기'를 숨김) (D-032) |
