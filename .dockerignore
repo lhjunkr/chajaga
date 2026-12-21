@@ -1,6 +1,7 @@
 .git
 .gitignore
-build
+build/*
+!build/libs
 .gradle
 .env
 *.md

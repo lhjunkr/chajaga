@@ -56,6 +56,16 @@ jobs:
           path: build/reports/tests/test
           if-no-files-found: ignore
 
+      # 테스트를 통과한 jar 를 docker job 에 넘긴다. 이미지 안에서 다시 빌드하지 않는다(의존성 재다운로드 429 방지).
+      - name: 실행 jar 전달
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-jar
+          path: build/libs/policy-match-0.0.1-SNAPSHOT.jar
+          if-no-files-found: error
+          retention-days: 7
+
   # ---------- CD 1단계: 이미지 빌드 + 푸시 (D-013) ----------
   docker:
     # build(테스트)가 성공해야 실행된다. 실패하면 이 job은 건너뛴다.
@@ -66,6 +76,12 @@ jobs:
     steps:
       - name: 소스 체크아웃
         uses: actions/checkout@v4
+
+      - name: 테스트를 통과한 jar 받기
+        uses: actions/download-artifact@v4
+        with:
+          name: app-jar
+          path: build/libs
 
       # 비밀번호 대신 액세스 토큰으로 로그인한다. 토큰 값은 GitHub Secrets에만 있다.
       - name: Docker Hub 로그인
