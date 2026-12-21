@@ -1,0 +1,4 @@
+rule	a_title	b_title	relation	evidence_url	evidence	checked	note
+seoul_rent_x_molit_rent	서울시 청년월세지원	국토교통부 청년월세(한시 특별지원 · 계속사업)	EXCLUSIVE	https://housing.seoul.go.kr/site/main/content/sh01_060513	서울시 사업 지원대상 안내: 국토교통부 청년월세 특별지원금을 수혜 중인 사람은 지원 불가 · 2026-09-15 서울주거포털 공지: 두 사업 중복 선정자는 지급중지 신청, 미신청 시 이후 서울시 사업 신청 불가	Claude 12/14 웹 확인	12/15 연결 SQL: 제목에 '청년월세'가 있는 정책 중 주관 기관이 서울특별시인 것 ↔ 국토교통부인 것
+seoul_rent_x_seoul_allowance	서울시 청년월세지원	서울시 청년수당	EXCLUSIVE	https://housing.seoul.go.kr/site/main/content/sh01_060513	서울시 사업 지원대상 안내: 서울시 청년수당을 받고 있는 사람은 지원 불가	Claude 12/14 웹 확인	
+seoul_rent_x_gu_rent	서울시 청년월세지원	서울 자치구 청년월세(은평 · 광진 등)	EXCLUSIVE	https://housing.seoul.go.kr/site/main/content/sh01_060513	서울시 사업 지원대상 안내: 자치구 청년월세 지원금을 수혜 중인 사람은 지원 불가	Claude 12/14 웹 확인	자치구 사업 이름이 제각각 → 사람이 정책 번호로 연결
