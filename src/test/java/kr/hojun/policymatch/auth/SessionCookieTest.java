@@ -41,7 +41,7 @@ class SessionCookieTest {
 
     @Test
     void 비로그인_요청에는_쿠키가_하나도_없다() throws Exception {
-        for (String path : List.of("/", "/privacy.html", "/api/v1/me", "/api/v1/categories")) {
+        for (String path : List.of("/", "/privacy.html", "/terms.html", "/api/v1/me", "/api/v1/categories")) {
             HttpResponse<String> r = send(request(path, "203.0.113.31").GET());
             assertEquals(200, r.statusCode(), path);
             assertTrue(r.headers().allValues("Set-Cookie").isEmpty(), path + " → " + r.headers().allValues("Set-Cookie"));
