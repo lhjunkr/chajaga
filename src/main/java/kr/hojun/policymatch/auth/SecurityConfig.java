@@ -52,6 +52,7 @@ public class SecurityConfig {
             "/api/v1/policies/match",            // 검색(공개)
             "/api/v1/feedback",                  // 의견 보내기(공개, IP 요청 제한)
             "/api/v1/usage/tab",                 // 탭 클릭 지표(공개)
+            "/api/v1/usage/journey",             // 여정 단계 지표(공개)
             "/api/v1/subscriptions",             // 알림 구독 신청(공개, IP 요청 제한 · 확인 메일)
             "/api/v1/subscriptions/confirm",     // 구독 확인: 쿠키가 아니라 메일 속 토큰이 열쇠다. 위조 요청은 토큰을 모른다
             "/api/v1/subscriptions/unsubscribe"  // 수신거부: 메일 앱 서버가 쿠키 없이 POST 한다(RFC 8058). 열쇠는 쿼리의 토큰

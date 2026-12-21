@@ -1,8 +1,13 @@
 package kr.hojun.policymatch.usage;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import kr.hojun.policymatch.category.CategoryCatalog;
+import kr.hojun.policymatch.journey.BlockReason;
+import kr.hojun.policymatch.journey.JourneyState;
 import kr.hojun.policymatch.match.PolicyLinks;
 import kr.hojun.policymatch.match.PolicyMatchRepository;
 import org.springframework.http.HttpHeaders;
@@ -30,6 +35,11 @@ public class UsageController {
 
     static final String ALL_TAB = "all";
 
+    /** SELECTED … STOPPED 와 BLOCKED.LOGIN 같은 막힘 이유. */
+    static final Set<String> JOURNEY_STEPS = Stream.concat(
+            Arrays.stream(JourneyState.values()).map(Enum::name),
+            Arrays.stream(BlockReason.values()).map(r -> "BLOCKED." + r.name())).collect(Collectors.toUnmodifiableSet());
+
     private final UsageCounter counter;
     private final PolicyMatchRepository policies;
     private final Set<String> tabCodes;
@@ -55,6 +65,20 @@ public class UsageController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "없는 탭 · 칩 코드입니다: " + code);
         }
         counter.record(UsageMetric.TAB, code, userAgent);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 신청 여정의 단계 도달 · 막힘을 센다. 비회원의 여정은 서버에 없으므로 완주율은 이 횟수로 본다.
+     * 정책 번호는 받지 않는다(건강 관련 정책도 같은 주소로 세므로 무엇을 신청하는지 남기지 않는다).
+     */
+    @PostMapping("/api/v1/usage/journey")
+    public ResponseEntity<Void> journey(@RequestParam("step") String step,
+                                        @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        if (!JOURNEY_STEPS.contains(step)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "없는 여정 단계입니다.");
+        }
+        counter.record(UsageMetric.JOURNEY, step, userAgent);
         return ResponseEntity.noContent().build();
     }
 
