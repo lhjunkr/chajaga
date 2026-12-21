@@ -320,7 +320,7 @@ public class PolicyNormalizer implements SourceNormalizer {
         jdbc.update(UPSERT_POLICY,
                 SOURCE.code(),
                 policyNo,
-                text(n, "plcyNm"),
+                TextCleaner.cleanLine(text(n, "plcyNm")),
                 text(n, "lclsfNm"),
                 text(n, "mclsfNm"),
                 number(n, "sprtTrgtMinAge"),

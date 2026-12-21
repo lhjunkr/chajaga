@@ -22,6 +22,7 @@ import java.util.List;
  * @param periodNeedsCheck 마감일이 없는데 원본(온통청년)의 신청기간 구분이 '마감'(0057003)이면 true.
  *                         화면은 '상시' 대신 '신청기간 확인'을 보여 준다. 결과에서 빼지 않는 이유는
  *                         이 구분에 지금도 운영 중인 정책이 섞여 있기 때문이다(실측)
+ * @param org              기관 이름(없으면 null). 이름이 같은 정책이 많아 카드에서 기관으로 구별한다
  */
 public record MatchedPolicy(
         long id,
@@ -39,11 +40,12 @@ public record MatchedPolicy(
         LocalDate applyStartDate,
         LocalDate applyEndDate,
         boolean ageFree,
-        boolean periodNeedsCheck) {
+        boolean periodNeedsCheck,
+        String org) {
 
     public MatchedPolicy withCategories(List<String> chips) {
         return new MatchedPolicy(id, title, categoryLarge, categoryMedium, applyPeriodText,
                 applyUrl, refUrl, incomeStatus, incomeNote, needsCheck, List.copyOf(chips), source,
-                applyStartDate, applyEndDate, ageFree, periodNeedsCheck);
+                applyStartDate, applyEndDate, ageFree, periodNeedsCheck, org);
     }
 }

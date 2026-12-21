@@ -4,32 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>신청 끝까지 같이 가기 · 찾아가</title>
-<link rel="stylesheet" href="/css/app.css?v=1">
+<title>찾아가</title>
+<!-- 신청 화면의 옛 주소. 지금은 첫 화면이다. 고른 정책 · 조건(# 뒤)을 그대로 들고 옮겨 간다 -->
+<script>location.replace("/" + location.hash);</script>
 </head>
-<body>
-<div class="page">
-  <header class="bar">
-    <a class="logo" href="/start.html">찾아가</a>
-    <a href="/" id="all-link">전체 보기</a>
-    <button type="button" id="login" class="kakao" hidden>카카오 로그인</button>
-    <button type="button" id="logout" class="link quiet" hidden>로그아웃</button>
-  </header>
-  <div class="sign">
-    <h1 id="heading" tabindex="-1">받을 수 있는 정책,<br>신청 끝까지 같이 가요</h1>
-    <p id="lead"></p>
-  </div>
-  <ol class="path" id="path" aria-label="신청 단계"></ol>
-  <main class="view" id="view"></main>
-  <footer class="foot">
-    <p>만 18세 이상을 위한 무료 서비스이며 정부 기관이 아닙니다. 신청은 이용자가 직접 합니다.</p>
-    <p>최종 자격과 지원 내용은 신청처에서 확인하세요. "AI 정리"는 원문과 다를 수 있고, 다르면 원문이 맞습니다.</p>
-    <p><a href="/terms.html">이용약관</a> <a href="/privacy.html"><strong>개인정보 처리방침</strong></a></p>
-  </footer>
-</div>
-<script src="/js/favorites.js?v=1226"></script>
-<script src="/js/journey-store.js?v=1"></script>
-<script src="/js/parts.js?v=1"></script>
-<script src="/js/start.js?v=1"></script>
-</body>
+<body><p><a href="/">찾아가 첫 화면으로</a></p></body>
 </html>

@@ -6,23 +6,16 @@
 <!-- 상세 페이지의 404 · 429 안내. 검색 결과에 실리지 않게 한다 -->
 <meta name="robots" content="noindex">
 <title th:text="|${heading} · 찾아가|">안내 · 찾아가</title>
-<style>
-  body {
-    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: #fafafa; color: #222;
-  }
-  main { max-width: 420px; padding: 32px 24px; text-align: center; }
-  h1 { font-size: 21px; margin: 0 0 12px; }
-  p { font-size: 15px; line-height: 1.6; color: #555; margin: 0 0 20px; }
-  a { display: inline-block; padding: 11px 20px; border-radius: 6px; background: #1a5fb4; color: #fff; text-decoration: none; font-weight: 600; }
-</style>
+<link rel="stylesheet" href="/css/app.css?v=2">
 </head>
 <body>
-<main>
-  <h1 th:text="${heading}">안내</h1>
+<div class="page">
+<header class="bar"><a class="logo" href="/">찾아가</a><a href="/all.html">전체 보기</a></header>
+<div class="sign"><h1 th:text="${heading}">안내</h1></div>
+<main class="view">
   <p th:text="${message}">내용</p>
-  <a href="/">첫 화면에서 정책 찾기</a>
+  <a class="btn" href="/">첫 화면에서 정책 찾기</a>
 </main>
+</div>
 </body>
 </html>

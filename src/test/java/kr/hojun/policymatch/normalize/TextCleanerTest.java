@@ -36,6 +36,12 @@ class TextCleanerTest {
     }
 
     @Test
+    void 제목은_한_줄로_줄이고_겹친_공백과_탭을_지운다() {
+        assertEquals("맞춤형 인구정책, 건강한 인구구조", TextCleaner.cleanLine("\u00A0맞춤형\t인구정책,  건강한\r\n인구구조 \u200B"));
+        assertNull(TextCleaner.cleanLine(" \t "));
+    }
+
+    @Test
     void 비었으면_null() {
         // 빈 텍스트가 '확인 필요' 배지를 띄우지 않게 한다
         assertNull(TextCleaner.clean(null));

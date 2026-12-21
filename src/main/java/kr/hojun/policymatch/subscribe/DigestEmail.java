@@ -68,7 +68,7 @@ public class DigestEmail {
             subject.append(fresh.isEmpty() ? "" : " · ").append("마감 임박 ").append(closing.size()).append("건");
         }
 
-        String allResults = baseUrl + "/#age=" + sub.age() + "&sido=" + sub.sido();
+        String allResults = baseUrl + "/all.html#age=" + sub.age() + "&sido=" + sub.sido();
         String unsubscribe = unsubscribePageUrl(sub.unsubscribeToken());
 
         StringBuilder text = new StringBuilder();

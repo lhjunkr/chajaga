@@ -106,7 +106,7 @@ public record PolicyPageView(
         return source == null ? code : source.label();
     }
 
-    /** 마감 배지(화면 index.html 의 deadlineBadge 와 같은 규칙). */
+    /** 마감 배지(화면 all.html 의 deadlineBadge 와 같은 규칙). */
     record Deadline(String text, String css, String title, boolean closed, String summary) {}
 
     /**
@@ -214,7 +214,7 @@ public record PolicyPageView(
     // ---- 분류 ----------------------------------------------------------------
 
     /**
-     * 분류 이름. "주거 · 전월세 · 주택, 금융·복지 · 건강" 형식이다(화면 index.html 의 categoryLabel 과 같은 형식).
+     * 분류 이름. "주거 · 전월세 · 주택, 금융·복지 · 건강" 형식이다(화면 all.html 의 categoryLabel 과 같은 형식).
      * 칩은 묶음표(application.yml) 순서로 적는다. 열린 칩이 없으면 원본의 "대분류 > 중분류"를 쓴다.
      * 서버 즐겨찾기 목록(member.FavoriteStore)도 같은 이름을 쓰도록 public 으로 둔다.
      */
@@ -319,7 +319,7 @@ public record PolicyPageView(
     /**
      * 원본 글을 화면에 보일 글로 다듬는다. 비었으면 null.
      * 온통청년 글에는 줄바꿈이 문자 그대로의 "\n"(역슬래시 + n)으로 들어 있고 &middot; 같은 HTML 엔티티가 남아 있다
-     * (화면 index.html 의 cleanSupportContent 와 같은 처리).
+     * (화면 all.html 의 cleanSupportContent 와 같은 처리).
      *  - 엔티티는 HtmlUtils 로 한 번만 푼다. 정규화의 TextCleaner 는 일부 이름(&amp; 등)만 풀어서 &middot; 가 남는다.
      *  - 이스케이프(< → &lt;)는 여기서 하지 않는다. 템플릿(th:text)이 하므로, 여기서도 하면 화면에 &amp;lt; 가 보인다.
      */

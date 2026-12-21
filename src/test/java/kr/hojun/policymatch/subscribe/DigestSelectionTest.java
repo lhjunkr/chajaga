@@ -16,7 +16,7 @@ class DigestSelectionTest {
 
     static MatchedPolicy policy(long id, LocalDate end) {
         return new MatchedPolicy(id, "정책 " + id, null, null, null, null, null, IncomeStatus.MET, null, false,
-                List.of(), "youth", null, end, false, false);
+                List.of(), "youth", null, end, false, false, null);
     }
 
     @Test

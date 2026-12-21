@@ -37,7 +37,7 @@ class DigestEmailTest {
 
     private static MatchedPolicy policy(long id, String title, LocalDate end) {
         return new MatchedPolicy(id, title, null, null, null, null, null, IncomeStatus.MET, null, false,
-                List.of(), "kstartup", null, end, false, false);
+                List.of(), "kstartup", null, end, false, false, null);
     }
 
     @Test
@@ -65,7 +65,7 @@ class DigestEmailTest {
         assertFalse(mail.text().contains("3500") || mail.html().contains("3500"));
         assertFalse(mail.text().contains("income") || mail.html().contains("income"));
         assertFalse(mail.text().contains("0013003") || mail.html().contains("0013003"));
-        assertTrue(mail.text().contains("https://chajaga.com/#age=25&sido=11"), "전체 결과 링크는 나이 · 시도만");
+        assertTrue(mail.text().contains("https://chajaga.com/all.html#age=25&sido=11"), "전체 결과 링크는 나이 · 시도만");
     }
 
     @Test

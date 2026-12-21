@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 public final class TextCleaner {
 
     private static final Pattern ENTITY = Pattern.compile("&(#\\d{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos|nbsp);");
+    private static final Pattern BLANKS = Pattern.compile("[\\s\\u00A0\\u200B\\u3000\\uFEFF]+");
     private static final Map<String, String> NAMED = Map.of(
             "amp", "&", "lt", "<", "gt", ">", "quot", "\"", "apos", "'", "nbsp", " ");
 
@@ -27,6 +28,12 @@ public final class TextCleaner {
         }
         String out = decodeEntities(text.replace("\r\n", "\n").replace('\r', '\n')).strip();
         return out.isEmpty() ? null : out;
+    }
+
+    /** 제목처럼 한 줄인 글. 탭 · 줄바꿈 · 겹친 공백 · 보이지 않는 공백을 한 칸으로 줄인다. */
+    public static String cleanLine(String text) {
+        String out = clean(text);
+        return out == null ? null : clean(BLANKS.matcher(out).replaceAll(" "));
     }
 
     static String decodeEntities(String text) {

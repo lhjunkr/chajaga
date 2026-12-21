@@ -49,7 +49,7 @@ class PolicyPageViewTest {
         PolicyPageView view = PolicyPageView.of(
                 row("youth", "t", null, "월세 지원&middot;X\\n기술개발(R&amp;D)", List.of()), catalog, TODAY, BASE);
 
-        // &middot; 처럼 TextCleaner 가 모르는 이름도 푼다(화면 index.html 은 브라우저가 푼다). 이스케이프는 템플릿이 한다
+        // &middot; 처럼 TextCleaner 가 모르는 이름도 푼다(화면 all.html 은 브라우저가 푼다). 이스케이프는 템플릿이 한다
         assertEquals("월세 지원·X\n기술개발(R&D)", view.supportContent());
     }
 

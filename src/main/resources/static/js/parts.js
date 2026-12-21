@@ -1,4 +1,4 @@
-// 화면 공통 부품. 부품 모음(/parts.html)과 신청 화면(/start.html)이 같이 쓴다. 배경: docs/decisions.md D-050
+// 화면 공통 부품. 부품 모음(/parts.html)과 첫 화면(/)이 같이 쓴다. 배경: docs/decisions.md D-050
 // 서버 · 저장소에서 온 글은 모두 텍스트 노드로만 넣는다(innerHTML 을 쓰지 않는다).
 (function (global) {
   "use strict";

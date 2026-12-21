@@ -129,4 +129,30 @@ details > .text { margin-top: 6px; padding-left: 10px; border-left: 3px solid va
 .msg { padding: 10px 14px; border-radius: var(--r-control); background: var(--note-tint); font-size: 15px; }
 .msg.error { background: var(--alert-tint); color: var(--alert); }
 
+/* 배지: 마감 · 나이 · 소득 */
+.badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 4px; background: var(--line-soft); color: var(--ink); font-size: 13px; line-height: 20px; font-weight: 600; }
+.badge-today { background: var(--alert); color: #fff; }
+.badge-soon, .badge-not-met { background: var(--alert-tint); color: var(--alert); }
+.badge-dday, .badge-age, .badge-met { background: var(--sign-tint); color: var(--sign); }
+.badge-upcoming { background: #e3e4f7; color: #34377d; }
+.badge-closed, .badge-unknown { color: var(--ink-soft); }
+.badge-check { background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.badge-needs { background: var(--note-tint); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+
+/* 약관 · 처리방침처럼 읽는 글 */
+.doc { padding: 24px var(--gap) 48px; font-size: 15px; }
+.doc h1 { margin-bottom: 6px; }
+.doc h2 { margin: 28px 0 8px; font-size: 18px; }
+.doc p + p, .doc table, .doc ul { margin-top: 8px; }
+.doc ul { padding-left: 20px; list-style: disc; }
+.doc table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
+.doc th, .doc td { min-width: 96px; padding: 8px; border: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.doc th { background: var(--ground); }
+.doc .meta { font-size: 14px; color: var(--ink-soft); }
+.doc .summary { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-control); background: var(--sign-tint); }
+.box.ok { background: var(--sign-tint); }
+
+.page.wide { max-width: 760px; }
 @media (min-width: 600px) { .page { margin: 24px auto; min-height: 0; border-radius: var(--r-card); overflow: hidden; } }

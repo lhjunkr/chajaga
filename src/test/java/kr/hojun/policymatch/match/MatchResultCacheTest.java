@@ -195,7 +195,7 @@ class MatchResultCacheTest {
 
     private static MatchedPolicy policy(long id) {
         return new MatchedPolicy(id, "정책 " + id, "주거", "전월세", null, null, null,
-                IncomeStatus.UNKNOWN, null, false, List.of("housing.rent"), "youth", null, null, false, false);
+                IncomeStatus.UNKNOWN, null, false, List.of("housing.rent"), "youth", null, null, false, false, null);
     }
 
     /** 시각을 바꿀 수 있는 시계. 운영과 같은 한국 시간대. */
