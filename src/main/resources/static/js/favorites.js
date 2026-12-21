@@ -35,6 +35,7 @@
       start: isoDate(item.start),
       end: isoDate(item.end),
       periodCheck: item.periodCheck === true,
+      localOnly: item.localOnly === true,
       savedAt: typeof item.savedAt === "number" && isFinite(item.savedAt) ? item.savedAt : 0
     };
   }
@@ -89,6 +90,9 @@
   //    401(로그인이 끊김: 배포 · 12시간 미사용)이면 되돌리지 않고 이 브라우저에만 둔다 → 다시 로그인하면 합쳐진다.
   //  - 로그아웃 · 탈퇴하면 이 저장본도 지운다 (disconnect(true)) → 공용 컴퓨터에서 다음 사람이 보지 않게.
   //  - 바꾸는 요청에는 로그인할 때 받은 CSRF 토큰을 헤더로 싣는다 (GET /api/v1/me 의 csrfHeader · csrfToken).
+  //  - 건강 관련 정책은 서버가 저장하지 않는다(D-041) → localOnly 로 표시해 이 브라우저에만 두고, 서버 목록으로 덮어쓸 때도 남긴다.
+  //    예전에 서버에 저장된 것은 목록에 localOnly 로 온다 → 이 브라우저에 옮겨 적은 뒤 서버에서 지운다.
+  //    로그아웃하면 함께 지워진다(서버에 없으므로 다시 불러올 수 없다).
   let server = null;               // 로그인했을 때 { header, token }
   const errorListeners = [];
   const signedOutListeners = [];   // 서버가 401(로그인 끝남 · 다른 기기에서 탈퇴)이라고 할 때
@@ -117,17 +121,36 @@
   }
 
   // 서버가 준 목록으로 저장본을 덮어쓴다. 서버 값도 같은 확인(clean)을 거친다
-  function replaceAll(items) {
-    const out = [];
-    const seen = new Set();
+  // localIds: 방금 합칠 때 서버가 저장하지 않겠다고 한 번호
+  function replaceAll(items, localIds) {
+    const local = new Set(Array.isArray(localIds) ? localIds.map(Number) : []);
+    const out = read().filter(function (item) { return item.localOnly || local.has(item.id); });
+    out.forEach(function (item) { item.localOnly = true; });
+    const seen = new Set(out.map(function (item) { return item.id; }));
+    const moved = [];
     for (const item of Array.isArray(items) ? items : []) {
       const c = clean(item);
       if (c && !seen.has(c.id)) {
         seen.add(c.id);
         out.push(c);
       }
+      if (c && c.localOnly) moved.push(c.id);
     }
-    write(out.slice(0, MAX));
+    const kept = out.slice(0, MAX);
+    // 옮겨 적기에 성공한 것만 서버에서 지운다
+    if (write(kept)) {
+      kept.filter(function (item) { return moved.indexOf(item.id) >= 0; }).forEach(function (item) {
+        request("DELETE", "/api/v1/me/favorites/" + item.id).catch(function () { /* 다음에 열 때 다시 */ });
+      });
+    }
+    notify();
+  }
+
+  function markLocalOnly(id) {
+    write(read().map(function (item) {
+      if (item.id === id) item.localOnly = true;
+      return item;
+    }));
     notify();
   }
 
@@ -157,6 +180,11 @@
         signedOut();
         return;
       }
+      if (response.status === 422) {
+        markLocalOnly(item.id);
+        reportError("건강 관련 정책이라 서버에는 저장하지 않고 이 브라우저에만 저장했습니다. 로그아웃하면 지워집니다.");
+        return;
+      }
       withoutItem(item.id);
       reportError(response.status === 409
         ? "즐겨찾기는 " + MAX + "개까지 저장할 수 있습니다."
@@ -168,7 +196,7 @@
   }
 
   function syncRemove(item) {
-    if (!server) return;
+    if (!server || item.localOnly) return;
     request("DELETE", "/api/v1/me/favorites/" + item.id).then(function (response) {
       if (response.ok) return;
       if (response.status === 401) {
@@ -274,7 +302,7 @@
         }
         if (!response.ok) throw new Error("status " + response.status);
         return response.json().then(function (data) {
-          replaceAll(data && data.items);
+          replaceAll(data && data.items, data && data.localOnly);
           return true;
         });
       }).catch(function () {

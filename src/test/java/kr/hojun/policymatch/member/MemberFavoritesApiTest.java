@@ -4,6 +4,7 @@ import static kr.hojun.policymatch.member.MemberTestSupport.from;
 import static kr.hojun.policymatch.member.MemberTestSupport.insertPolicy;
 import static kr.hojun.policymatch.member.MemberTestSupport.kakaoUser;
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -134,6 +135,30 @@ class MemberFavoritesApiTest {
         mvc.perform(post("/api/v1/me/favorites/merge").with(kakaoUser(NO)).with(csrf()).with(from("198.51.100.34"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"policyIds\":[" + many + "]}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 건강_관련_정책은_서버에_저장하지_않고_브라우저에만_두라고_알린다() throws Exception {
+        long memberId = members.ensure("kakao", NO);
+        jdbc.update("UPDATE policy SET is_sensitive = TRUE WHERE id = ?", p1);
+
+        mvc.perform(put("/api/v1/me/favorites/" + p1).with(kakaoUser(NO)).with(csrf()).with(from("198.51.100.38")))
+                .andExpect(status().is(422));
+        mvc.perform(post("/api/v1/me/favorites/merge").with(kakaoUser(NO)).with(csrf()).with(from("198.51.100.38"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"policyIds\":[" + p1 + "," + p2 + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.added").value(1))
+                .andExpect(jsonPath("$.localOnly.length()").value(1))
+                .andExpect(jsonPath("$.localOnly[0]").value(p1))
+                .andExpect(jsonPath("$.items.length()").value(1));
+
+        // 저장한 뒤에 건강 관련으로 분류되면 표시를 달아 준다 → 화면이 브라우저로 옮기고 서버에서 지운다
+        jdbc.update("UPDATE policy SET is_sensitive = TRUE WHERE id = ?", p2);
+        mvc.perform(get("/api/v1/me/favorites").with(kakaoUser(NO)).with(from("198.51.100.38")))
+                .andExpect(jsonPath("$.items[0].localOnly").value(true));
+        mvc.perform(delete("/api/v1/me/favorites/" + p2).with(kakaoUser(NO)).with(csrf()).with(from("198.51.100.38")))
+                .andExpect(status().isNoContent());
+        assertEquals(0, favorites.count(memberId));
     }
 
     @Test

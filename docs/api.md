@@ -22,8 +22,8 @@
 | `GET` | `/oauth2/authorization/kakao` | 카카오 로그인 시작(카카오로 `302`). 같은 IP에서 1분에 10번까지. 로그인이 끝나면 `/`로 돌아옴 |
 | `POST` | `/logout` | 로그아웃(`204`). `X-CSRF-TOKEN` 헤더 필수 — 값은 `GET /api/v1/me`에서 받음 |
 | `GET` | `/api/v1/me/favorites` | (로그인) 서버에 저장된 즐겨찾기 — 지금의 제목 · 분류 · 마감일 `{items, max}` |
-| `PUT` · `DELETE` | `/api/v1/me/favorites/{policyId}` | (로그인 · CSRF) 저장 · 해제 `204`. 없는 정책 `404`, 200개 넘으면 `409` |
-| `POST` | `/api/v1/me/favorites/merge` | (로그인 · CSRF) 로그인 직후 한 번: 브라우저 목록을 합치고 전체 목록을 돌려줌 `{items, max, added}` |
+| `PUT` · `DELETE` | `/api/v1/me/favorites/{policyId}` | (로그인 · CSRF) 저장 · 해제 `204`. 없는 정책 `404`, 200개 넘으면 `409`, 건강 관련 정책은 저장하지 않고 `422`(브라우저에만, D-047) |
+| `POST` | `/api/v1/me/favorites/merge` | (로그인 · CSRF) 로그인 직후 한 번: 브라우저 목록을 합치고 전체 목록을 돌려줌 `{items, max, added, localOnly}` — `localOnly`는 서버에 저장하지 않은 건강 관련 정책 번호 |
 | `DELETE` | `/api/v1/me` | (로그인 · CSRF) 회원 탈퇴 `204` — 회원 · 즐겨찾기 삭제 → 카카오 연결 끊기 → 세션 삭제 |
 | `GET` | `/p/{id}` | 정책 상세 페이지(HTML, 서버 렌더링 · OG 태그 · 출처별 `noindex`). 같은 IP 1분 30번(상세 API와 같은 카운터) (D-030) |
 | `GET` | `/p/{id}/deadline.ics` | 마감일 캘린더 파일(`text/calendar`, 알림 2개). 상시 · 마감 지남 · 없는 정책은 `404` (D-035) |

@@ -32,7 +32,9 @@ import org.springframework.web.server.ResponseStatusException;
  * 화면은 로그인한 동안 서버 목록을 기준으로 브라우저 사본을 덮어쓴다(favorites.js).
  * 사람마다 응답이 다르므로 no-store 를 붙인다.
  *
- * 배경: docs/decisions.md D-031
+ * 건강 관련 정책의 저장은 422 로 거절한다. 화면은 이 응답을 받으면 브라우저에만 남긴다.
+ *
+ * 배경: docs/decisions.md D-031 · D-041
  */
 @RestController
 @RequestMapping("/api/v1/me/favorites")
@@ -41,7 +43,8 @@ public class MeFavoritesController {
     /** 합칠 때 한 번에 받는 번호 수 상한. 브라우저 상한(200)보다 넉넉하게 잡아 터무니없는 요청만 막는다. */
     static final int MERGE_LIMIT = 1000;
 
-    public record ListResponse(List<FavoriteItem> items, int max, Integer added) {}
+    /** @param localOnly 합칠 때만: 서버에 저장하지 않고 브라우저에만 두는 정책 번호 */
+    public record ListResponse(List<FavoriteItem> items, int max, Integer added, List<Long> localOnly) {}
 
     public record MergeRequest(List<Long> policyIds) {}
 
@@ -57,7 +60,7 @@ public class MeFavoritesController {
     public ResponseEntity<ListResponse> list(HttpServletRequest request) {
         long memberId = current.require(request);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new ListResponse(store.list(memberId), store.max(), null));
+                .body(new ListResponse(store.list(memberId), store.max(), null, null));
     }
 
     @PutMapping("/{policyId}")
@@ -67,6 +70,8 @@ public class MeFavoritesController {
             case NO_POLICY -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 정책입니다.");
             case FULL -> throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "즐겨찾기는 " + store.max() + "개까지 저장할 수 있습니다.");
+            case LOCAL_ONLY -> throw new ResponseStatusException(HttpStatus.valueOf(422),
+                    "건강 관련 정책은 서버에 저장하지 않습니다. 이 브라우저에만 저장됩니다.");
             default -> { }
         }
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
@@ -89,7 +94,7 @@ public class MeFavoritesController {
         }
         int added = store.merge(memberId, ids);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new ListResponse(store.list(memberId), store.max(), added));
+                .body(new ListResponse(store.list(memberId), store.max(), added, store.localOnly(ids)));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
