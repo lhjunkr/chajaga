@@ -3,6 +3,7 @@ package kr.hojun.policymatch.recommend;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import kr.hojun.policymatch.guide.ApplyMode;
 import kr.hojun.policymatch.guide.ApplySite;
 import kr.hojun.policymatch.match.MatchedPolicy;
@@ -28,21 +29,42 @@ public record ApplyRoute(Kind kind, String buttonLabel, String url, ApplySite si
 
     static ApplyRoute of(Candidate c, Function<String, Optional<ApplySite>> sites, Function<Long, String> method) {
         MatchedPolicy p = c.policy();
-        String done = c.modes().equals(Set.of(ApplyMode.USE_ONLY)) ? "이용함" : "제출함";
-        boolean nothingToDo = c.modes().equals(Set.of(ApplyMode.NONE));
+        return of(p.id(), p.applyUrl(), p.refUrl(), c.modes(), c.noRoute(), sites, () -> method.apply(p.id()));
+    }
 
-        Optional<String> applyHost = Links.host(p.applyUrl());
+    /**
+     * @param modes  화면에 쓸 수 있는 신청 방식. 비어 있으면 방법 미상
+     * @param method 신청 방법 원문. 열 주소가 없을 때만 읽는다
+     */
+    public static ApplyRoute of(long policyId, String applyUrl, String refUrl, Set<ApplyMode> modes, boolean noRoute,
+                                Function<String, Optional<ApplySite>> sites, Supplier<String> method) {
+        String done = modes.equals(Set.of(ApplyMode.USE_ONLY)) ? "이용함" : "제출함";
+        boolean nothingToDo = modes.equals(Set.of(ApplyMode.NONE));
+
+        Optional<String> applyHost = Links.host(applyUrl);
         if (applyHost.isPresent()) {
             ApplySite site = reviewed(applyHost.get(), sites);
             ApplySite.Role role = nothingToDo ? ApplySite.Role.INFO : site == null ? ApplySite.Role.APPLY : site.role();
-            return new ApplyRoute(Kind.SITE, role.buttonLabel(), "/go/" + p.id(), site, c.modes(), c.noRoute(), done, null);
+            return new ApplyRoute(Kind.SITE, role.buttonLabel(), "/go/" + policyId, site, modes, noRoute, done, null);
         }
-        Optional<String> refHost = Links.host(p.refUrl());
+        Optional<String> refHost = Links.host(refUrl);
         if (refHost.isPresent()) {
-            return new ApplyRoute(Kind.GUIDE, "기관 안내 열기", "/go/" + p.id() + "?to=ref",
-                    reviewed(refHost.get(), sites), c.modes(), c.noRoute(), done, null);
+            return new ApplyRoute(Kind.GUIDE, "기관 안내 열기", "/go/" + policyId + "?to=ref",
+                    reviewed(refHost.get(), sites), modes, noRoute, done, null);
         }
-        return new ApplyRoute(Kind.TEXT, null, null, null, c.modes(), c.noRoute(), done, method.apply(p.id()));
+        return new ApplyRoute(Kind.TEXT, null, null, null, modes, noRoute, done, method.get());
+    }
+
+    /**
+     * 신청 경로가 없는가: 할 일 없음(기업 · 기관이 신청) 또는 방법 미상.
+     * 방법 미상 = 신청 방식 · 신청 주소 · 신청 방법 원문이 모두 없음. 참고 주소는 신청하는 곳이 아니라서 세지 않는다.
+     * '신청 없이 이용'(USE_ONLY)은 이용 방법이 경로이므로 여기에 들지 않는다.
+     */
+    public static boolean noRoute(Set<ApplyMode> modes, String applyUrl, boolean hasMethod) {
+        if (!modes.isEmpty()) {
+            return modes.equals(Set.of(ApplyMode.NONE));
+        }
+        return Links.host(applyUrl).isEmpty() && !hasMethod;
     }
 
     private static ApplySite reviewed(String host, Function<String, Optional<ApplySite>> sites) {

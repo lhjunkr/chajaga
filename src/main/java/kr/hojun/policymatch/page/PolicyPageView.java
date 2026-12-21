@@ -77,10 +77,10 @@ public record PolicyPageView(
         String googleCalendarUrl) {
 
     /** 원본에 나이 칸이 있는 출처. 이 출처들만 나이 조건 · "나이 무관"을 말할 수 있다(매칭 SQL 과 같은 기준). */
-    static final Set<String> AGE_SOURCES = Set.of(Source.YOUTH.code(), Source.KSTARTUP.code());
+    public static final Set<String> AGE_SOURCES = Set.of(Source.YOUTH.code(), Source.KSTARTUP.code());
 
     /** 온통청년 신청기간 구분 '마감'. 마감일이 없는데 이 값이면 '상시' 대신 '신청기간 확인'을 보여 준다. */
-    static final String PERIOD_CLOSED_CODE = "0057003";
+    public static final String PERIOD_CLOSED_CODE = "0057003";
 
     /** 미리보기 문구 안 분류 이름의 글자 수 상한. 카카오 미리보기는 두 줄 정도만 보인다. */
     static final int CATEGORY_MAX = 40;
@@ -99,6 +99,12 @@ public record PolicyPageView(
                     "잡알리오 공공기관 채용정보 조회서비스 (재정경제부 · 공공데이터포털)", "https://job.alio.go.kr"),
             Source.CLEANEYE.code(), new SourceInfo("클린아이 잡플러스",
                     "클린아이 잡플러스 지방공공기관 채용정보 조회서비스 (행정안전부 · 공공데이터포털)", "https://job.cleaneye.go.kr"));
+
+    /** 출처 이름(온통청년 등). 모르는 코드는 코드 그대로. */
+    public static String sourceLabel(String code) {
+        SourceInfo source = SOURCES.get(code);
+        return source == null ? code : source.label();
+    }
 
     /** 마감 배지(화면 index.html 의 deadlineBadge 와 같은 규칙). */
     record Deadline(String text, String css, String title, boolean closed, String summary) {}
@@ -241,7 +247,7 @@ public record PolicyPageView(
     }
 
     /** 나이 조건 문구. 매칭과 같은 규칙(0 또는 빈 값이면 그쪽 경계가 없음)을 쓴다. 나이 칸이 없는 출처는 null. */
-    static String ageText(PolicyPageRow row) {
+    public static String ageText(PolicyPageRow row) {
         if (!AGE_SOURCES.contains(row.source())) {
             return null;
         }
@@ -263,7 +269,7 @@ public record PolicyPageView(
     }
 
     /** 소득 조건 문구(금액은 만원 단위). 소득 구분 코드가 없으면 null. */
-    static String incomeText(PolicyPageRow row) {
+    public static String incomeText(PolicyPageRow row) {
         String code = row.earnCndSeCd();
         if (code == null) {
             return null;
@@ -317,7 +323,7 @@ public record PolicyPageView(
      *  - 엔티티는 HtmlUtils 로 한 번만 푼다. 정규화의 TextCleaner 는 일부 이름(&amp; 등)만 풀어서 &middot; 가 남는다.
      *  - 이스케이프(< → &lt;)는 여기서 하지 않는다. 템플릿(th:text)이 하므로, 여기서도 하면 화면에 &amp;lt; 가 보인다.
      */
-    static String display(String raw) {
+    public static String display(String raw) {
         if (raw == null) {
             return null;
         }

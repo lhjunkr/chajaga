@@ -1773,10 +1773,20 @@
 
   // 로그인에서 돌아온 경우: 적어 둔 검색 조건을 주소에 되돌리고 ?login=… 은 지운다.
   // 아래 "초기화"의 restoreFromUrl 보다 먼저 돌아야 그 조건으로 다시 검색된다.
+  // 신청 화면(/start.html)에서 로그인하러 갔으면 그 화면으로 돌려보낸다. 옮겨 가는 동안 여기서는 아무것도 맞추지 않는다
+  // (즐겨찾기 합치기는 도착한 화면이 한다). 주소는 정해진 하나만 받는다
+  let leaving = false;
   (function returnFromLogin() {
     const result = new URLSearchParams(location.search).get("login");
     let savedHash = null;
     try {
+      const page = sessionStorage.getItem("chajaga.loginReturnPage");
+      sessionStorage.removeItem("chajaga.loginReturnPage");
+      if (page === "/start.html") {
+        leaving = true;
+        location.replace(page + (sessionStorage.getItem(RETURN_KEY) || ""));
+        return;
+      }
       savedHash = sessionStorage.getItem(RETURN_KEY);
       sessionStorage.removeItem(RETURN_KEY);
     } catch (e) { /* 저장공간을 쓸 수 없는 브라우저: 조건 없이 첫 화면 */ }
@@ -1850,8 +1860,9 @@
         // 공용 컴퓨터에서 다음 사람이 보지 않게 이 브라우저의 즐겨찾기 사본도 지운다(서버에는 남는다)
         const lost = favStore ? favStore.list().filter(function (item) { return item.localOnly; }).length : 0;
         if (favStore) favStore.disconnect(true);
+        clearJourneys();
         updateFavNote();
-        showLoginMessage("로그아웃했습니다. 이 브라우저의 즐겨찾기도 지웠습니다(다시 로그인하면 불러옵니다"
+        showLoginMessage("로그아웃했습니다. 이 브라우저의 즐겨찾기와 신청 여정도 지웠습니다(다시 로그인하면 불러옵니다"
           + (lost > 0 ? ". 서버에 저장하지 않는 건강 관련 정책 " + lost + "개는 제외" : "") + ").");
       } else {
         showLoginMessage("로그아웃하지 못했습니다. 한 번 더 눌러 주세요.");
@@ -1877,8 +1888,9 @@
       const response = await fetch("/api/v1/me", { method: "DELETE", headers: headers });
       if (response.status === 204) {
         if (favStore) favStore.disconnect(true);
+        clearJourneys();
         await loadLoginState();
-        showLoginMessage("탈퇴했습니다. 회원 정보와 서버의 즐겨찾기를 지웠습니다.");
+        showLoginMessage("탈퇴했습니다. 회원 정보와 서버의 즐겨찾기 · 신청 여정 · 저장한 조건을 지웠습니다.");
         window.scrollTo(0, 0);
       } else {
         await loadLoginState();
@@ -1891,7 +1903,13 @@
     }
   });
 
+  // 신청 여정(js/journey-store.js)의 이 브라우저 저장본. 로그아웃 · 탈퇴하면 즐겨찾기 사본과 함께 지운다
+  function clearJourneys() {
+    try { localStorage.removeItem("chajaga.journeys.v1"); } catch (e) { /* 저장공간을 쓸 수 없는 브라우저 */ }
+  }
+
   // 초기화
+  if (leaving) return;
   // 시도 · 취업 상태 · 분류 목록이 와야 주소의 값을 확인할 수 있다 → 셋을 기다린 뒤 주소에서 복원한다
   Promise.all([loadSido(), loadJobStatuses(), loadCategories()]).then(restoreFromUrl);
   loadDataStatus();

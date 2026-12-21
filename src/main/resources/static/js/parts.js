@@ -1,0 +1,135 @@
+// 화면 공통 부품. 부품 모음(/parts.html)과 신청 화면(/start.html)이 같이 쓴다. 배경: docs/decisions.md D-050
+// 서버 · 저장소에서 온 글은 모두 텍스트 노드로만 넣는다(innerHTML 을 쓰지 않는다).
+(function (global) {
+  "use strict";
+
+  // h("p", {class: "sub", onclick: fn}, "글", 자식, null) — null · false 자식은 건너뛴다
+  function h(tag, props) {
+    const el = document.createElement(tag);
+    Object.entries(props || {}).forEach(function (entry) {
+      const name = entry[0], value = entry[1];
+      if (value === null || value === undefined || value === false) return;
+      if (name.slice(0, 2) === "on") el.addEventListener(name.slice(2), value);
+      else el.setAttribute(name, value === true ? "" : value);
+    });
+    Array.prototype.slice.call(arguments, 2).flat(Infinity).forEach(function (child) {
+      if (child !== null && child !== undefined && child !== false) el.append(child);
+    });
+    return el;
+  }
+
+  function button(label, onclick, kind) {
+    return h("button", { type: "button", class: kind || "btn", onclick: onclick }, label);
+  }
+
+  const GRADES = {
+    ai: ["AI 정리", "공개된 원문을 AI가 정리했습니다. 원문과 다르면 원문이 맞습니다."],
+    original: ["원문 그대로", "출처가 공개한 글입니다."],
+    person: ["사람이 확인", "찾아가가 신청 사이트를 직접 열어 확인한 안내입니다."],
+    compare: ["조건 비교", "입력한 조건과 정책에 적힌 조건을 비교했습니다."]
+  };
+
+  // 표시 등급 라벨: 이 글이 어디서 왔는가
+  function grade(code) {
+    return h("span", { class: "grade " + code, title: GRADES[code][1] }, GRADES[code][0]);
+  }
+
+  // 단계 표시. steps = [{name, go?}], now = 지금 단계 번호. go 가 있으면 눌러서 간다
+  function path(steps, now) {
+    return steps.map(function (step, i) {
+      const name = h("b", null, step.name);
+      return h("li", { class: i <= now ? "on" : null, "aria-current": i === now ? "step" : null },
+        step.go && i !== now ? h("button", { type: "button", onclick: step.go }, step.name) : h("span", null, name));
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && global.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    }
+    const area = h("textarea", { readonly: true, style: "position:fixed;opacity:0" });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    area.remove();
+    return Promise.resolve(ok);
+  }
+
+  // 복사할 글이 그대로 보이고, 누르면 "복사됨"으로 바뀐다
+  function copy(text) {
+    const b = button("복사", function () {
+      copyText(text).then(function (ok) {
+        b.textContent = ok ? "복사됨" : "길게 눌러 복사";
+        setTimeout(function () { b.textContent = "복사"; }, 2500);
+      });
+    }, "copy-button");
+    return h("div", { class: "copy" }, h("b", null, text), b);
+  }
+
+  // [틀렸어요]: 의견 보내기 API 로 보낸다. where = "정책 123 · 연락처"
+  function report(where, label) {
+    const box = h("div");
+    const open = button(label || "틀렸어요", function () {
+      const area = h("textarea", { rows: 3, maxlength: 500, "aria-label": "어떤 점이 다른지" });
+      const status = h("p", { class: "sub", role: "status" }, "이름 · 전화번호 같은 개인정보는 적지 마세요.");
+      const send = button("보내기", async function () {
+        if (!area.value.trim()) { status.textContent = "무엇이 다른지 적어 주세요."; area.focus(); return; }
+        send.disabled = true;
+        try {
+          const response = await fetch("/api/v1/feedback", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: "[" + (label || "틀렸어요") + "] " + where + "\n" + area.value.trim(), consent: false, website: "" })
+          });
+          const data = await response.json().catch(function () { return null; });
+          if (!response.ok) throw new Error(data && data.message ? data.message : "보내지 못했습니다. 잠시 후 다시 눌러 주세요.");
+          box.replaceChildren(h("p", { class: "sub", role: "status" }, "보냈습니다. 확인하고 고치겠습니다."));
+        } catch (e) {
+          status.textContent = e instanceof TypeError ? "서버에 연결할 수 없습니다." : e.message;
+          send.disabled = false;
+        }
+      }, "btn line");
+      box.replaceChildren(area, status, send);
+      area.focus();
+    }, "link quiet");
+    box.append(open);
+    return box;
+  }
+
+  // 제목 + 표시 등급 + 원문. 길면 접어 둔다(그 화면의 본론이면 open 으로 펼쳐 둔다)
+  function original(title, text, open) {
+    if (!text) return null;
+    return h("section", { class: "card" },
+      h("div", { class: "head" }, h("h3", null, title), grade("original")),
+      text.length > 350
+        ? h("details", { open: open }, h("summary", null, "원문 보기"), h("div", { class: "text" }, text))
+        : h("p", { class: "text" }, text));
+  }
+
+  // AI 정리 항목들. 근거 원문을 항목마다 펼쳐 볼 수 있다
+  function ai(title, items, where) {
+    if (!items || items.length === 0) return null;
+    return h("section", { class: "card" },
+      h("div", { class: "head" }, h("h3", null, title), grade("ai")),
+      h("ul", { class: "items" }, items.map(function (item) {
+        return h("li", null, item.value, item.pass ? " (" + item.pass + "여야 합니다)" : null,
+          item.evidence.length > 0 && h("details", null, h("summary", null, "근거 원문"),
+            h("div", { class: "text" }, item.evidence.join("\n"))));
+      })),
+      report(where + " · " + title));
+  }
+
+  function field(label, control) {
+    return h("label", { class: "field" }, label, control);
+  }
+
+  function chips(name, legend, options, selected) {
+    return h("fieldset", null, h("legend", null, legend), h("div", { class: "chips" }, options.map(function (o) {
+      return h("label", { class: "chip" },
+        h("input", { type: "radio", name: name, value: o[0], checked: o[0] === selected }), h("span", null, o[1]));
+    })));
+  }
+
+  global.Parts = { h: h, button: button, grade: grade, path: path, copy: copy, report: report, original: original, ai: ai, field: field, chips: chips };
+})(window);

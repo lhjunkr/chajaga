@@ -18,6 +18,7 @@
 | `POST` | `/api/v1/subscriptions/confirm` | 확인 메일 링크의 토큰으로 구독 시작 `{token}` → `200` · 없음/이미 씀 `404` · 24시간 지남 `410` |
 | `POST` | `/api/v1/subscriptions/unsubscribe?t=토큰` | 수신거부(1클릭) — 그 주소의 구독 · 신청을 모두 삭제 `200`(이미 해지돼도 `200`). 메일 앱의 '구독 취소' 버튼(RFC 8058 `List-Unsubscribe-Post`)과 수신거부 페이지가 부름 |
 | `POST` | `/api/v1/usage/tab?code=housing` | 탭 · 칩을 누른 횟수에 1 더하기 (화면이 보냄, `204`). 화면에 있는 코드만 받음 |
+| `GET` | `/api/v1/policies/{id}/coach` | 고른 정책의 신청 안내: 조건 · 신청 경로 · `ai`(표시 기준을 넘은 칸만) · `documents` · `original`(원문). 상세 조회와 합쳐 1분 30번 (D-050) |
 | `POST` | `/api/v1/usage/journey?step=MOVED` | 여정 단계 도달 · 막힘(`BLOCKED.LOGIN` 등) 횟수에 1 더하기(비회원 포함, `204`). 정책 번호는 받지 않음 (D-048) |
 | `GET` | `/api/v1/me` | 로그인 상태 `{loginAvailable, loggedIn}`. 로그인했을 때만 CSRF 토큰(`csrfHeader` · `csrfToken`)을 함께 줌. 비로그인에게는 세션 · 쿠키를 만들지 않음 (D-031) |
 | `GET` | `/oauth2/authorization/kakao` | 카카오 로그인 시작(카카오로 `302`). 같은 IP에서 1분에 10번까지. 로그인이 끝나면 `/`로 돌아옴 |

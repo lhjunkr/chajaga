@@ -1,5 +1,6 @@
 package kr.hojun.policymatch.match;
 
+import kr.hojun.policymatch.coach.CoachController;
 import kr.hojun.policymatch.recommend.RecommendationController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -11,10 +12,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 매칭 · 추천 API 의 오류를 한 가지 모양 {status, error, message} 로 통일한다.
+ * 매칭 · 추천 · 신청 안내 API 의 오류를 한 가지 모양 {status, error, message} 로 통일한다.
  * 스프링 기본 오류 응답은 설정에 따라 message 를 숨기므로, 400 사유가 확실히 전달되도록 직접 만든다.
  */
-@RestControllerAdvice(assignableTypes = {PolicyMatchController.class, RecommendationController.class})
+@RestControllerAdvice(assignableTypes = {PolicyMatchController.class, RecommendationController.class,
+        CoachController.class})
 public class ApiExceptionHandler {
 
     /** 서비스의 입력 검증 실패 (age 누락, 없는 시도 코드 등) · 없는 정책 (404) */
