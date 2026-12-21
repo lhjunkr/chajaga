@@ -227,6 +227,7 @@ ORDER BY p.view_count DESC, p.id
 | V18 | `apply_site_domain` · `apply_site.role` (`domain_pattern` 삭제) · 신청 사이트 16개 | D-045 |
 | V19 | `journey` · `journey_event` · `member_document` · `nudge_log` · `document_master.is_sensitive` | D-047 |
 | V20 | `member_profile` (검색 조건, 나이 CHECK 18~120) | D-041, D-048 |
+| V21 | `SPRING_SESSION` · `SPRING_SESSION_ATTRIBUTES` (로그인 세션, Spring Session JDBC가 정한 이름) | D-049 |
 
 ## 변경안 (D-029) — 새 데이터원 4개
 

@@ -15,10 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * 세션에는 (로그인 제공자, 회원번호)만 있으므로 요청마다 회원 테이블에서 id 를 찾는다(유니크 키 조회 1번).
  * 회원 행이 없으면 다른 기기에서 탈퇴한 것이므로 이 세션도 끊고 401 을 준다.
- * 세션이 앱 메모리에 있어 탈퇴 순간 다른 기기의 세션까지 지울 수는 없으므로, 다음 요청 때 끊는 방식이다
- * (그 전까지 그 세션에는 회원번호만 남고 DB 데이터는 없다).
+ * 탈퇴가 모든 기기의 세션을 지우므로(MemberSessions) 보통은 걸리지 않고, 탈퇴와 동시에 들어온 요청을 위한 안전장치다.
  *
- * 배경: docs/decisions.md D-031
+ * 배경: docs/decisions.md D-031 · D-049
  */
 @Component
 public class CurrentMember {

@@ -63,7 +63,8 @@ class AdminAccessTest {
 
     /** 카카오로 로그인한 관리자(회원번호가 관리자 목록에 있음) */
     private static RequestPostProcessor admin() {
-        return oauth2Login().authorities(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_ADMIN"));
+        return oauth2Login().attributes(a -> a.put("sub", "4321098765"))
+                .authorities(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
     private static ResultMatcher noSession() {

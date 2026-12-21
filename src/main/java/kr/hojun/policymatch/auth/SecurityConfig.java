@@ -6,6 +6,12 @@ import kr.hojun.policymatch.admin.AdminTokenFilter;
 import kr.hojun.policymatch.member.MemberStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -40,9 +46,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *    나머지는 모두 공개다. 로그인은 선택 기능이라, 전체를 막고 공개 경로를 나열하면 빠뜨린 경로가 깨진다.
  * 3. 카카오 로그인: 키가 있을 때만 켠다(KakaoLogin). 로그인 시작은 IP 당 1분에 10번까지(LoginRateLimitFilter).
  *
- * 세션은 앱 메모리(톰캣 기본)에만 둔다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
+ * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036
+ * 배경: docs/decisions.md D-031 · D-036 · D-049
  */
 @Configuration
 public class SecurityConfig {
@@ -93,7 +99,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/me").permitAll()
                         .requestMatchers("/api/v1/me/**").authenticated()
                         // 관리: 비로그인은 401(아래 entryPoint), 로그인했지만 ADMIN 이 아니면 403
-                        .requestMatchers(ADMIN_API, ADMIN_PAGE).hasRole("ADMIN")
+                        .requestMatchers(ADMIN_API, ADMIN_PAGE).access(admin(adminMembers))
                         .anyRequest().permitAll())
                 // X-Admin-Token 을 확인해 그 요청에만 ADMIN 을 준다. 익명 사용자로 정해지기 전에 끼운다
                 .addFilterBefore(new AdminTokenFilter(adminToken, ADMIN_REQUESTS, ADMIN_TOKEN_REQUEST),
@@ -131,6 +137,17 @@ public class SecurityConfig {
                             .failureHandler(failure));
         }
         return http.build();
+    }
+
+    /**
+     * ADMIN 역할이 있고, 카카오 로그인이면 지금도 관리자 목록에 있어야 한다.
+     * 역할은 로그인할 때 세션에 적히고 세션은 재시작 뒤에도 남으므로, 역할만 보면 목록에서 뺀 사람이 계속 관리자다.
+     */
+    static AuthorizationManager<RequestAuthorizationContext> admin(AdminMembers members) {
+        return AuthorizationManagers.allOf(
+                AuthorityAuthorizationManager.hasRole("ADMIN"),
+                (authentication, context) -> new AuthorizationDecision(
+                        !(authentication.get() instanceof OAuth2AuthenticationToken token) || members.contains(token.getName())));
     }
 
     /**

@@ -20,10 +20,10 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
  * 기본 구현(DefaultOAuth2UserService)은 응답 전체를 사용자 속성과 권한(OAuth2UserAuthority)에 복사해 두므로 둘 다 새로 만든다.
  *
  * 권한: 모두 ROLE_USER. 회원번호가 관리자 목록(AdminMembers)에 있으면 ROLE_ADMIN 도 준다(D-036).
- * 권한은 로그인할 때 한 번 정해 세션에 둔다. 목록을 바꾸면 앱을 다시 띄워야 하는데, 세션이 앱 메모리에 있어(D-031)
- * 그때 모든 세션이 사라지므로 '목록에서 뺐는데 예전 세션은 아직 관리자'인 상태가 생기지 않는다.
+ * 권한은 로그인할 때 한 번 정해 세션에 두고, 세션은 앱을 다시 띄워도 남는다. 그래서 목록에서 뺀 사람의 예전 세션이
+ * 관리자로 남지 않도록 관리 경로는 요청마다 목록을 다시 확인한다(SecurityConfig).
  *
- * 배경: docs/decisions.md D-031 · D-036
+ * 배경: docs/decisions.md D-031 · D-036 · D-049
  */
 public class KakaoOAuth2UserService implements OAuth2UserService<OAuth2UserRequest, OAuth2User> {
 

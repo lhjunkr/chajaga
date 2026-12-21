@@ -25,6 +25,7 @@ class WithdrawalServiceTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MemberStore members;
     @Autowired FavoriteStore favorites;
+    @Autowired MemberSessions sessions;
 
     /** 연결 끊기를 흉내 낸다. fail 이면 카카오 오류처럼 예외를 던진다. */
     private static KakaoUnlinkClient fakeUnlink(boolean fail) {
@@ -45,7 +46,7 @@ class WithdrawalServiceTest {
         favorites.add(memberId, insertPolicy(jdbc, "T-WS1", "T-WS 1", "2099-12-31"));
         FakeAlertSender alert = new FakeAlertSender();
 
-        WithdrawalService.Result result = new WithdrawalService(members, fakeUnlink(true), alert).withdraw("kakao", NO);
+        WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(true), alert).withdraw("kakao", NO);
 
         assertEquals(1, result.deletedMembers());
         assertFalse(result.kakaoUnlinked());
@@ -60,7 +61,7 @@ class WithdrawalServiceTest {
         members.ensure("kakao", NO);
         FakeAlertSender alert = new FakeAlertSender();
 
-        WithdrawalService.Result result = new WithdrawalService(members, fakeUnlink(false), alert).withdraw("kakao", NO);
+        WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(false), alert).withdraw("kakao", NO);
 
         assertEquals(1, result.deletedMembers());
         assertTrue(result.kakaoUnlinked());
