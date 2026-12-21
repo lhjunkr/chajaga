@@ -72,6 +72,8 @@
 | [`guide-pilot-export.sh`](guide-pilot-export.sh) · [`guide-pilot-export.sql`](guide-pilot-export.sql) · [`guide-pilot-population.sql`](guide-pilot-population.sql) | Gemini 파일럿 추가 10건 원문 스냅숏 + 출처별 모집단(정책 수 · 원문 글자) → `docs/guide-pilot/` (맥 → SSH, 12/12). 실행은 `./gradlew guidePilot` |
 | [`guide-validate.py`](guide-validate.py) | 자동 검증기 기준 구현(형식 · 금지어 · 근거 · 숫자 · 1년 금액 · 서류 사전 연결 · 이중 추출) → `build/guide-validate.txt` · `src/test/resources/guide/validate-expected-2026-12-13.jsonl`(Java `GuideValidator`와 104건 비교, 12/13) |
 | [`guide-score.py`](guide-score.py) | 정답 세트로 칸별 채점 → D-040 칸별 판정 · D-043 모델 선택 → `docs/guide-score/`(12/13). `--self-test`로 채점기 자체 시험 · `--pilot-dir docs/guide-pilot/v2-2026-12-14 --out docs/guide-score/v2-2026-12-14`로 재파일럿을 같은 기준으로(12/14) |
+| [`guide-batch-check-server.sh`](guide-batch-check-server.sh) · [`guide-batch-check.sql`](guide-batch-check.sql) | 가이드 배치 결과 9가지(실행 기록 · 출처별 상태 · 가이드 없는 대상 · 실패 사유 · 칸별 판정 · 화면에 나갈 칸 수 · 서류 연결률 · 민감 정책) — 운영 DB 읽기만 (맥 → SSH, 12/14) |
+| [`apply-site-sql.py`](apply-site-sql.py) | 신청 사이트 템플릿 TSV → Flyway 초기 데이터(`V18__apply_site.sql`, D-045). 길이 · 역할 · 도메인 중복 검사 포함 (12/21) |
 
 ## 새 데이터원 표본 ([sources](../docs/sources/), D-029)
 

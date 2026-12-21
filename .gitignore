@@ -48,3 +48,6 @@ samples/
 
 ### Python ###
 __pycache__/
+
+# Claude Code 개인 지침 (공용은 CLAUDE.md)
+CLAUDE.local.md
