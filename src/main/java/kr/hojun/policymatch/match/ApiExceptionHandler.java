@@ -1,5 +1,6 @@
 package kr.hojun.policymatch.match;
 
+import kr.hojun.policymatch.recommend.RecommendationController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -10,10 +11,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 매칭 API 의 오류를 한 가지 모양 {status, error, message} 로 통일한다.
+ * 매칭 · 추천 API 의 오류를 한 가지 모양 {status, error, message} 로 통일한다.
  * 스프링 기본 오류 응답은 설정에 따라 message 를 숨기므로, 400 사유가 확실히 전달되도록 직접 만든다.
  */
-@RestControllerAdvice(assignableTypes = PolicyMatchController.class)
+@RestControllerAdvice(assignableTypes = {PolicyMatchController.class, RecommendationController.class})
 public class ApiExceptionHandler {
 
     /** 서비스의 입력 검증 실패 (age 누락, 없는 시도 코드 등) · 없는 정책 (404) */
@@ -29,10 +30,11 @@ public class ApiExceptionHandler {
                 "요청 JSON 형식이 올바르지 않습니다. age·income 은 숫자, sido 는 문자열이어야 합니다.");
     }
 
-    /** 경로의 id 가 숫자가 아님 (예: /api/v1/policies/abc) */
+    /** 숫자 자리에 숫자가 아닌 값 (예: /api/v1/policies/abc · /api/v1/recommendations?age=abc) */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-        return body(HttpStatus.BAD_REQUEST, "정책 id 는 숫자여야 합니다.");
+        String name = "id".equals(e.getName()) ? "정책 id" : e.getName();
+        return body(HttpStatus.BAD_REQUEST, name + " 는 숫자여야 합니다.");
     }
 
     private static ResponseEntity<ApiErrorResponse> body(HttpStatusCode code, String message) {
