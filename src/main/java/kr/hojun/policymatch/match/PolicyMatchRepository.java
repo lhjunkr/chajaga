@@ -66,7 +66,7 @@ public class PolicyMatchRepository {
 
     private static final String MATCH_SQL = """
             SELECT p.id, p.source, p.title, p.category_large, p.category_medium,
-                   p.apply_period_text, p.apply_start_date, p.apply_end_date, p.apply_url, p.ref_url,
+                   p.apply_period_text, p.apply_start_date, p.apply_end_date, p.apply_url, p.ref_url, p.supervising_org,
                    p.earn_cnd_se_cd, p.earn_etc_cn,
                    (p.extra_qualification IS NOT NULL AND TRIM(p.extra_qualification) <> '') AS needs_check,
                    (p.source IN (:ageSources)
@@ -178,7 +178,8 @@ public class PolicyMatchRepository {
                     rs.getObject("apply_start_date", LocalDate.class),
                     rs.getObject("apply_end_date", LocalDate.class),
                     rs.getBoolean("age_free"),
-                    rs.getBoolean("period_needs_check"));
+                    rs.getBoolean("period_needs_check"),
+                    rs.getString("supervising_org"));
         });
         if (policies.isEmpty()) {
             return policies;

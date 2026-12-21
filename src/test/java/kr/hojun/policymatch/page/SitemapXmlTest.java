@@ -30,10 +30,11 @@ class SitemapXmlTest {
         assertEquals("urlset", doc.getDocumentElement().getLocalName());
 
         NodeList locs = doc.getElementsByTagNameNS(SitemapXml.NAMESPACE, "loc");
-        assertEquals(3, locs.getLength());
+        assertEquals(4, locs.getLength());
         assertEquals("https://chajaga.com/", locs.item(0).getTextContent());
-        assertEquals("https://chajaga.com/p/131615", locs.item(1).getTextContent());
-        assertEquals("https://chajaga.com/p/132024", locs.item(2).getTextContent());
+        assertEquals("https://chajaga.com/all.html", locs.item(1).getTextContent());
+        assertEquals("https://chajaga.com/p/131615", locs.item(2).getTextContent());
+        assertEquals("https://chajaga.com/p/132024", locs.item(3).getTextContent());
 
         // lastmod 는 날짜를 아는 정책에만 (홈 · updated_at 없는 정책은 생략)
         NodeList lastmods = doc.getElementsByTagNameNS(SitemapXml.NAMESPACE, "lastmod");
@@ -42,12 +43,12 @@ class SitemapXmlTest {
     }
 
     @Test
-    void 후보가_없어도_홈_한_줄짜리_올바른_XML이다() throws Exception {
+    void 후보가_없어도_고정_화면_두_줄짜리_올바른_XML이다() throws Exception {
         String xml = SitemapXml.of(BASE, List.of());
 
         assertTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
         Document doc = parse(xml);
-        assertEquals(1, doc.getElementsByTagNameNS(SitemapXml.NAMESPACE, "url").getLength());
+        assertEquals(2, doc.getElementsByTagNameNS(SitemapXml.NAMESPACE, "url").getLength());
     }
 
     static Document parse(String xml) throws Exception {

@@ -1,4 +1,4 @@
-// 신청 화면(/start.html): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          조건 입력 · 진행 중인 신청
@@ -14,6 +14,7 @@
   const lead = document.getElementById("lead");
   const loginButton = document.getElementById("login");
   const logoutButton = document.getElementById("logout");
+  const withdrawButton = document.getElementById("withdraw");
 
   const PURPOSES = [["housing", "집 · 월세"], ["welfare", "생활비 · 돈 모으기"], ["jobs", "일자리"], ["education", "배우기"]];
   const SOURCES = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "클린아이 잡플러스" };
@@ -31,6 +32,22 @@
   const STEP_NO = { check: 2, docs: 3, apply: 4, back: 4, result: 5, stopped: 2 };
   const DONE = ["APPROVED", "REJECTED", "STOPPED"];
   const PICK_KEY = "chajaga.lastPick";
+
+  // 로그인이 끝나면 서버는 항상 이 화면(/)으로 보낸다. 전체 보기에서 로그인하러 갔으면 그 화면으로 돌려보낸다(주소는 정해진 하나만).
+  // 전체 보기가 첫 화면이던 때의 공유 링크(/#age=…&tab=recruit&sort=deadline)도 그 화면이 연다.
+  const goingTo = (function () {
+    const page = recall("chajaga.loginReturnPage");
+    try { sessionStorage.removeItem("chajaga.loginReturnPage"); } catch (e) { /* 무시 */ }
+    if (page === "/all.html") return page + location.search + (recall("chajaga.loginReturnHash") || "");
+    const q = new URLSearchParams(location.hash.slice(1));
+    const listOnly = ["chip", "sort", "q"].some(function (key) { return q.has(key); })
+      || (q.has("tab") && !PURPOSES.some(function (p) { return p[0] === q.get("tab"); }));
+    return q.has("age") && listOnly ? "/all.html" + location.hash : null;
+  })();
+  if (goingTo) {
+    location.replace(goingTo);
+    return;
+  }
 
   let session = null;          // 로그인했을 때 { csrfHeader, csrfToken }
   let profile = null;          // 서버에 저장한 조건
@@ -256,7 +273,7 @@
       return;
     }
     if (mine !== seq) return;
-    const all = h("a", { class: "btn line", href: "/#" + query }, "조건에 맞는 정책 전체 보기");
+    const all = h("a", { class: "btn line", href: "/all.html#" + query }, "조건에 맞는 정책 전체 보기");
     if (data.items.length === 0) {
       show("조건에 맞는 정책이 없어요", "필요한 것을 '모두'로 바꾸면 더 넓게 찾습니다.", 1,
         [button("조건 바꾸기", function () { go(""); }), all]);
@@ -529,10 +546,9 @@
   }
 
   // ---- 로그인 -----------------------------------------------------------------
-  // 서버는 로그인이 끝나면 항상 첫 화면(/)으로 보낸다. 첫 화면이 이 표시를 보고 여기로 돌려보낸다(index.html)
+  // 로그인하러 가기 전의 주소(# 뒤)를 이 탭에 적어 두었다가 돌아오면 되살린다
 
   loginButton.addEventListener("click", function () {
-    remember("chajaga.loginReturnPage", "/start.html");
     remember("chajaga.loginReturnHash", location.hash);
     location.assign("/oauth2/authorization/kakao");
   });
@@ -550,11 +566,38 @@
       view.prepend(errorBox("로그아웃하지 못했습니다. 한 번 더 눌러 주세요."));
       return;
     }
+    forget();
+    go("");
+  });
+
+  // 공용 컴퓨터에서 다음 사람이 보지 않게 이 브라우저의 사본을 지운다
+  function forget() {
     journeys.clear();
     if (window.ChajagaFavorites) window.ChajagaFavorites.disconnect(true);
     try { sessionStorage.removeItem(PICK_KEY); } catch (e) { /* 무시 */ }
-    go("");
+  }
+
+  withdrawButton.addEventListener("click", async function () {
+    if (!window.confirm("회원 탈퇴를 할까요?\n\n서버에 저장된 즐겨찾기 · 신청 여정 · 저장한 조건과 회원 정보(카카오 회원번호)를 바로 지우고, "
+      + "카카오 계정과의 연결도 끊습니다. 되돌릴 수 없습니다.")) return;
+    withdrawButton.disabled = true;
+    const headers = {};
+    headers[session.csrfHeader] = session.csrfToken;
+    const response = await fetch("/api/v1/me", { method: "DELETE", headers: headers }).catch(function () { return null; });
+    const done = response !== null && response.status === 204;
+    if (done) forget();
+    await login();
+    withdrawButton.disabled = false;
+    if (done) {
+      history.replaceState(null, "", "/");
+      await route();
+    }
+    view.prepend(done ? h("p", { class: "msg", role: "status" }, "탈퇴했습니다. 회원 정보와 서버의 즐겨찾기 · 신청 여정 · 저장한 조건을 지웠습니다.")
+      : errorBox("탈퇴하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요."));
+    arrive();
   });
+
+  document.getElementById("opinion").append(P.report("첫 화면", "의견 보내기"));
 
   async function login() {
     let me = { loginAvailable: false, loggedIn: false };
@@ -563,9 +606,13 @@
     profile = null;
     loginButton.hidden = !me.loginAvailable || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
-    const cameFromLogin = recall("chajaga.loginReturnHash") !== null;
+    withdrawButton.hidden = !me.loggedIn;
+    const savedReturnHash = recall("chajaga.loginReturnHash");
+    const cameFromLogin = savedReturnHash !== null;
     try { sessionStorage.removeItem("chajaga.loginReturnHash"); } catch (e) { /* 무시 */ }
-    loginFailed = cameFromLogin && !session;
+    const savedHash = cameFromLogin ? savedReturnHash : "";
+    loginFailed = !session && (cameFromLogin || new URLSearchParams(location.search).get("login") === "error");
+    if (location.search || savedHash) history.replaceState(null, "", "/" + (savedHash || location.hash));
     if (!session) return;
     await Promise.all([
       journeys.connect(session),

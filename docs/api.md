@@ -93,13 +93,14 @@ curl -X POST https://chajaga.com/api/v1/policies/match \
       "applyStartDate": "2026-11-25",
       "applyEndDate": "2026-12-20",
       "ageFree": false,
-      "periodNeedsCheck": false
+      "periodNeedsCheck": false,
+      "org": "국토교통부"
     }
   ]
 }
 ```
 
-`incomeStatus`는 `MET`(충족) / `NOT_MET`(미충족) / `UNKNOWN`(판단불가) 중 하나입니다. `categories`는 세부 칩 코드(`탭.칩`)이고, 이름은 `GET /api/v1/categories`에서 얻습니다. `source`는 출처(`youth` 온통청년 · `kstartup` K-Startup 창업지원 공고 · `myhome` 마이홈 공공주택 모집공고 · `alio` 잡알리오 공공기관 채용 · `cleaneye` 클린아이 지방공공기관 채용)이고, 온통청년이 아닌 공고는 원본에 소득 조건이 없어 `incomeStatus`가 늘 `UNKNOWN`입니다(화면은 소득 뱃지를 숨김). `applyStartDate` · `applyEndDate`는 접수 시작일 · 마감일(`YYYY-MM-DD`, 마감일이 `null`이면 상시)이고, `ageFree`는 나이 조건이 없는 정책입니다(원본에 나이 칸이 있는 온통청년 · K-Startup만 `true`가 될 수 있음). `periodNeedsCheck`는 마감일이 없는데 온통청년 원본의 신청기간 구분이 '마감'인 정책으로, 결과에서 빼지 않고 화면이 '상시' 대신 '신청기간 확인'으로 표시합니다. 결과는 인기순(원본 조회수 → 마감이 가까운 순)으로 오고, 화면이 마감 임박순으로 다시 줄 세울 수 있습니다(D-033). 입력이 잘못되면(나이 누락, 없는 시도 · 취업 상태 코드 등) `400`과 사유를 돌려줍니다.
+`org`는 기관 이름(없으면 `null`)입니다. `incomeStatus`는 `MET`(충족) / `NOT_MET`(미충족) / `UNKNOWN`(판단불가) 중 하나입니다. `categories`는 세부 칩 코드(`탭.칩`)이고, 이름은 `GET /api/v1/categories`에서 얻습니다. `source`는 출처(`youth` 온통청년 · `kstartup` K-Startup 창업지원 공고 · `myhome` 마이홈 공공주택 모집공고 · `alio` 잡알리오 공공기관 채용 · `cleaneye` 클린아이 지방공공기관 채용)이고, 온통청년이 아닌 공고는 원본에 소득 조건이 없어 `incomeStatus`가 늘 `UNKNOWN`입니다(화면은 소득 뱃지를 숨김). `applyStartDate` · `applyEndDate`는 접수 시작일 · 마감일(`YYYY-MM-DD`, 마감일이 `null`이면 상시)이고, `ageFree`는 나이 조건이 없는 정책입니다(원본에 나이 칸이 있는 온통청년 · K-Startup만 `true`가 될 수 있음). `periodNeedsCheck`는 마감일이 없는데 온통청년 원본의 신청기간 구분이 '마감'인 정책으로, 결과에서 빼지 않고 화면이 '상시' 대신 '신청기간 확인'으로 표시합니다. 결과는 인기순(원본 조회수 → 마감이 가까운 순)으로 오고, 화면이 마감 임박순으로 다시 줄 세울 수 있습니다(D-033). 입력이 잘못되면(나이 누락, 없는 시도 · 취업 상태 코드 등) `400`과 사유를 돌려줍니다.
 
 지원 내용 같은 긴 글은 목록에 싣지 않습니다(응답의 54%였음, D-027). 화면에서 펼칠 때 `GET /api/v1/policies/{id}`로 하나씩 받습니다.
 

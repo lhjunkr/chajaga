@@ -24,6 +24,7 @@ final class SitemapXml {
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         xml.append("<urlset xmlns=\"").append(NAMESPACE).append("\">\n");
         xml.append("  <url><loc>").append(baseUrl).append("/</loc></url>\n");
+        xml.append("  <url><loc>").append(baseUrl).append("/all.html</loc></url>\n");
         for (SitemapEntry e : entries) {
             xml.append("  <url><loc>").append(baseUrl).append("/p/").append(e.id()).append("</loc>");
             if (e.lastModified() != null) {

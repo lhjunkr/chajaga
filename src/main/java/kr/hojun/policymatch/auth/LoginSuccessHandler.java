@@ -19,7 +19,7 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
  *
  * [돌아갈 곳]
  * 항상 "/" 하나다. 돌아갈 주소를 요청이 정하게 하면 남의 사이트로 보내는 열린 리다이렉트(open redirect)가 된다.
- * 로그인 전에 보던 검색 조건(# 뒤)은 화면이 sessionStorage 에 적어 두었다가 되살린다(index.html).
+ * 로그인 전에 보던 검색 조건(# 뒤)은 화면이 sessionStorage 에 적어 두었다가 되살린다(js/start.js · all.html).
  *
  * [회원 등록]
  * 이 시점에 회원 행을 만든다(이미 있으면 그대로, MemberStore.ensure). 로그인이 필요한 API 는 이 행이 있어야 동작한다.

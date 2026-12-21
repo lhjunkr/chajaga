@@ -10,7 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
  * "의견 보내기" 처리: 입력 검증 → 도배 방지 → 저장 → 알림.
  *
  * 이메일은 선택이고, 적었다면 개인정보 수집 · 이용 동의(consent)가 있어야 받는다(개인정보 보호법 제15조).
- * 동의 화면에 알려야 하는 네 가지(항목 · 목적 · 보관 기간 · 거부 권리)는 index.html 의 안내문에 있다.
+ * 동의 화면에 알려야 하는 네 가지(항목 · 목적 · 보관 기간 · 거부 권리)는 all.html 의 안내문에 있다.
  *
  * 배경: docs/decisions.md D-024 · D-026
  */

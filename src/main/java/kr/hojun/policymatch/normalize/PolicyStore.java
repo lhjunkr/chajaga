@@ -89,7 +89,7 @@ public class PolicyStore {
     /** 한 행을 넣거나 덮어쓰고, 그 행의 id 를 돌려준다. 다시 나타난 정책은 active = TRUE 로 돌아온다. */
     public long upsert(Source source, PolicyRow r) {
         jdbc.update(UPSERT_POLICY,
-                source.code(), r.policyNo(), r.title(), r.categoryLarge(), r.categoryMedium(),
+                source.code(), r.policyNo(), TextCleaner.cleanLine(r.title()), r.categoryLarge(), r.categoryMedium(),
                 r.minAge(), r.maxAge(), r.ageLimitYn(),
                 r.earnCndSeCd(), r.earnMinAmt(), r.earnMaxAmt(), r.earnEtcCn(),
                 r.description(), r.supportContent(), r.applyMethod(), r.requiredDocuments(),

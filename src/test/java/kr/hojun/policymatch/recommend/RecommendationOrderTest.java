@@ -50,7 +50,7 @@ class RecommendationOrderTest {
 
         Candidate build() {
             return new Candidate(new MatchedPolicy(id, title, null, null, null, applyUrl, refUrl, income, null, needsCheck,
-                    List.of("housing.rent"), source, null, end, false, periodCheck), "기관", modes, krw, hasMethod);
+                    List.of("housing.rent"), source, null, end, false, periodCheck, null), "기관", modes, krw, hasMethod);
         }
     }
 
