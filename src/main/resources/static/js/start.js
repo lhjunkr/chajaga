@@ -1,0 +1,593 @@
+// 신청 화면(/start.html): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050
+//
+// 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
+//   (없음)                          조건 입력 · 진행 중인 신청
+//   #age=25&sido=11&tab=housing     추천 3개 (열쇠 이름은 전체 보기 화면과 같다)
+//   #p=123  ·  #p=123&step=docs     고른 정책. step 이 없으면 여정의 상태가 화면을 정한다
+(function () {
+  "use strict";
+
+  const P = window.Parts, h = P.h, button = P.button;
+  const journeys = window.ChajagaJourneys;
+  const view = document.getElementById("view");
+  const heading = document.getElementById("heading");
+  const lead = document.getElementById("lead");
+  const loginButton = document.getElementById("login");
+  const logoutButton = document.getElementById("logout");
+
+  const PURPOSES = [["housing", "집 · 월세"], ["welfare", "생활비 · 돈 모으기"], ["jobs", "일자리"], ["education", "배우기"]];
+  const SOURCES = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "클린아이 잡플러스" };
+  const CHECKS = { INCOME: "소득 기준", QUALIFICATION: "추가 자격", AGE: "나이 조건", PERIOD: "신청 기간" };
+  const RELATIONS = { EXCLUSIVE: "와(과) 함께 받을 수 없어요.", DEDUCT: "을(를) 받으면 금액이 줄어요.", REQUIRES: "을(를) 먼저 받아야 해요." };
+  const BLOCKS = [["PAGE_NOT_FOUND", "신청 화면을 못 찾겠어요"], ["LOGIN", "로그인 · 인증이 안 돼요"], ["DOCUMENT", "서류가 부족해요"],
+    ["FORM", "무엇을 적을지 모르겠어요"], ["CLOSED", "마감됐어요"], ["NOT_ELIGIBLE", "자격이 안 된대요"], ["OTHER", "다른 이유"]];
+  const GROUPS = [["ISSUE", "발급받을 서류"], ["WRITE", "작성할 서식"], ["KEEP", "가지고 있는 서류"], [null, "그 밖의 서류"]];
+  // 상태 → 이어서 할 화면 · 단계 번호 · 목록에 보일 말
+  const STATES = {
+    SELECTED: ["check", 2, "자격 확인할 차례"], CHECKED: ["docs", 3, "서류 준비할 차례"], PREPARED: ["apply", 4, "신청할 차례"],
+    MOVED: ["back", 4, "제출했는지 알려 주세요"], SUBMITTED: ["result", 5, "결과 기다리는 중"],
+    APPROVED: ["result", 5, "선정됨"], REJECTED: ["result", 5, "선정되지 않음"], STOPPED: ["stopped", 2, "그만둠"]
+  };
+  const STEP_NO = { check: 2, docs: 3, apply: 4, back: 4, result: 5, stopped: 2 };
+  const DONE = ["APPROVED", "REJECTED", "STOPPED"];
+  const PICK_KEY = "chajaga.lastPick";
+
+  let session = null;          // 로그인했을 때 { csrfHeader, csrfToken }
+  let profile = null;          // 서버에 저장한 조건
+  let sidoList = [], jobList = [];
+  let coach = null;            // 지금 보고 있는 정책의 신청 안내
+  let loginFailed = false;     // 로그인하러 갔다가 로그인하지 못하고 돌아왔는가
+  let seq = 0;                 // 늦게 온 응답이 새 화면을 덮지 않게
+
+  // ---- 공통 ------------------------------------------------------------------
+
+  function remember(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) { /* 저장공간을 쓸 수 없는 브라우저 */ }
+  }
+
+  function recall(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  async function getJson(url) {
+    let response;
+    try {
+      response = await fetch(url, { cache: "no-store" });
+    } catch (e) {
+      throw new Error("서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+    }
+    const data = response.status === 204 ? null : await response.json().catch(function () { return null; });
+    if (!response.ok) throw new Error(data && data.message ? data.message : "불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    return data;
+  }
+
+  function show(title, text, step, children) {
+    heading.textContent = title;
+    lead.textContent = text || "";
+    lead.hidden = !text;
+    document.title = title + " · 찾아가";
+    drawPath(step);
+    view.replaceChildren.apply(view, [children].flat(Infinity).filter(Boolean));
+  }
+
+  // 새 화면으로 갔을 때: 맨 위로 올리고, 화면 낭독기가 제목부터 읽게 한다
+  function arrive() {
+    window.scrollTo(0, 0);
+    heading.focus({ preventScroll: true });
+  }
+
+  function drawPath(now) {
+    const pick = recall(PICK_KEY);
+    const item = coach && now >= 2 ? journeys.get(coach.policyId) : null;
+    const reached = item ? STATES[item.state][1] : now;
+    const step = function (name) { return function () { go("p=" + coach.policyId + "&step=" + name); }; };
+    const steps = [
+      { name: "조건", go: function () { go(""); } },
+      { name: "추천", go: pick && now >= 2 ? function () { go(pick); } : null },
+      { name: "자격", go: item && item.state !== "STOPPED" ? step("check") : null },
+      { name: "서류", go: item && reached >= 3 ? step("docs") : null },
+      { name: "신청", go: item && reached >= 4 ? step("apply") : null },
+      { name: "결과", go: item && reached >= 5 ? step("result") : null }
+    ];
+    document.getElementById("path").replaceChildren.apply(document.getElementById("path"), P.path(steps, now));
+  }
+
+  function go(hash) {
+    if (location.hash.replace(/^#/, "") === hash) { Promise.resolve(route()).then(arrive); return; }
+    location.hash = hash;
+  }
+
+  function errorBox(message) {
+    return h("p", { class: "msg error", role: "alert" }, message);
+  }
+
+  // 버튼을 누른 동안 막고, 실패하면 버튼 위에 이유를 보여 준다
+  function act(label, work, kind) {
+    const b = button(label, async function () {
+      b.disabled = true;
+      const result = await work();
+      b.disabled = false;
+      const old = b.previousElementSibling;
+      if (old && old.getAttribute("role") === "alert") old.remove();
+      if (result && result.ok === false) b.before(errorBox(result.message));
+    }, kind || "btn");
+    return b;
+  }
+
+  function todayKst() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+  }
+
+  function due(start, end, needsCheck) {
+    const today = todayKst();
+    const text = function (iso) { return Number(iso.slice(5, 7)) + "월 " + Number(iso.slice(8)) + "일"; };
+    if (start && start > today) return h("p", { class: "due" }, text(start) + "부터 신청");
+    if (!end) return h("p", { class: "due" }, needsCheck ? "신청 기간은 신청처에서 확인" : "상시 신청");
+    const days = Math.round((Date.parse(end) - Date.parse(today)) / 86400000);
+    if (days < 0) return h("p", { class: "due soon" }, "마감됨 (" + text(end) + ")");
+    return h("p", { class: "due" + (days <= 7 ? " soon" : "") },
+      (days === 0 ? "오늘 마감" : days <= 30 ? days + "일 뒤 마감" : (end.slice(0, 4) !== today.slice(0, 4) ? end.slice(0, 4) + "년 " : "") + text(end) + " 마감")
+      + (days > 0 && days <= 30 ? " (" + text(end) + ")" : ""));
+  }
+
+  // ---- 1. 조건 · 진행 중인 신청 -----------------------------------------------------
+
+  function readQuery() {
+    const q = new URLSearchParams(location.hash.slice(1));
+    const age = Number(q.get("age"));
+    if (!Number.isInteger(age) || age < 18 || age > 120 || !sidoList.some(function (s) { return s.code === q.get("sido"); })) return null;
+    const out = new URLSearchParams({ age: String(age), sido: q.get("sido") });
+    if (/^\d{1,9}$/.test(q.get("income") || "")) out.set("income", q.get("income"));
+    if (jobList.some(function (j) { return j.code === q.get("job"); })) out.set("job", q.get("job"));
+    if (PURPOSES.some(function (p) { return p[0] === q.get("tab"); })) out.set("tab", q.get("tab"));
+    return out;
+  }
+
+  function options(list, first, selected) {
+    return [h("option", { value: "" }, first)].concat(list.map(function (o) {
+      return h("option", { value: o.code, selected: o.code === selected }, o.name);
+    }));
+  }
+
+  function home(message) {
+    coach = null;
+    const last = new URLSearchParams(recall(PICK_KEY) || "");
+    const old = profile || {};
+    const value = function (key) { return last.get(key) || (old[key] === null || old[key] === undefined ? "" : String(old[key])); };
+
+    const age = h("input", { type: "number", inputmode: "numeric", min: 18, max: 120, required: true, placeholder: "예: 25", value: value("age") });
+    const sido = h("select", { required: true }, options(sidoList, "고르세요", value("sido")));
+    const job = h("select", null, options(jobList, "선택 안 함", value("job")));
+    const income = h("input", { type: "number", inputmode: "numeric", min: 0, placeholder: "만원 단위", value: value("income") });
+    const purpose = P.chips("purpose", "무엇이 필요하세요?", PURPOSES.concat([["", "모두"]]), last.get("tab") || "");
+
+    const query = function () {
+      const q = new URLSearchParams({ age: age.value, sido: sido.value });
+      if (income.value) q.set("income", income.value);
+      if (job.value) q.set("job", job.value);
+      const tab = form.querySelector("input[name=purpose]:checked");
+      if (tab && tab.value) q.set("tab", tab.value);
+      return q;
+    };
+    const form = h("form", { class: "card", onsubmit: function (event) { event.preventDefault(); go(query().toString()); } },
+      h("div", { class: "two" }, P.field("만 나이", age), P.field("사는 곳", sido)),
+      purpose,
+      h("details", { open: Boolean(value("job") || value("income")) }, h("summary", null, "취업 상태 · 연소득도 넣기 (선택)"),
+        P.field("취업 상태", job), P.field("연소득", income)),
+      h("button", { type: "submit", class: "btn" }, "추천 3개 보기"),
+      session && profileButtons(function () { return form.reportValidity() ? query() : null; }));
+
+    const items = journeys.list();
+    const running = items.filter(function (i) { return DONE.indexOf(i.state) < 0; });
+    const done = items.filter(function (i) { return DONE.indexOf(i.state) >= 0; });
+    show("받을 수 있는 정책, 신청 끝까지 같이 가요",
+      "조건을 넣으면 먼저 신청할 정책 3개를 골라 드려요. 신청은 직접 하고, 다음에 할 일은 여기서 알려 드려요.", 0, [
+        message && errorBox(message),
+        running.length > 0 && [h("h2", null, "진행 중인 신청"), running.map(journeyCard)],
+        running.length > 0 && h("h2", null, "새로 찾기"),
+        old.updatedOn && old.updatedOn.slice(0, 4) !== todayKst().slice(0, 4)
+          && h("p", { class: "msg" }, "지난해에 저장한 나이입니다. 생일이 지났으면 고쳐 주세요."),
+        form,
+        done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), done.map(journeyCard)),
+        !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다. 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")
+      ]);
+  }
+
+  function journeyCard(item) {
+    return h("section", { class: "card" }, h("h3", null, item.title), h("p", { class: "sub" }, STATES[item.state][2]),
+      DONE.indexOf(item.state) < 0 && item.state !== "SUBMITTED" && due(null, item.end, false),
+      button(DONE.indexOf(item.state) < 0 ? "이어서 하기" : "다시 보기", function () { go("p=" + item.policyId); }, "btn line"));
+  }
+
+  // 조건은 누른 경우에만 서버에 저장한다(처리방침 1항)
+  function profileButtons(query) {
+    const save = async function (method, body) {
+      const headers = { "Content-Type": "application/json" };
+      headers[session.csrfHeader] = session.csrfToken;
+      try {
+        const response = await fetch("/api/v1/me/profile", { method: method, headers: headers, body: body && JSON.stringify(body) });
+        if (response.ok) return { ok: true };
+        const data = await response.json().catch(function () { return null; });
+        return { ok: false, message: data && data.message ? data.message : "저장하지 못했습니다. 다시 로그인해 주세요." };
+      } catch (e) {
+        return { ok: false, message: "서버에 연결할 수 없습니다. 잠시 후 다시 눌러 주세요." };
+      }
+    };
+    const box = h("div");
+    const status = h("p", { class: "sub", role: "status" });
+    box.append(status, act("내 조건 저장", async function () {
+      const q = query();
+      if (!q) return null;
+      const body = { age: Number(q.get("age")), sido: q.get("sido") };
+      if (q.has("income")) body.income = Number(q.get("income"));
+      if (q.has("job")) body.job = q.get("job");
+      const result = await save("PUT", body);
+      if (result.ok) {
+        profile = Object.assign({ updatedOn: todayKst() }, body);
+        status.textContent = "저장했습니다. 다음에 로그인하면 채워 드립니다.";
+      }
+      return result;
+    }, "link"));
+    if (profile) {
+      box.append(" ", act("저장한 조건 지우기", async function () {
+        const result = await save("DELETE");
+        if (result.ok) { profile = null; home(); }
+        return result;
+      }, "link quiet"));
+    }
+    return box;
+  }
+
+  // ---- 2. 추천 3개 -------------------------------------------------------------
+
+  async function recommend(query) {
+    coach = null;
+    const mine = ++seq;
+    remember(PICK_KEY, query.toString());
+    show("먼저 신청할 정책", "고르는 중입니다.", 1, []);
+    const params = new URLSearchParams(query);
+    params.delete("tab");
+    if (query.get("tab")) params.set("purpose", query.get("tab"));
+    let data;
+    try {
+      data = await getJson("/api/v1/recommendations?" + params);
+    } catch (e) {
+      if (mine === seq) show("추천을 불러오지 못했어요", null, 1, [errorBox(e.message), button("다시 시도", function () { recommend(query); })]);
+      return;
+    }
+    if (mine !== seq) return;
+    const all = h("a", { class: "btn line", href: "/#" + query }, "조건에 맞는 정책 전체 보기");
+    if (data.items.length === 0) {
+      show("조건에 맞는 정책이 없어요", "필요한 것을 '모두'로 바꾸면 더 넓게 찾습니다.", 1,
+        [button("조건 바꾸기", function () { go(""); }), all]);
+      return;
+    }
+    show("먼저 신청할 정책 " + data.items.length + "개", "맞는 정책 " + data.candidates
+      + "개 가운데 직접 확인할 조건이 적고 마감이 가까운 순서로 골랐어요. 하나를 골라 시작하세요.", 1,
+      [data.items.map(pickCard), all]);
+  }
+
+  function pickCard(item) {
+    const checks = item.checks.map(function (c) { return CHECKS[c]; });
+    return h("section", { class: "card ranked" },
+      h("span", { class: "rank", "aria-label": item.rank + "순위" }, String(item.rank)),
+      h("div", null,
+        h("h2", null, item.title),
+        h("p", { class: "sub" }, [item.org, "출처 " + (SOURCES[item.source] || item.source)].filter(Boolean).join(", ")),
+        item.annualKrw && h("p", null, "1년에 " + Math.round(item.annualKrw / 10000).toLocaleString("ko-KR") + "만원 ", P.grade("ai")),
+        due(item.applyStartDate, item.applyEndDate, item.checks.indexOf("PERIOD") >= 0),
+        h("p", null, checks.length === 0 ? "넣은 조건에서 걸리는 것이 없어요." : "직접 확인할 것: " + checks.join(", ")),
+        item.route.noRoute && h("p", { class: "box" }, "직접 신청하는 방법이 원문에 없어요."),
+        item.relations.map(function (r) { return h("p", { class: "box" }, "'" + r.title + "'" + RELATIONS[r.type]); }),
+        act(journeys.get(item.policyId) ? "이어서 하기" : "이 정책으로 시작", async function () {
+          const result = await journeys.start({ id: item.policyId, title: item.title, end: item.applyEndDate });
+          if (result.ok) go("p=" + item.policyId);
+          return result;
+        }, item.rank === 1 ? "btn" : "btn line")));
+  }
+
+  // ---- 3 ~ 6. 고른 정책 ----------------------------------------------------------
+
+  async function journey(id, step) {
+    const mine = ++seq;
+    if (!coach || coach.policyId !== id) {
+      coach = null;
+      show("불러오는 중입니다", null, 2, []);
+      try {
+        const loaded = await getJson("/api/v1/policies/" + id + "/coach");
+        if (mine !== seq) return;
+        coach = loaded;
+      } catch (e) {
+        if (mine === seq) {
+          show("신청 안내를 불러오지 못했어요", null, 2,
+            [errorBox(e.message), button("다시 시도", function () { journey(id, step); }), button("처음으로", function () { go(""); }, "btn line"), removeButton(id)]);
+        }
+        return;
+      }
+    }
+    const item = journeys.get(id);
+    if (!item) {   // 주소만 받아서 연 사람: 눌러야 시작한다
+      show(coach.title, coach.org, 2, [due(coach.applyStartDate, coach.applyEndDate, coach.periodNeedsCheck), P.original("지원 내용", coach.original.support),
+        act("이 정책으로 시작", async function () {
+          const result = await journeys.start({ id: id, title: coach.title, end: coach.applyEndDate });
+          if (result.ok) route();
+          return result;
+        })]);
+      return;
+    }
+    const current = STATES[item.state][0];
+    // 아직 오지 않은 단계는 열지 않는다. 신청 안내만 서류 단계에서 미리 볼 수 있다
+    const allowed = step && VIEWS[step] && (STEP_NO[step] <= STATES[item.state][1] || (step === "apply" && item.state === "CHECKED"));
+    const name = item.state !== "STOPPED" && allowed ? step : current;
+    const screen = VIEWS[name](item);
+    show(screen.title, coach.title, STEP_NO[name], [
+      item.localOnly && h("p", { class: "msg" }, "이 정책의 진행 상황은 서버에 저장하지 않고 이 브라우저에만 둡니다. 로그아웃하면 지워집니다."),
+      screen.body,
+      h("p", { class: "sub" }, "출처: " + coach.sourceLabel + (Object.keys(coach.ai).length > 0 ? ", 일부 AI 정리" : "") + ", 정부 기관 아님. ",
+        h("a", { href: "/p/" + id, target: "_blank", rel: "noopener" }, "정책 원문 전체")),
+      item.state !== "STOPPED" && journeys.NEXT[item.state].indexOf("STOPPED") >= 0 && act("이 신청 그만두기", function () { return move("STOPPED"); }, "link quiet"),
+      " ", removeButton(id)
+    ]);
+  }
+
+  function removeButton(id) {
+    return journeys.get(id) && act("여정 지우기", async function () {
+      if (!window.confirm("이 정책의 진행 기록을 지울까요? 되돌릴 수 없습니다.")) return null;
+      const result = await journeys.remove(id);
+      if (result.ok) go("");
+      return result;
+    }, "link quiet");
+  }
+
+  async function move(to) {
+    const result = await journeys.move(coach.policyId, to);
+    if (result.ok) go("p=" + coach.policyId);
+    return result;
+  }
+
+  function next(label, step) {
+    return button(label, function () { go("p=" + coach.policyId + "&step=" + step); }, "btn line");
+  }
+
+  function where() {
+    return "정책 " + coach.policyId;
+  }
+
+  // 코드가 확실히 말할 수 있는 것만 '중단'이다. AI 가 찾은 제외 조건은 경고로만 보여 준다
+  function stops() {
+    const out = [];
+    const age = Number(new URLSearchParams(recall(PICK_KEY) || "").get("age")) || (profile && profile.age) || null;
+    const min = coach.minAge, max = coach.maxAge;
+    if (coach.closed) out.push("신청이 마감됐어요.");
+    if (age && !(min && max && min > max) && ((min && age < min) || (max && age > max))) {
+      out.push("넣은 나이(만 " + age + "세)가 이 정책의 나이 조건(" + coach.ageText + ")에 맞지 않아요.");
+    }
+    if (coach.route.modes.length === 1 && coach.route.modes[0] === "NONE") out.push("이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.");
+    return out;
+  }
+
+  const VIEWS = {
+    check: function (item) {
+      const stop = stops();
+      const open = item.state === "SELECTED";
+      const check = function (result) {
+        return async function () {
+          const r = await journeys.check(coach.policyId, result);
+          if (r.ok) go("p=" + coach.policyId);
+          return r;
+        };
+      };
+      const facts = [["나이", coach.ageText || "원본에 나이 칸이 없어요. 공고문에서 확인하세요."], ["소득", coach.incomeText],
+        ["신청 기간", coach.applyPeriodText && coach.applyPeriodText.replace(/\b(20\d\d)(\d\d)(\d\d)\b/g, "$1.$2.$3")]]
+        .filter(function (f) { return f[1]; });
+      return { title: "서류를 떼기 전에, 걸리는 조건이 있는지 보세요", body: [
+        stop.length > 0 && h("div", { class: "box stop" }, h("strong", null, "여기서 멈추는 게 좋아요"), stop.map(function (s) { return h("p", null, s); }), P.grade("compare")),
+        h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, "기본 조건"), P.grade("original")),
+          facts.map(function (f) { return h("p", { class: "text" }, f[1].indexOf(f[0]) === 0 ? null : [h("strong", null, f[0]), " "], f[1]); })),
+        P.ai("이런 경우 받을 수 없어요", coach.ai.exclusion, where()),
+        P.ai("스스로 확인해 보세요", coach.ai.check_question, where()),
+        P.ai("함께 받을 수 없는 것", coach.ai.conflict_hint, where()),
+        P.original("추가 자격", coach.original.qualification),
+        P.original("그 밖의 안내", coach.original.etc),
+        !coach.original.qualification && !coach.ai.exclusion && h("p", { class: "box" }, "원문에 추가 자격이 적혀 있지 않아요. 신청처 공고문에서 한 번 더 확인하세요."),
+        open ? h("div", null,
+          stop.length > 0 && button("다른 정책 고르기", function () { go(recall(PICK_KEY) || ""); }),
+          stop.length === 0 && act("걸리는 조건이 없어요", check("CLEAR")),
+          act("걸리는 게 있지만 계속할게요", check("WARNED"), "btn line"))
+          : [h("p", { class: "box" }, item.eligibility === "WARNED" ? "걸리는 조건이 있다고 표시하고 진행 중이에요. 신청처에 먼저 물어보는 게 좋아요." : "걸리는 조건이 없다고 확인했어요."),
+            next("서류 보기", "docs")]
+      ] };
+    },
+
+    docs: function (item) {
+      const have = item.documents.concat(item.localDocs);
+      const groups = GROUPS.map(function (g) { return [g[1], coach.documents.filter(function (d) { return d.group === g[0]; })]; })
+        .filter(function (g) { return g[1].length > 0; });
+      return { title: "낼 서류를 준비하세요", body: [
+        groups.map(function (g) {
+          return h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, g[0]), P.grade("ai")),
+            h("ul", { class: "checks" }, g[1].map(function (d) { return documentRow(d, have.indexOf(d.code) >= 0); })));
+        }),
+        groups.length > 0 && P.report(where() + " · 제출 서류"),
+        P.ai("첨부할 때 주의", coach.ai.attach_caution, where()),
+        P.original("제출 서류", coach.original.documents, groups.length === 0),
+        !coach.original.documents && groups.length === 0 && h("p", { class: "box" }, "원문에 제출 서류가 적혀 있지 않아요. 신청 안내의 공고문에서 확인하세요."),
+        item.state === "CHECKED" ? h("div", null, act("서류를 다 준비했어요", function () { return move("PREPARED"); }), next("신청 방법 먼저 보기", "apply"))
+          : next("신청 안내 보기", "apply")
+      ] };
+    },
+
+    apply: function (item) {
+      const route = coach.route, site = route.site;
+      const canMove = journeys.NEXT[item.state].indexOf("MOVED") >= 0 && item.state !== "SUBMITTED";
+      const leave = canMove ? function () {
+        move("MOVED").then(function (r) { if (!r.ok) view.prepend(errorBox(r.message)); });
+      } : null;
+      return { title: route.done === "이용함" ? "이용하러 가세요" : "신청하러 가세요", body: [
+        h("section", { class: "card" }, h("h3", null, "가서 이 이름으로 찾으세요"), P.copy(coach.title),
+          coach.org && h("p", { class: "sub" }, "담당: " + coach.org)),
+        site && h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, site.name + " 이용법"), P.grade("person")),
+          h("ul", { class: "items" }, [site.loginHint, site.searchHint, site.commonCautions].filter(Boolean).map(function (t) { return h("li", null, t); }))),
+        route.kind === "TEXT" && P.original("신청 방법", coach.original.method),
+        route.noRoute && h("p", { class: "box" }, "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
+        route.kind === "GUIDE" && h("p", { class: "box" }, "신청 화면이 아니라 기관 안내로 연결됩니다. 위의 사업명을 복사해 기관 사이트에서 찾아보세요."),
+        h("div", null,
+          route.url && h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: leave }, route.buttonLabel),
+          !route.url && canMove && act("이 방법으로 신청할게요", function () { return move("MOVED"); }),
+          item.state === "MOVED" && next("신청하고 돌아왔어요", "back")),
+        P.ai("신청 방식", coach.ai.apply_mode, where()),
+        P.ai("입력칸 설명", coach.ai.form_tip, where()),
+        P.ai("내기 전에 확인", coach.ai.pre_submit, where()),
+        P.ai("문의할 곳", coach.ai.contact, where()),
+        route.kind !== "TEXT" && P.original("신청 방법", coach.original.method),
+        P.report(where() + " · 신청 경로", route.kind === "SITE" ? "링크가 틀렸어요" : "신청 링크 알려 주기")
+      ] };
+    },
+
+    back: function () {
+      const done = coach.route.done;
+      const blocked = h("fieldset", null, h("legend", null, "어디서 막혔나요?"), h("div", { class: "chips" }, BLOCKS.map(function (b) {
+        return h("label", { class: "chip" }, h("input", { type: "radio", name: "block", value: b[0], onchange: function () {
+          journeys.block(coach.policyId, b[0]);
+          help.replaceChildren(h("p", { role: "status" }, blockHelp(b[0])), next("신청 안내 다시 보기", "apply"));
+        } }), h("span", null, b[1]));
+      })));
+      const help = h("div");
+      return { title: done === "이용함" ? "이용했나요?" : "신청을 마쳤나요?", body: [
+        h("div", null, act(done, function () { return move("SUBMITTED"); }), next("아직이에요, 신청 안내 다시 보기", "apply")),
+        h("section", { class: "card" }, blocked, help)
+      ] };
+    },
+
+    result: function (item) {
+      const title = { SUBMITTED: coach.route.done === "이용함" ? "이용을 기록했어요" : "제출했어요. 이제 결과를 기다리세요",
+        APPROVED: "축하해요, 선정됐어요", REJECTED: "이번에는 선정되지 않았어요" }[item.state] || "결과";
+      return { title: title, body: [
+        P.ai("결과 발표", coach.ai.result_announce, where()),
+        P.ai("문의할 곳", coach.ai.contact, where()),
+        !coach.ai.result_announce && item.state === "SUBMITTED" && h("p", { class: "box" }, "원문에서 발표 날짜를 찾지 못했어요. 신청처의 '나의 신청 내역'이나 문자를 확인하세요."),
+        item.state === "SUBMITTED" && h("section", { class: "card" }, h("h3", null, "결과가 나왔나요?"),
+          act("선정됐어요", function () { return move("APPROVED"); }), act("선정되지 않았어요", function () { return move("REJECTED"); }, "btn line"),
+          act("아직 제출 전이에요", function () { return move("MOVED"); }, "link quiet")),
+        item.state !== "SUBMITTED" && button(item.state === "REJECTED" ? "다음 정책 보기" : "다른 정책도 보기", function () { go(recall(PICK_KEY) || ""); })
+      ] };
+    },
+
+    stopped: function () {
+      return { title: "그만둔 신청이에요", body: [
+        act("처음부터 다시 하기", function () { return move("SELECTED"); }),
+        button("다른 정책 고르기", function () { go(recall(PICK_KEY) || ""); }, "btn line")
+      ] };
+    }
+  };
+
+  function blockHelp(reason) {
+    return {
+      PAGE_NOT_FOUND: "사업명을 복사해 사이트 검색창에 넣어 보세요. 없으면 담당 기관에 전화로 물어보는 게 가장 빨라요.",
+      LOGIN: "간편인증이 안 되면 다른 인증 방법을 고르거나 컴퓨터에서 다시 해 보세요.",
+      DOCUMENT: "부족한 서류 이름을 적어 두고 서류 단계에서 다시 확인하세요.",
+      FORM: "모르는 칸은 비워 둔 채 임시 저장하고, 담당 기관에 물어보세요.",
+      CLOSED: "공고문에서 다음 모집 시기를 확인하세요. 이 신청은 그만두고 다른 정책을 볼 수 있어요.",
+      NOT_ELIGIBLE: "안내받은 이유를 확인하세요. 이 신청은 그만두고 다른 정책을 볼 수 있어요.",
+      OTHER: "담당 기관에 사업명을 말하고 물어보세요."
+    }[reason];
+  }
+
+  function documentRow(d, on) {
+    const text = h("span", null, h("strong", null, d.name), d.options && " (" + d.options + ")",
+      d.condition && h("span", { class: "sub" }, " " + d.condition),
+      d.issuer && d.group === "ISSUE" && h("span", { class: "sub" }, " 발급: " + d.issuer),
+      d.sharedSkip && h("span", { class: "sub" }, " 행정정보 공동이용에 동의하면 생략할 수 있다고 원문에 적혀 있어요."),
+      d.localOnly && h("span", { class: "sub" }, " 이 체크는 이 브라우저에만 저장해요."));
+    if (!d.code) return h("li", null, text);
+    const box = h("input", { type: "checkbox", checked: on, onchange: async function () {
+      const result = await journeys.prepare(coach.policyId, d, box.checked);
+      if (!result.ok) { box.checked = !box.checked; row.append(errorBox(result.message)); }
+    } });
+    const row = h("li", null, h("label", null, box, text),
+      d.issueUrl && h("a", { href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, "발급처 열기"));
+    return row;
+  }
+
+  // ---- 주소 → 화면 -------------------------------------------------------------
+
+  function route() {
+    const q = new URLSearchParams(location.hash.slice(1));
+    const id = Number(q.get("p"));
+    let shown;
+    if (Number.isSafeInteger(id) && id > 0) {
+      shown = journey(id, q.get("step"));
+    } else if (q.has("age") || q.has("sido")) {
+      const query = readQuery();
+      if (query) shown = recommend(query);
+      else { seq++; home("주소에 담긴 조건을 읽을 수 없습니다. 나이와 사는 곳을 다시 골라 주세요."); }
+    } else {
+      seq++;
+      home();
+    }
+    return shown;
+  }
+
+  // ---- 로그인 -----------------------------------------------------------------
+  // 서버는 로그인이 끝나면 항상 첫 화면(/)으로 보낸다. 첫 화면이 이 표시를 보고 여기로 돌려보낸다(index.html)
+
+  loginButton.addEventListener("click", function () {
+    remember("chajaga.loginReturnPage", "/start.html");
+    remember("chajaga.loginReturnHash", location.hash);
+    location.assign("/oauth2/authorization/kakao");
+  });
+
+  logoutButton.addEventListener("click", async function () {
+    const headers = {};
+    headers[session.csrfHeader] = session.csrfToken;
+    const response = await fetch("/logout", { method: "POST", headers: headers }).catch(function () { return null; });
+    if (!response || (!response.ok && response.status !== 403)) {
+      view.prepend(errorBox("로그아웃하지 못했습니다. 한 번 더 눌러 주세요."));
+      return;
+    }
+    await login();
+    if (session) {
+      view.prepend(errorBox("로그아웃하지 못했습니다. 한 번 더 눌러 주세요."));
+      return;
+    }
+    journeys.clear();
+    if (window.ChajagaFavorites) window.ChajagaFavorites.disconnect(true);
+    try { sessionStorage.removeItem(PICK_KEY); } catch (e) { /* 무시 */ }
+    go("");
+  });
+
+  async function login() {
+    let me = { loginAvailable: false, loggedIn: false };
+    try { me = await getJson("/api/v1/me"); } catch (e) { /* 상태를 모르면 버튼을 숨긴다. 화면은 로그인 없이도 된다 */ }
+    session = me.loggedIn ? { csrfHeader: me.csrfHeader, csrfToken: me.csrfToken } : null;
+    profile = null;
+    loginButton.hidden = !me.loginAvailable || me.loggedIn;
+    logoutButton.hidden = !me.loggedIn;
+    const cameFromLogin = recall("chajaga.loginReturnHash") !== null;
+    try { sessionStorage.removeItem("chajaga.loginReturnHash"); } catch (e) { /* 무시 */ }
+    loginFailed = cameFromLogin && !session;
+    if (!session) return;
+    await Promise.all([
+      journeys.connect(session),
+      getJson("/api/v1/me/profile").then(function (p) { profile = p; }, function () {}),
+      cameFromLogin && window.ChajagaFavorites && window.ChajagaFavorites.available()
+        ? window.ChajagaFavorites.connect({ csrfHeader: session.csrfHeader, csrfToken: session.csrfToken, merge: true }) : null
+    ]);
+  }
+
+  async function init() {
+    await Promise.all([
+      getJson("/api/v1/regions/sido").then(function (list) { sidoList = list; }),
+      getJson("/api/v1/job-statuses").then(function (list) { jobList = list; }, function () {}),
+      login()
+    ]).then(async function () {
+      await route();
+      if (loginFailed) view.prepend(errorBox("카카오 로그인이 취소되었거나 실패했습니다. 다시 시도해 주세요."));
+    }, function (e) {
+      show("화면을 열지 못했어요", null, 0, [errorBox(e.message), button("다시 시도", function () { location.reload(); })]);
+    });
+    window.addEventListener("hashchange", async function () { await route(); arrive(); });
+  }
+
+  init();
+})();

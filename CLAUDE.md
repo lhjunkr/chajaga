@@ -21,4 +21,4 @@
 - AI(Gemini)는 관리 API 배치에서만 호출한다. 사용자 요청 처리 중 호출 금지(D-041 ②).
 - `policy.is_sensitive` 정책은 여정 · 즐겨찾기를 서버에 저장하지 않는다(D-041 ④). 서비스 대상은 만 18세 이상(D-041 ①).
 - 가이드 칸은 정답 세트 채점 기준(D-040 · D-044)으로만 화면에 켠다. 검증기 통과율이 높다는 이유로 켜지 않는다.
-- 설계 결정은 `docs/decisions.md`에 표 한 행으로 남긴다(다음 번호 D-050). 운영에서 확인한 수치는 `docs/operations-log.md`(최신이 위), 가이드 파이프라인은 `docs/guide-pipeline.md`.
+- 설계 결정은 `docs/decisions.md`에 표 한 행으로 남긴다(다음 번호 D-051). 운영에서 확인한 수치는 `docs/operations-log.md`(최신이 위), 가이드 파이프라인은 `docs/guide-pipeline.md`.

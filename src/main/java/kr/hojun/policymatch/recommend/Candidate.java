@@ -42,16 +42,8 @@ record Candidate(MatchedPolicy policy, String org, Set<ApplyMode> modes, Long an
         return checks().isEmpty();
     }
 
-    /**
-     * 신청 경로가 없는가: 할 일 없음(기업 · 기관이 신청) 또는 방법 미상.
-     * 방법 미상 = 신청 방식 · 신청 주소 · 신청 방법 원문이 모두 없음. 참고 주소는 신청하는 곳이 아니라서 세지 않는다.
-     * '신청 없이 이용'(USE_ONLY)은 이용 방법이 경로이므로 여기에 들지 않는다.
-     */
     boolean noRoute() {
-        if (!modes.isEmpty()) {
-            return modes.equals(Set.of(ApplyMode.NONE));
-        }
-        return Links.host(policy.applyUrl()).isEmpty() && !hasMethod;
+        return ApplyRoute.noRoute(modes, policy.applyUrl(), hasMethod);
     }
 
     LocalDate deadline() {
