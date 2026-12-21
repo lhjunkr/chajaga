@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** 회원 · 즐겨찾기 테스트가 함께 쓰는 준비물. */
-final class MemberTestSupport {
+public final class MemberTestSupport {
 
     /** 테스트용 카카오 등록 정보. 실제 카카오로는 요청이 가지 않는다. */
     static final ClientRegistration KAKAO = ClientRegistration.withRegistrationId("kakao")
@@ -27,7 +27,7 @@ final class MemberTestSupport {
     }
 
     /** 카카오 회원번호 memberNo 로 로그인한 상태(KakaoOAuth2UserService 가 만드는 것과 같은 형식). */
-    static RequestPostProcessor kakaoUser(String memberNo) {
+    public static RequestPostProcessor kakaoUser(String memberNo) {
         return oauth2Login()
                 .clientRegistration(KAKAO)
                 .oauth2User(new DefaultOAuth2User(List.of(new SimpleGrantedAuthority("ROLE_USER")),
@@ -35,7 +35,7 @@ final class MemberTestSupport {
     }
 
     /** 요청 제한이 다른 테스트와 섞이지 않게 테스트마다 다른 IP 를 쓴다. */
-    static RequestPostProcessor from(String ip) {
+    public static RequestPostProcessor from(String ip) {
         return request -> {
             request.setRemoteAddr(ip);
             return request;
@@ -43,7 +43,7 @@ final class MemberTestSupport {
     }
 
     /** 시험용 정책 한 건과 칩(housing.rent)을 넣고, 만든 정책의 id 를 돌려준다. */
-    static long insertPolicy(JdbcTemplate jdbc, String policyNo, String title, String endDate) {
+    public static long insertPolicy(JdbcTemplate jdbc, String policyNo, String title, String endDate) {
         jdbc.update("""
                 INSERT INTO policy (policy_no, title, age_limit_yn, min_age, max_age,
                                     earn_cnd_se_cd, earn_max_amt, view_count,
@@ -55,7 +55,7 @@ final class MemberTestSupport {
         return id;
     }
 
-    static int count(JdbcTemplate jdbc, String sql, Object... args) {
+    public static int count(JdbcTemplate jdbc, String sql, Object... args) {
         Integer n = jdbc.queryForObject(sql, Integer.class, args);
         return n == null ? 0 : n;
     }

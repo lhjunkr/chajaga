@@ -1,8 +1,14 @@
 package kr.hojun.policymatch.journey;
 
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -98,6 +104,56 @@ public class JourneyStore {
                 INSERT INTO journey_event (journey_id, event_type, from_state, to_state, block_reason)
                 SELECT j.id, 'BLOCKED', j.state, j.state, ? FROM journey j JOIN policy p ON p.id = j.policy_id
                 WHERE j.id = ? AND j.member_id = ? AND p.is_sensitive = FALSE""", reason.name(), journeyId, memberId) == 1;
+    }
+
+    /** 화면 목록. 숨긴 정책은 빼고, 내려간 정책은 결과를 적을 수 있게 남긴다. 최근에 움직인 순. */
+    public List<JourneyItem> list(long memberId, Map<Long, List<String>> documents) {
+        List<String> shared = documents.getOrDefault(MemberDocumentStore.SHARED, List.of());
+        return jdbc.query("""
+                SELECT j.*, p.title, p.apply_end_date, p.is_sensitive FROM journey j JOIN policy p ON p.id = j.policy_id
+                WHERE j.member_id = ? AND p.hidden = FALSE ORDER BY j.updated_at DESC, j.id DESC""", (rs, i) -> {
+            Journey j = ROW.mapRow(rs, i);
+            List<String> codes = new ArrayList<>(shared);
+            codes.addAll(documents.getOrDefault(j.id(), List.of()));
+            return new JourneyItem(j.policyId(), rs.getString("title"), rs.getObject("apply_end_date", LocalDate.class),
+                    j.state(), new TreeSet<>(j.state().next()), j.eligibility(), j.submittedAt(),
+                    rs.getTimestamp("updated_at").toLocalDateTime(), codes, rs.getBoolean("is_sensitive"));
+        }, memberId);
+    }
+
+    public void delete(long memberId, long policyId) {
+        jdbc.update("DELETE FROM journey WHERE member_id = ? AND policy_id = ?", memberId, policyId);
+    }
+
+    public boolean localOnly(long policyId) {
+        return !jdbc.queryForList("SELECT 1 FROM policy WHERE id = ? AND is_sensitive = TRUE", Integer.class, policyId).isEmpty();
+    }
+
+    /**
+     * @param reached 단계 → 그 단계에 한 번이라도 간 여정 수. 되돌렸다가 다시 가도 한 번으로 센다
+     * @param blocked "단계.이유" → 막힌 횟수
+     */
+    public record Summary(Map<JourneyState, Integer> reached, Map<String, Integer> blocked) {
+    }
+
+    /** 탈퇴한 회원의 기록은 함께 지워지므로 지금 남아 있는 회원 기준이다. */
+    public Summary summary() {
+        Map<JourneyState, Integer> reached = new EnumMap<>(JourneyState.class);
+        for (JourneyState s : JourneyState.values()) {
+            reached.put(s, 0);
+        }
+        jdbc.query("""
+                SELECT to_state, COUNT(DISTINCT journey_id) FROM journey_event
+                WHERE event_type IN ('START', 'MOVE') GROUP BY to_state""", rs -> {
+            reached.put(JourneyState.valueOf(rs.getString(1)), rs.getInt(2));
+        });
+        Map<String, Integer> blocked = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT CONCAT(to_state, '.', block_reason) AS k, COUNT(*) AS n FROM journey_event
+                WHERE event_type = 'BLOCKED' GROUP BY k ORDER BY n DESC, k""", rs -> {
+            blocked.put(rs.getString(1), rs.getInt(2));
+        });
+        return new Summary(reached, blocked);
     }
 
     private MoveResult change(long memberId, long journeyId, JourneyState to, Eligibility eligibility) {

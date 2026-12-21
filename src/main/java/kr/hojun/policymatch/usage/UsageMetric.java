@@ -20,6 +20,8 @@ public enum UsageMetric {
     PAGE("page"),
     /** 마감일 캘린더 파일 받기(/p/{id}/deadline.ics). 세부 = 정책 id. (즐겨찾기는 서버를 거치지 않아 세지 않는다) */
     CALENDAR("ics"),
+    /** 신청 여정의 단계 도달 · 막힘(비회원 포함). 세부 = 단계 이름 또는 BLOCKED.이유. 어떤 정책인지는 남기지 않는다 */
+    JOURNEY("journey"),
     /** 사람이 아닌 요청이라 뺀 횟수. 세부 = 원래 지표 이름 */
     EXCLUDED("excluded");
 

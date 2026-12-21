@@ -18,12 +18,19 @@
 | `POST` | `/api/v1/subscriptions/confirm` | 확인 메일 링크의 토큰으로 구독 시작 `{token}` → `200` · 없음/이미 씀 `404` · 24시간 지남 `410` |
 | `POST` | `/api/v1/subscriptions/unsubscribe?t=토큰` | 수신거부(1클릭) — 그 주소의 구독 · 신청을 모두 삭제 `200`(이미 해지돼도 `200`). 메일 앱의 '구독 취소' 버튼(RFC 8058 `List-Unsubscribe-Post`)과 수신거부 페이지가 부름 |
 | `POST` | `/api/v1/usage/tab?code=housing` | 탭 · 칩을 누른 횟수에 1 더하기 (화면이 보냄, `204`). 화면에 있는 코드만 받음 |
+| `POST` | `/api/v1/usage/journey?step=MOVED` | 여정 단계 도달 · 막힘(`BLOCKED.LOGIN` 등) 횟수에 1 더하기(비회원 포함, `204`). 정책 번호는 받지 않음 (D-048) |
 | `GET` | `/api/v1/me` | 로그인 상태 `{loginAvailable, loggedIn}`. 로그인했을 때만 CSRF 토큰(`csrfHeader` · `csrfToken`)을 함께 줌. 비로그인에게는 세션 · 쿠키를 만들지 않음 (D-031) |
 | `GET` | `/oauth2/authorization/kakao` | 카카오 로그인 시작(카카오로 `302`). 같은 IP에서 1분에 10번까지. 로그인이 끝나면 `/`로 돌아옴 |
 | `POST` | `/logout` | 로그아웃(`204`). `X-CSRF-TOKEN` 헤더 필수 — 값은 `GET /api/v1/me`에서 받음 |
 | `GET` | `/api/v1/me/favorites` | (로그인) 서버에 저장된 즐겨찾기 — 지금의 제목 · 분류 · 마감일 `{items, max}` |
 | `PUT` · `DELETE` | `/api/v1/me/favorites/{policyId}` | (로그인 · CSRF) 저장 · 해제 `204`. 없는 정책 `404`, 200개 넘으면 `409`, 건강 관련 정책은 저장하지 않고 `422`(브라우저에만, D-047) |
 | `POST` | `/api/v1/me/favorites/merge` | (로그인 · CSRF) 로그인 직후 한 번: 브라우저 목록을 합치고 전체 목록을 돌려줌 `{items, max, added, localOnly}` — `localOnly`는 서버에 저장하지 않은 건강 관련 정책 번호 |
+| `GET` | `/api/v1/me/journeys` | (로그인) 내 신청 여정 `{items}` — 상태 · `next`(갈 수 있는 상태) · 준비한 서류 (D-048) |
+| `PUT` · `DELETE` | `/api/v1/me/journeys/{policyId}` | (로그인 · CSRF) 여정 시작(이미 있으면 그대로) · 삭제 |
+| `POST` | `/api/v1/me/journeys/{policyId}/check` · `/state` · `/block` | (로그인 · CSRF) 자격 확인 결과 `{result}` · 상태 바꾸기 `{to}` · 막힘 `{reason}`. 허용하지 않는 전이 · 동시 변경은 `409`, 건강 관련 정책은 `422` |
+| `PUT` · `DELETE` | `/api/v1/me/journeys/{policyId}/documents/{code}` | (로그인 · CSRF) 서류 체크 · 해제. 발급 · 보관 서류는 모든 여정이 함께 쓰고 작성 서식은 그 여정만 |
+| `POST` | `/api/v1/me/journeys/merge` | (로그인 · CSRF) 로그인 직후 한 번: 브라우저 여정 합치기 `{journeys}`(100개까지) → `{result, items}` |
+| `GET` · `PUT` · `DELETE` | `/api/v1/me/profile` | (로그인 · CSRF) 검색 조건 저장 `{age, sido, income?, job?}`. 저장한 적 없으면 `204` |
 | `DELETE` | `/api/v1/me` | (로그인 · CSRF) 회원 탈퇴 `204` — 회원 · 즐겨찾기 삭제 → 카카오 연결 끊기 → 세션 삭제 |
 | `GET` | `/p/{id}` | 정책 상세 페이지(HTML, 서버 렌더링 · OG 태그 · 출처별 `noindex`). 같은 IP 1분 30번(상세 API와 같은 카운터) (D-030) |
 | `GET` | `/p/{id}/deadline.ics` | 마감일 캘린더 파일(`text/calendar`, 알림 2개). 상시 · 마감 지남 · 없는 정책은 `404` (D-035) |
@@ -42,6 +49,7 @@
 | `GET` | `/api/v1/admin/subscriptions` | 알림 구독 상태별 줄 수 `{active, pending}` — 주소는 보여 주지 않음 (ADMIN) |
 | `POST` | `/api/v1/admin/subscriptions/digest` | 주간 요약을 지금 한 번 실행(예약과 같은 규칙: 마지막 처리 뒤 7일 지난 구독만). `?force=true`는 7일 조건 없이 — 시험용, 실제로 발송됨 (ADMIN) |
 | `GET` | `/api/v1/admin/usage?days=7` | 사용 지표 날짜별 합계 — 검색(시도별) · 0건 검색 · 탭 · 신청처 이동(정책별) · 뺀 요청 (ADMIN) |
+| `GET` | `/api/v1/admin/journeys/summary` | 회원 여정의 단계별 도달 수(여정마다 한 번) · 막힌 단계와 이유 (ADMIN, D-048) |
 | `POST` | `/api/v1/admin/guide/generate` | 신청 완주 가이드 AI 생성(유료 Gemini 호출) — 대상은 활성 · 숨김 아님 · 청소년 전용 제외. 바로 `202 {runId, targets}` 후 백그라운드 실행. `?limit=5` 시험 · `?source=youth` 출처 하나 · `?force=true` 같은 원문 · 같은 판이어도 다시. 같은 원문 · 모델 · 프롬프트 판의 READY 는 건너뜀(이어 하기). 실행 중이면 `409`, 키가 없으면 `503` (ADMIN, D-044) |
 | `GET` | `/api/v1/admin/guide/runs/latest` · `/guide/summary` | 마지막 가이드 실행의 진행(100건마다 갱신) · 토큰 · 비용 추정 / 가이드 상태별 수 · 칸별 판정 수 (ADMIN) |
 
