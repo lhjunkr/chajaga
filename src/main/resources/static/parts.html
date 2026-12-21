@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>부품 모음 · 찾아가</title>
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body>
+<div class="page">
+  <header class="bar"><a class="logo" href="/start.html">찾아가</a></header>
+  <div class="sign"><h1>부품 모음</h1><p>신청 화면이 쓰는 실제 부품입니다. 여기서 모양을 확인하고 고칩니다.</p></div>
+  <main class="view" id="view"></main>
+</div>
+<script src="/js/parts.js?v=1"></script>
+<script>
+(function () {
+  "use strict";
+  const P = window.Parts, h = P.h, view = document.getElementById("view");
+  const none = function () {};
+  const names = ["조건", "추천", "자격", "서류", "신청", "결과"].map(function (n) { return { name: n, go: none }; });
+  view.append(
+    h("h2", null, "단계 표시"),
+    h("ol", { class: "path" }, P.path(names.map(function (s) { return { name: s.name }; }), 0)),
+    h("ol", { class: "path" }, P.path(names.map(function (s, i) { return i < 3 ? s : { name: s.name }; }), 3)),
+    h("h2", null, "버튼"),
+    h("div", null, P.button("이 정책으로 시작", none), P.button("전체 보기", none, "btn line"), P.button("이 신청 그만두기", none, "link quiet")),
+    h("h2", null, "입력"),
+    h("div", { class: "card" }, h("div", { class: "two" }, P.field("만 나이", h("input", { value: "25" })), P.field("사는 곳", h("select", null, h("option", null, "서울특별시")))),
+      P.chips("demo", "무엇이 필요하세요?", [["a", "집 · 월세"], ["b", "생활비 · 돈 모으기"], ["c", "일자리"]], "a")),
+    h("h2", null, "추천 카드"),
+    h("section", { class: "card ranked" }, h("span", { class: "rank" }, "1"), h("div", null, h("h2", null, "청년 월세 지원"), h("p", { class: "sub" }, "국토교통부, 출처 온통청년"),
+      h("p", { class: "due soon" }, "5일 뒤 마감 (12월 26일)"), h("p", null, "직접 확인할 것: 소득 기준"), P.button("이 정책으로 시작", none))),
+    h("h2", null, "표시 등급"),
+    h("p", { class: "head" }, ["ai", "original", "person", "compare"].map(P.grade)),
+    P.ai("문의할 곳", [{ value: "120 다산콜센터", evidence: ["문의: 120 다산콜센터"], pass: null }], "부품 모음"),
+    P.original("추가 자격", "무주택 세대주\n부모와 따로 사는 청년"),
+    h("h2", null, "복사"), P.copy("2026 전월세 안심계약 도움서비스 운영"),
+    h("h2", null, "안내"),
+    h("p", { class: "box" }, "신청 화면이 아니라 기관 안내로 연결됩니다."),
+    h("div", { class: "box stop" }, h("strong", null, "여기서 멈추는 게 좋아요"), h("p", null, "신청이 마감됐어요.")),
+    h("p", { class: "msg error" }, "서버에 연결할 수 없습니다. 잠시 후 다시 눌러 주세요."));
+})();
+</script>
+</body>
+</html>
