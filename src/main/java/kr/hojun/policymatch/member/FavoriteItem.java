@@ -12,7 +12,9 @@ package kr.hojun.policymatch.member;
  * @param end         마감일 YYYY-MM-DD, 없으면 null
  * @param periodCheck 마감일이 없는데 원본이 '마감'으로 표시한 정책인지(→ 화면에 '신청기간 확인')
  * @param savedAt     저장 시각(epoch 밀리초, 브라우저 저장본과 같은 단위)
+ * @param localOnly   건강 관련 정책이라 서버에 두지 않는 것. 규칙이 생기기 전에 저장됐거나 나중에 건강 관련으로 분류된 행이며,
+ *                    화면이 브라우저로 옮긴 뒤 서버에서 지운다
  */
 public record FavoriteItem(long id, String title, String category, String source,
-                           String start, String end, boolean periodCheck, long savedAt) {
+                           String start, String end, boolean periodCheck, long savedAt, boolean localOnly) {
 }

@@ -502,7 +502,7 @@
   </div>
 </div>
 
-<script src="/js/favorites.js?v=1225"></script>
+<script src="/js/favorites.js?v=1226"></script>
 <script>
 (function () {
   "use strict";
@@ -1848,9 +1848,11 @@
       await loadLoginState();
       if (logoutButton.hidden) {
         // 공용 컴퓨터에서 다음 사람이 보지 않게 이 브라우저의 즐겨찾기 사본도 지운다(서버에는 남는다)
+        const lost = favStore ? favStore.list().filter(function (item) { return item.localOnly; }).length : 0;
         if (favStore) favStore.disconnect(true);
         updateFavNote();
-        showLoginMessage("로그아웃했습니다. 이 브라우저의 즐겨찾기도 지웠습니다(다시 로그인하면 불러옵니다).");
+        showLoginMessage("로그아웃했습니다. 이 브라우저의 즐겨찾기도 지웠습니다(다시 로그인하면 불러옵니다"
+          + (lost > 0 ? ". 서버에 저장하지 않는 건강 관련 정책 " + lost + "개는 제외" : "") + ").");
       } else {
         showLoginMessage("로그아웃하지 못했습니다. 한 번 더 눌러 주세요.");
       }

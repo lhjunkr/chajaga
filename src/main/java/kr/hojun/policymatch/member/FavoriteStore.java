@@ -25,7 +25,9 @@ import org.springframework.stereotype.Repository;
  *  - 관리자가 숨긴 정책(D-036)은 목록에서 뺀다. 숨기는 이유가 제목 · 내용 자체의 문제일 수 있어 제목도 보여 주지 않는다.
  *    즐겨찾기 줄은 지우지 않으므로 숨김을 풀면 다시 보인다.
  *
- * 배경: docs/decisions.md D-031
+ *  - 건강 관련 정책(policy.is_sensitive)은 저장하지 않는다. 저장된 목록만으로 건강 상태가 짐작될 수 있어 브라우저에만 둔다.
+ *
+ * 배경: docs/decisions.md D-031 · D-041 · D-047
  */
 @Repository
 public class FavoriteStore {
@@ -37,7 +39,7 @@ public class FavoriteStore {
 
     private static final String LIST_SQL = """
             SELECT p.id, p.source, p.title, p.category_large, p.category_medium,
-                   p.apply_period_cd, p.apply_start_date, p.apply_end_date, f.created_at
+                   p.apply_period_cd, p.apply_start_date, p.apply_end_date, f.created_at, p.is_sensitive
             FROM member_favorite f
             JOIN policy p ON p.id = f.policy_id
             WHERE f.member_id = :memberId AND p.hidden = FALSE
@@ -53,7 +55,7 @@ public class FavoriteStore {
             ORDER BY pc.policy_id, pc.category_code
             """;
 
-    public enum AddResult { ADDED, ALREADY, NO_POLICY, FULL }
+    public enum AddResult { ADDED, ALREADY, NO_POLICY, FULL, LOCAL_ONLY }
 
     private final NamedParameterJdbcTemplate jdbc;
     private final CategoryCatalog catalog;
@@ -104,7 +106,8 @@ public class FavoriteStore {
                     start == null ? null : start.toString(),
                     end == null ? null : end.toString(),
                     end == null && PERIOD_CLOSED_CODE.equals(periodCd),
-                    savedAt == null ? 0L : savedAt.getTime());
+                    savedAt == null ? 0L : savedAt.getTime(),
+                    rs.getBoolean("is_sensitive"));
         });
     }
 
@@ -114,11 +117,15 @@ public class FavoriteStore {
         return n == null ? 0 : n;
     }
 
-    /** 하나 저장한다. 이미 있으면 ALREADY(그대로 둠), 없는 정책이면 NO_POLICY, 상한에 닿았으면 FULL. */
+    /** 하나 저장한다. 이미 있으면 ALREADY(그대로 둠), 없는 정책이면 NO_POLICY, 상한에 닿았으면 FULL, 건강 관련 정책이면 LOCAL_ONLY. */
     public AddResult add(long memberId, long policyId) {
         MapSqlParameterSource params = new MapSqlParameterSource("memberId", memberId).addValue("policyId", policyId);
-        if (!policyExists(policyId)) {
+        List<Boolean> sensitive = jdbc.queryForList("SELECT is_sensitive FROM policy WHERE id = :policyId", params, Boolean.class);
+        if (sensitive.isEmpty()) {
             return AddResult.NO_POLICY;
+        }
+        if (sensitive.get(0)) {
+            return AddResult.LOCAL_ONLY;
         }
         Integer have = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM member_favorite WHERE member_id = :memberId AND policy_id = :policyId
@@ -144,7 +151,7 @@ public class FavoriteStore {
 
     /**
      * 브라우저 목록을 서버 목록에 합친다(합집합). 로그인 직후 한 번만 부른다.
-     * 없는 정책 번호는 버린다. 상한을 넘으면 앞에서부터(브라우저에서 최근에 저장한 순) 채우고 나머지는 버린다.
+     * 없는 정책 번호와 건강 관련 정책은 저장하지 않는다(건강 관련은 {@link #localOnly} 로 화면에 알려 브라우저에 남긴다). 상한을 넘으면 앞에서부터(브라우저에서 최근에 저장한 순) 채우고 나머지는 버린다.
      *
      * @return 새로 더한 수
      */
@@ -163,7 +170,7 @@ public class FavoriteStore {
                 "SELECT policy_id FROM member_favorite WHERE member_id = :memberId AND policy_id IN (:ids)",
                 params, Long.class));
         Set<Long> existing = new LinkedHashSet<>(jdbc.queryForList(
-                "SELECT id FROM policy WHERE id IN (:ids)", params, Long.class));
+                "SELECT id FROM policy WHERE id IN (:ids) AND is_sensitive = FALSE", params, Long.class));
         int room = max - count(memberId);
         int added = 0;
         for (Long id : wanted) {
@@ -183,9 +190,10 @@ public class FavoriteStore {
         return added;
     }
 
-    private boolean policyExists(long policyId) {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM policy WHERE id = :id",
-                new MapSqlParameterSource("id", policyId), Integer.class);
-        return n != null && n > 0;
+    /** 받은 번호 중 서버에 저장하지 않는 건강 관련 정책. */
+    public List<Long> localOnly(List<Long> policyIds) {
+        List<Long> ids = policyIds.stream().filter(id -> id != null && id > 0).distinct().toList();
+        return ids.isEmpty() ? List.of() : jdbc.queryForList(
+                "SELECT id FROM policy WHERE id IN (:ids) AND is_sensitive = TRUE", new MapSqlParameterSource("ids", ids), Long.class);
     }
 }
