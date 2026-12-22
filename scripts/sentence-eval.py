@@ -50,9 +50,10 @@ def trace(base, tok, s):
 def stage(group, t, ref):
     """묶음에서 가장 멀리 간 정책의 단계. 자격 → 후보 → 보냄 → 결과"""
     ids = {ref[(p["source"], p["no"])] for p in group["anyOf"] if (p["source"], p["no"]) in ref}
-    for name in ("shown", "sent", "candidates", "eligible"):
-        if ids & set(t[name]):
-            return {"shown": "나옴", "sent": "고르기에서 빠짐", "candidates": "보내기 전에 잘림", "eligible": "후보에서 빠짐"}[name]
+    for name in ("shown", "sent", "candidates", "excluded", "eligible"):
+        if ids & set(t.get(name) or []):
+            return {"shown": "나옴", "sent": "고르기에서 빠짐", "candidates": "보내기 전에 잘림", "excluded": "대상으로 빠짐",
+                    "eligible": "후보에서 빠짐"}[name]
     return "자격에서 빠짐"
 
 
@@ -72,7 +73,7 @@ def main():
         results.append({"no": s["no"], "sentence": s["sentence"], "need": s["need"], "expectEmpty": s.get("expect_empty", False),
                         "mode": r["mode"], "route": r["route"], "wants": r["tags"], "ms": ms, "eligible": len(t["eligible"]),
                         "candidates": len(t["candidates"]), "sent": len(t["sent"]), "excluded": (r.get("excluded") or {}).get("count", 0),
-                        "scores": t.get("scores"), "items": items, "must": must})
+                        "scores": t.get("scores"), "situations": t.get("situations"), "mentioned": t.get("mentioned"), "items": items, "must": must})
         if not quiet:
             print(f'{s["no"]:>2} {ms:>5}ms {r["mode"]:<4} 후보 {len(t["candidates"]):>3} 보냄 {len(t["sent"]):>3} | {s["sentence"]}')
             for i in items:
@@ -88,7 +89,7 @@ def summary(results):
     stages = [m["stage"] for r in results for m in r["must"]]
     total = len(stages)
     print("\n꼭 나와야 할 정책 %d묶음:" % total, " · ".join(f"{k} {stages.count(k)}" for k in
-          ("나옴", "자격에서 빠짐", "후보에서 빠짐", "보내기 전에 잘림", "고르기에서 빠짐")))
+          ("나옴", "자격에서 빠짐", "대상으로 빠짐", "후보에서 빠짐", "보내기 전에 잘림", "고르기에서 빠짐")))
     ms = sorted(r["ms"] for r in results)
     print("추천 %d건 · 지연 중앙값 %dms · 최대 %dms · AI 대체 %d건" % (sum(len(r["items"]) for r in results), statistics.median(ms),
           ms[-1], sum(r["mode"] != "AI" for r in results)))
