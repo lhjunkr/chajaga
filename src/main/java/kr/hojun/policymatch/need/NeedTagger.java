@@ -37,11 +37,11 @@ import tools.jackson.databind.ObjectMapper;
  *
  * 정책 1건: 원문 글(NeedInput) → 해시 → (같은 원문 · 같은 모델 · 같은 판의 READY 면 건너뜀) → Gemini → JSON 확인 → 저장
  *
- *  1. 관리 API 로만 시작한다. 공개 원문만 보낸다.
+ *  1. 관리 API 와 매일 자동 실행(DailyAiJob, 정책 갱신 뒤)으로만 시작한다. 공개 원문만 보낸다.
  *  2. 태그는 목록 밖 값 · 겹친 값을 버리고 앞에서 3개까지. 요약이 비었거나 120자를 넘으면 FAILED(다음 실행에서 다시).
  *  3. 재시도 · 멈춤 장치 · 이어 하기는 가이드 배치와 같다(429 · 5xx · 연결 실패만 재시도, API 실패가 연달아 N건이면 멈춤).
  *
- * 배경: docs/decisions.md D-052
+ * 배경: docs/decisions.md D-052 · D-053
  */
 @Service
 public class NeedTagger {
@@ -96,7 +96,28 @@ public class NeedTagger {
         return new Started(p.runId, p.targets.size(), modelName, NeedPrompts.VERSION);
     }
 
-    /** 같은 일을 지금 스레드에서 끝까지(테스트용). */
+    /**
+     * 아직 처리 안 된 대상 정책 수: 결과가 없거나, FAILED 이거나, 원문 · 모델 · 판이 바뀐 것.
+     * 배치가 건너뛰는 조건(upToDate)과 같은 규칙으로 센다. READY 인데 태그가 0개인 정책은 처리된 것이다.
+     */
+    public int pending() {
+        Map<Long, NeedStore.Existing> existing = store.existing();
+        int n = 0;
+        for (NeedTarget t : store.targets(0)) {
+            if (!upToDate(existing.get(t.policyId()), sha256(NeedInput.build(t.columns())))) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 같은 원문 · 같은 모델 · 같은 판의 READY 면 다시 부르지 않는다. */
+    private boolean upToDate(NeedStore.Existing e, String hash) {
+        return e != null && "READY".equals(e.status()) && hash.equals(e.sourceHash())
+                && modelName.equals(e.model()) && NeedPrompts.VERSION.equals(e.promptVersion());
+    }
+
+    /** 같은 일을 지금 스레드에서 끝까지(테스트 · 매일 자동 실행). */
     public Summary runNow(int limit, boolean force) {
         Prepared p = prepare(limit, force);
         try {
@@ -171,9 +192,7 @@ public class NeedTagger {
     private void one(Prepared p, NeedTarget t, Progress pr) {
         String input = NeedInput.build(t.columns());
         String hash = sha256(input);
-        NeedStore.Existing e = p.existing.get(t.policyId());
-        if (!p.force && e != null && "READY".equals(e.status()) && hash.equals(e.sourceHash())
-                && modelName.equals(e.model()) && NeedPrompts.VERSION.equals(e.promptVersion())) {
+        if (!p.force && upToDate(p.existing.get(t.policyId()), hash)) {
             pr.skipped.incrementAndGet();
             return;
         }

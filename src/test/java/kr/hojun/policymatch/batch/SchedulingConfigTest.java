@@ -99,6 +99,42 @@ class SchedulingConfigTest {
     }
 
     @Test
+    void 그날_마지막_출처의_갱신이_끝난_뒤에만_AI_배치를_시작한다() {
+        BatchScheduleProperties props = new BatchScheduleProperties();
+        // 설정 순서와 상관없이 하루 중 가장 늦은 시각의 출처가 마지막이다
+        props.setCrons(new LinkedHashMap<>(Map.of("alio", "0 30 4 * * *", "youth", "0 10 4 * * *")));
+        List<String> order = new ArrayList<>();
+        RecordingBatch batch = new RecordingBatch() {
+            @Override
+            public RefreshResult refresh(Source source) {
+                order.add(source.code());
+                if (source == Source.ALIO) {
+                    throw new IllegalStateException("수집 실패");
+                }
+                return super.refresh(source);
+            }
+        };
+        ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
+
+        new SchedulingConfig(props, new DailyRefreshJob(batch, new FakeAlertSender()), () -> order.add("AI"))
+                .configureTasks(registrar);
+        List<CronTask> tasks = registrar.getCronTaskList();
+        tasks.get(0).getRunnable().run();
+        assertEquals(List.of("youth"), order, "첫 출처 뒤에는 AI 배치를 시작하지 않는다");
+        tasks.get(1).getRunnable().run();
+
+        assertEquals(List.of("youth", "alio", "AI"), order, "마지막 출처가 실패해도 그 뒤에 AI 배치를 시작한다");
+    }
+
+    @Test
+    void 운영_설정은_AI_배치를_켜고_알림_기준은_100건이다() throws IOException {
+        Properties props = applicationProperties();
+
+        assertEquals("true", props.getProperty("batch.ai.enabled"));
+        assertEquals("100", props.getProperty("batch.ai.pending-alert"));
+    }
+
+    @Test
     void 꺼져_있으면_아무것도_등록하지_않는다() {
         BatchScheduleProperties props = new BatchScheduleProperties();
         props.setEnabled(false);

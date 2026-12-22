@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 import kr.hojun.policymatch.collect.Source;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -27,11 +29,13 @@ import org.springframework.scheduling.support.CronTrigger;
  *    그래서 시각을 겹치지 않게 띄운다. 한 출처가 실패해도 다른 출처는 제 시각에 따로 돈다.
  *  - 새 출처를 매일 갱신에 넣을 때는 설정 한 줄만 추가한다. 코드는 고치지 않는다.
  *  - 설정이 잘못되면(없는 출처 코드, 읽을 수 없는 cron) 앱이 뜰 때 실패한다. 그 출처만 조용히 빠지는 것보다 낫다.
+ *  - 그날 마지막 출처의 갱신이 끝나면(성공 · 실패 모두) AI 배치(DailyAiJob: 필요 태그 → 가이드)를 시작한다.
+ *    batch.ai.enabled=false 면 시작하지 않는다.
  *  - 시간대를 Asia/Seoul 로 고정한다. 서버 시간대 설정이 바뀌어도 한국 시간 기준으로 돈다.
  *  - 스프링 기본 스케줄러는 스레드가 1개라, 출처별 작업과 의견 정리(04:30)가 한 줄로 차례로 돈다.
  *    가장 오래 걸리는 온통청년도 2분 안에 끝나므로(실측) 시각을 몇 분씩 띄워 두면 서로 밀리지 않는다.
  *
- * 배경: docs/decisions.md D-020
+ * 배경: docs/decisions.md D-020 · D-053
  */
 @Configuration
 @EnableScheduling
@@ -42,10 +46,22 @@ public class SchedulingConfig implements SchedulingConfigurer {
 
     private final BatchScheduleProperties props;
     private final DailyRefreshJob job;
+    private final Runnable afterAll;
 
-    public SchedulingConfig(BatchScheduleProperties props, DailyRefreshJob job) {
+    @Autowired
+    public SchedulingConfig(BatchScheduleProperties props, DailyRefreshJob job, DailyAiJob ai,
+                            @Value("${batch.ai.enabled:true}") boolean aiEnabled) {
+        this(props, job, aiEnabled ? ai::trigger : () -> { });
+    }
+
+    SchedulingConfig(BatchScheduleProperties props, DailyRefreshJob job) {
+        this(props, job, () -> { });
+    }
+
+    SchedulingConfig(BatchScheduleProperties props, DailyRefreshJob job, Runnable afterAll) {
         this.props = props;
         this.job = job;
+        this.afterAll = afterAll;
     }
 
     @Override
@@ -55,8 +71,15 @@ public class SchedulingConfig implements SchedulingConfigurer {
             return;
         }
         List<Planned> plan = plan(props.getCrons());
-        for (Planned p : plan) {
-            registrar.addCronTask(new CronTask(() -> job.run(p.source()), p.trigger()));
+        for (int i = 0; i < plan.size(); i++) {
+            Planned p = plan.get(i);
+            Runnable task = i == plan.size() - 1
+                    ? () -> {
+                        job.run(p.source());
+                        afterAll.run();
+                    }
+                    : () -> job.run(p.source());
+            registrar.addCronTask(new CronTask(task, p.trigger()));
         }
         log.info("매일 갱신 예약 — {}", plan.stream()
                 .map(p -> p.source().code() + " " + p.cron()).collect(Collectors.joining(" · ")));
