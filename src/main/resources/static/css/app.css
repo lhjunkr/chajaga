@@ -101,6 +101,11 @@ legend { padding: 0 0 6px; font-size: 15px; font-weight: 600; }
 .card.ranked > div > * + * { margin-top: 8px; }
 .rank { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--road); font-size: 21px; font-weight: 800; }
 .sub { font-size: 14px; color: var(--ink-soft); }
+.gives { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.gives dt { font-weight: 700; white-space: nowrap; }
+.gives dd { overflow-wrap: anywhere; }
+.excluded ul { margin: 10px 0 0; padding-left: 20px; }
+.excluded li + li { margin-top: 6px; }
 .due { font-weight: 700; }
 .due.soon { color: var(--alert); }
 
