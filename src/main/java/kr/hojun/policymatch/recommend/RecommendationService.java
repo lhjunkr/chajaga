@@ -3,25 +3,32 @@ package kr.hojun.policymatch.recommend;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import kr.hojun.policymatch.card.CardStore;
+import kr.hojun.policymatch.card.CardTarget;
+import kr.hojun.policymatch.card.PolicyCard;
 import kr.hojun.policymatch.category.CategoryCatalog;
 import kr.hojun.policymatch.guide.ApplySiteStore;
 import kr.hojun.policymatch.match.IncomeStatus;
 import kr.hojun.policymatch.match.MatchRequest;
 import kr.hojun.policymatch.match.MatchedPolicy;
 import kr.hojun.policymatch.match.PolicyMatchService;
+import kr.hojun.policymatch.region.SidoNames;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 추천 3개: 기존 매칭(캐시 포함) → 목적으로 거르기 → 순서 규칙 → 중복 제외 → 경로 판정.
+ * 추천 3개: 기존 매칭(캐시 포함) → 목적으로 거르기 → 신청 대상으로 거르기(카드) → 순서 규칙 → 중복 제외 → 경로 판정.
  * AI 는 부르지 않는다. 배치가 저장해 둔 값만 읽는다.
  *
- * 배경: docs/decisions.md D-039 · D-046
+ * 배경: docs/decisions.md D-039 · D-046 · D-054
  */
 @Service
 public class RecommendationService {
@@ -32,13 +39,19 @@ public class RecommendationService {
     private final RecommendationStore store;
     private final ApplySiteStore sites;
     private final CategoryCatalog catalog;
+    private final CardStore cards;
+    private final CardGate gate;
+    private final SidoNames sido;
 
     RecommendationService(PolicyMatchService matching, RecommendationStore store, ApplySiteStore sites,
-                          CategoryCatalog catalog) {
+                          CategoryCatalog catalog, CardStore cards, CardGate gate, SidoNames sido) {
         this.matching = matching;
         this.store = store;
         this.sites = sites;
         this.catalog = catalog;
+        this.cards = cards;
+        this.gate = gate;
+        this.sido = sido;
     }
 
     /** @param purpose 목적 = 열린 탭 코드(housing · welfare …). null 이면 모든 분야 */
@@ -52,10 +65,39 @@ public class RecommendationService {
                 .toList();
 
         LocalDate today = today();
-        List<Candidate> candidates = store.candidates(matched);
         List<Relation> relations = store.relations();
-        List<Candidate> picked = RecommendationOrder.pick(RecommendationOrder.sort(candidates, today), relations);
-        return new RecommendationResponse(candidates.size(), items(picked, candidates, relations, today));
+        if (!gate.open()) {
+            List<Candidate> candidates = store.candidates(matched);
+            List<Candidate> picked = RecommendationOrder.pick(RecommendationOrder.sort(candidates, today), relations);
+            return new RecommendationResponse(candidates.size(), items(picked, candidates, relations, today, null), null);
+        }
+        // 카드로 신청 대상을 본다: 특정 대상 전용은 빼고, 흔한 대상이 이 사람과 다르면 뒤로
+        Map<Long, PolicyCard> cards = this.cards.cards(matched.stream().map(MatchedPolicy::id).toList());
+        Map<Long, Fit> fits = fits(matched, cards, Set.of(), Fit.ofJob(request.job()), "", request.sido());
+        List<Candidate> candidates = store.candidates(matched.stream().filter(p -> !fits.get(p.id()).excluded()).toList());
+        List<Candidate> sorted = candidates.stream()
+                .sorted(Comparator.comparing((Candidate c) -> fits.get(c.policy().id()).mismatch())
+                        .thenComparing(RecommendationOrder.comparator(today))).toList();
+        return new RecommendationResponse(candidates.size(),
+                items(RecommendationOrder.pick(sorted, relations), candidates, relations, today, cards),
+                Excluded.of(excluded(matched, fits)));
+    }
+
+    /** 정책마다 신청 대상이 이 사람과 맞는지. */
+    Map<Long, Fit> fits(List<MatchedPolicy> policies, Map<Long, PolicyCard> cards, Set<CardTarget> mentioned,
+                        Set<CardTarget> situation, String sentence, String userSido) {
+        Map<Long, Fit> out = new HashMap<>();
+        for (MatchedPolicy p : policies) {
+            PolicyCard card = cards.get(p.id());
+            String name = card == null || card.residence() == null ? null : sido.displayName(card.residence()).orElse("다른 지역");
+            out.put(p.id(), Fit.of(card, mentioned, situation, sentence, userSido, name));
+        }
+        return out;
+    }
+
+    static List<Excluded.Item> excluded(List<MatchedPolicy> policies, Map<Long, Fit> fits) {
+        return policies.stream().filter(p -> fits.get(p.id()).excluded())
+                .map(p -> new Excluded.Item(p.id(), p.title(), fits.get(p.id()).reason())).toList();
     }
 
     /** 자격이 맞는 정책(매칭 · 캐시 포함). 소득 미충족은 추천에서 뺀다. */
@@ -65,14 +107,15 @@ public class RecommendationService {
                 .toList();
     }
 
-    /** 고른 후보 → 응답 항목(순위 · 경로 · 관계). 관계는 candidates 안에서만 알린다. */
+    /** 고른 후보 → 응답 항목(순위 · 경로 · 관계). 관계는 candidates 안에서만 알린다. cards 가 null 이면 카드 없이(기존 방식). */
     List<RecommendationResponse.Item> items(List<Candidate> picked, List<Candidate> candidates, List<Relation> relations,
-                                            LocalDate today) {
+                                            LocalDate today, Map<Long, PolicyCard> cards) {
         Map<Long, String> titles = candidates.stream()
                 .collect(Collectors.toMap(c -> c.policy().id(), c -> c.policy().title(), (a, b) -> a));
         List<RecommendationResponse.Item> items = new ArrayList<>();
         for (Candidate c : picked) {
-            items.add(item(items.size() + 1, c, today, related(c.policy().id(), relations, titles)));
+            items.add(item(items.size() + 1, c, today, related(c.policy().id(), relations, titles),
+                    cards == null ? null : CardView.of(cards.get(c.policy().id()))));
         }
         return items;
     }
@@ -82,13 +125,13 @@ public class RecommendationService {
     }
 
     private RecommendationResponse.Item item(int rank, Candidate c, LocalDate today,
-                                             List<RecommendationResponse.Related> related) {
+                                             List<RecommendationResponse.Related> related, CardView card) {
         MatchedPolicy p = c.policy();
         Function<Long, String> method = store::applyMethod;
         return new RecommendationResponse.Item(rank, p.id(), p.title(), p.source(), c.org(),
                 c.certain(), c.checks().stream().map(Enum::name).toList(),
                 p.applyStartDate(), p.applyEndDate(), RecommendationOrder.soon(p.applyEndDate(), today),
-                c.annualKrw(), ApplyRoute.of(c, sites::resolve, method), related);
+                c.annualKrw(), ApplyRoute.of(c, sites::resolve, method), related, card);
     }
 
     /** 이 사용자의 후보 안에서만 알린다. REQUIRES 는 이 정책이 먼저 필요로 하는 쪽일 때만 뜻이 있다. */

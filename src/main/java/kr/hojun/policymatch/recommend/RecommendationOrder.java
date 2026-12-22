@@ -46,7 +46,7 @@ final class RecommendationOrder {
         return deadline != null && !deadline.isBefore(today) && !deadline.isAfter(today.plusDays(SOON_DAYS));
     }
 
-    /** 정렬된 후보에서 위부터 3개. 이미 고른 것과 함께 받을 수 없거나 제목이 같은 정책은 건너뛴다. */
+    /** 정렬된 후보에서 위부터 3개. 이미 고른 것과 함께 받을 수 없거나 제목이 같은(앞에 붙은 연도는 빼고 비교) 정책은 건너뛴다. */
     static List<Candidate> pick(List<Candidate> sorted, List<Relation> relations) {
         List<Candidate> picked = new ArrayList<>();
         Set<String> titles = new HashSet<>();
@@ -56,7 +56,7 @@ final class RecommendationOrder {
             }
             boolean exclusive = picked.stream().anyMatch(p -> relations.stream().anyMatch(r ->
                     r.type() == Relation.Type.EXCLUSIVE && r.connects(p.policy().id(), c.policy().id())));
-            if (!exclusive && titles.add(c.policy().title().replaceAll("\\s+", ""))) {
+            if (!exclusive && titles.add(c.policy().title().replaceAll("\\s+", "").replaceFirst("^\\[?20\\d\\d년?]?", ""))) {
                 picked.add(c);
             }
         }

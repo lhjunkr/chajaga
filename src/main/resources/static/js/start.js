@@ -306,7 +306,7 @@
     }
     show("먼저 신청할 정책 " + data.items.length + "개", "맞는 정책 " + data.candidates
       + "개 가운데 직접 확인할 조건이 적고 마감이 가까운 순서로 골랐어요. 하나를 골라 시작하세요.", 1,
-      [data.items.map(function (item) { return pickCard(item); }), all]);
+      [data.items.map(function (item) { return pickCard(item); }), excludedBox(data.excluded), all]);
   }
 
   // ---- 2'. 문장으로 찾기 ---------------------------------------------------------
@@ -320,7 +320,7 @@
     const key = query.toString() + "\n" + sentence;
     let data = lastAsk && lastAsk.key === key ? lastAsk.data : null;
     if (!data) {
-      show("적어 주신 문장으로 찾는 중입니다", "몇 초 걸릴 수 있어요.", 1, []);
+      show("고르고 있어요", "적어 주신 문장에 맞는 정책을 찾고 있어요. 5초쯤 걸릴 수 있어요.", 1, []);
       const body = { age: Number(query.get("age")), sido: query.get("sido"), sentence: sentence };
       if (query.has("income")) body.income = Number(query.get("income"));
       if (query.has("job")) body.job = query.get("job");
@@ -349,13 +349,32 @@
     if (data.items.length === 0) {
       show("못 찾았어요", "적어 주신 문장에 맞는 정책을 넣은 조건 안에서 찾지 못했어요.", 1, [asked, notes,
         button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }),
-        button("조건 바꾸기", function () { focusOn = "age"; go(""); }, "btn line"), all]);
+        button("조건 바꾸기", function () { focusOn = "age"; go(""); }, "btn line"), excludedBox(data.excluded), all]);
       return;
     }
-    show("먼저 신청할 정책 " + data.items.length + "개", (data.mode === "AI" ? "문장에 맞는 정책을 AI가 골랐고, " : "문장에 맞는 정책 가운데 ")
-      + "직접 확인할 조건이 적고 마감이 가까운 순서로 놓았어요. 자격은 다음 화면에서 확인해요.", 1,
-      [asked, notes, data.items.map(function (p) { return pickCard(p.policy, p.reason); }),
+    show("먼저 신청할 정책 " + data.items.length + "개", (data.mode === "AI" ? "적어 주신 필요를 바로 해결하는 정책을 AI가 골랐어요. " : "적어 주신 문장에 맞는 정책을 골랐어요. ")
+      + "자격은 다음 화면에서 확인해요.", 1,
+      [asked, notes, data.items.map(function (p) { return pickCard(p.policy, p.reason); }), excludedBox(data.excluded),
         button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }, "link"), all]);
+  }
+
+  // 받는 것 · 대상. 대상을 아직 확인하지 못한 정책은 숨기지 않고 그렇다고 알린다
+  function gives(card) {
+    const what = card.kinds.join(" · ") + [card.amount, card.period].filter(Boolean).map(function (v) { return ", " + v; }).join("");
+    return h("dl", { class: "gives" },
+      what && h("dt", null, "받는 것"), what && h("dd", null, what),
+      h("dt", null, "대상"), h("dd", null, card.targetCheck ? (card.target ? card.target + " (대상 확인 필요)" : "대상 확인 필요") : card.target));
+  }
+
+  // 신청 대상이 달라 뺀 정책. 잘못 뺀 것을 사용자가 찾을 수 있게 목록을 열어 볼 수 있다
+  function excludedBox(excluded) {
+    if (!excluded || excluded.count === 0) return null;
+    return h("details", { class: "excluded" },
+      h("summary", null, "신청 대상이 달라 뺀 정책 " + excluded.count + "건 보기"),
+      h("ul", null, excluded.items.map(function (e) {
+        return h("li", null, h("a", { href: "/p/" + e.policyId, target: "_blank", rel: "noopener" }, e.title), h("span", { class: "sub" }, " " + e.target + "만"));
+      })),
+      excluded.count > excluded.items.length && h("p", { class: "sub" }, "앞의 " + excluded.items.length + "건만 보여요."));
   }
 
   function pickCard(item, reason) {
@@ -364,8 +383,10 @@
       h("span", { class: "rank", "aria-label": item.rank + "순위" }, String(item.rank)),
       h("div", null,
         h("h2", null, item.title),
+        item.card && item.card.summary && h("p", null, item.card.summary + " ", P.grade("ai")),
+        item.card && gives(item.card),
+        reason && h("p", null, "추천 이유: " + reason),
         h("p", { class: "sub" }, [item.org, "출처 " + (SOURCES[item.source] || item.source)].filter(Boolean).join(", ")),
-        reason && h("p", null, reason + " ", P.grade("ai")),
         item.annualKrw && h("p", null, "1년에 " + Math.round(item.annualKrw / 10000).toLocaleString("ko-KR") + "만원 ", P.grade("ai")),
         due(item.applyStartDate, item.applyEndDate, item.checks.indexOf("PERIOD") >= 0),
         h("p", null, checks.length === 0 ? "넣은 조건에서 걸리는 것이 없어요." : "직접 확인할 것: " + checks.join(", ")),

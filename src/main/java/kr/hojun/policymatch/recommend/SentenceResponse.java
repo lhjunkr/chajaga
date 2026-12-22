@@ -8,10 +8,12 @@ import java.util.List;
  * @param mode       AI = 3단계까지 AI 가 골랐음 · TAGS = 태그 결과로 대체(시간 초과 · 실패 · AI 를 부르지 않음)
  * @param route      AI · SENSITIVE(민감한 낱말이라 AI 에 보내지 않음) · DISABLED(키 없음) · QUOTA(하루 한도 초과)
  * @param tagSource  AI · KEYWORD — 1단계 태그를 누가 뽑았는가
- * @param candidates 자격과 태그가 모두 맞는 정책 수
+ * @param tags       문장에서 읽은 원하는 것
+ * @param candidates 자격과 원하는 것이 모두 맞는 정책 수
+ * @param excluded   원하는 것은 맞지만 신청 대상이 달라 뺀 정책. 카드가 준비되기 전(기존 방식)이면 null
  */
 public record SentenceResponse(String mode, String route, String tagSource, List<Tag> tags, int candidates,
-                               List<Pick> items) {
+                               List<Pick> items, Excluded excluded) {
 
     public record Tag(String code, String label) {
     }

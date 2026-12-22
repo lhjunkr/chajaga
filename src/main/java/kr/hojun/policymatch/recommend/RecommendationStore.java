@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Set;
 import kr.hojun.policymatch.guide.ApplyMode;
 import kr.hojun.policymatch.match.MatchedPolicy;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -91,4 +93,22 @@ class RecommendationStore {
 
     private record Detail(String org, Set<ApplyMode> modes, Long annualKrw, boolean hasMethod) {
     }
+
+    /** 채용 공고의 고용형태. 정규화가 지원 내용에 "고용형태: 정규직"처럼 적어 둔 줄을 읽는다. 없으면 담지 않는다. */
+    Map<Long, String> employment(List<Long> ids) {
+        Map<Long, String> out = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.query("SELECT id, LEFT(support_content, 200) AS head FROM policy WHERE id IN (:ids) AND source IN ('alio', 'cleaneye')",
+                    new MapSqlParameterSource("ids", ids), (RowCallbackHandler) rs -> {
+                        String head = rs.getString("head");
+                        Matcher m = EMPLOYMENT.matcher(head == null ? "" : head);
+                        if (m.find()) {
+                            out.put(rs.getLong("id"), m.group(1).strip());
+                        }
+                    });
+        }
+        return out;
+    }
+
+    private static final Pattern EMPLOYMENT = Pattern.compile("고용형태: ([^\\n|]{1,40})");
 }

@@ -1,0 +1,2265 @@
+{
+ "gold": "gold2-dev.json",
+ "results": [
+  {
+   "no": 1,
+   "sentence": "자취방 월세 내기가 빠듯해요",
+   "need": "월세를 돈으로 덜어 주는 것(지원금 · 월세 대출)",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "RENT",
+     "label": "월세 · 전세"
+    },
+    {
+     "code": "CASH",
+     "label": "생활비 · 수당"
+    }
+   ],
+   "ms": 1994,
+   "eligible": 629,
+   "candidates": 41,
+   "sent": 41,
+   "excluded": 18,
+   "scores": {
+    "11139": 3,
+    "10541": 3,
+    "2": 3,
+    "7693": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 11139,
+     "title": "2026 청년 월세 지원",
+     "org": "서울특별시 주택실 주택정책관",
+     "reason": "월세를 최대 20만원까지 지원해 줘서 골랐어요",
+     "card": {
+      "summary": "서울에 사는 청년에게 월세를 최대 20만원까지 지원해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "최대 20만원",
+      "period": "12개월, 국토부 24개월",
+      "target": "청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10541,
+     "title": "청년전용 보증부 월세대출",
+     "org": "국토교통부",
+     "reason": "청년에게 월세 대출을 지원해 줘서 골랐어요",
+     "card": {
+      "summary": "청년에게 낮은 이자로 전월세보증금 및 월세 대출을 지원해요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "보증금 최대 4,500만원 이내, 월세금 최대 1,200만원",
+      "period": "25개월 만기 일시상환(최장 10년 5개월 이용가능)",
+      "target": "청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7693,
+     "title": "주거안정월세대출",
+     "org": "국토교통부 주택기금과",
+     "reason": "월세 자금을 대출해 주어 골랐어요",
+     "card": {
+      "summary": "월세 부담이 있는 청년에게 청년전용 주거안정 월세자금을 대출해 드려요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "최대 1,440만원",
+      "period": "2년",
+      "target": "누구나",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "2026 청년 월세 지원",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "sentence": "전셋집 구하는데 보증금이 모자라요",
+   "need": "전세 보증금 대출 · 그 이자 지원",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "RENT",
+     "label": "월세 · 전세"
+    },
+    {
+     "code": "LOAN",
+     "label": "대출 · 빚 정리"
+    }
+   ],
+   "ms": 2409,
+   "eligible": 565,
+   "candidates": 37,
+   "sent": 37,
+   "excluded": 6,
+   "scores": {
+    "10541": 3,
+    "8200": 3,
+    "10228": 3,
+    "2": 3,
+    "10571": 3,
+    "7692": 3,
+    "10540": 3,
+    "7693": 2
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10541,
+     "title": "청년전용 보증부 월세대출",
+     "org": "국토교통부",
+     "reason": "전월세보증금 대출을 지원해서 골랐어요",
+     "card": {
+      "summary": "청년에게 낮은 이자로 전월세보증금 및 월세 대출을 지원해요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "보증금 최대 4,500만원 이내, 월세금 최대 1,200만원",
+      "period": "25개월 만기 일시상환(최장 10년 5개월 이용가능)",
+      "target": "청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8200,
+     "title": "부산청년 머물자리론",
+     "org": "청년정책과",
+     "reason": "주택임차보증금 대출을 지원해서 골랐어요",
+     "card": {
+      "summary": "부산에 사는 청년에게 주택임차보증금 대출과 이자를 지원해요",
+      "kinds": [
+       "비용 지원",
+       "대출"
+      ],
+      "amount": "1억 원 이내",
+      "period": "1년 이상 ~ 2년 이내",
+      "target": "만 19~39세 무주택 청년 세대주",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10228,
+     "title": "부산 청년 임차보증금 대출 및 대출이자 지원(머물자리론)",
+     "org": "부산광역시 청년산학국 청년정책과",
+     "reason": "임차보증금 대출을 지원해서 골랐어요",
+     "card": {
+      "summary": "부산에 사는 청년에게 임차보증금 대출과 이자를 지원해요",
+      "kinds": [
+       "비용 지원",
+       "대출"
+      ],
+      "amount": "최대 1억원 이내",
+      "period": null,
+      "target": "부산거주 무주택 청년 세대주",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "부산청년 머물자리론",
+     "stage": "나옴"
+    },
+    {
+     "label": "청년전용 저리대출상품 운영",
+     "stage": "고르기에서 빠짐"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "sentence": "기숙사처럼 싸게 살 수 있는 집이 있을까요",
+   "need": "청년 · 대학생용 싼 임대주택 · 기숙사",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "HOME",
+     "label": "집 구하기"
+    }
+   ],
+   "ms": 1783,
+   "eligible": 671,
+   "candidates": 50,
+   "sent": 50,
+   "excluded": 16,
+   "scores": {
+    "10507": 3,
+    "9224": 3,
+    "10554": 3,
+    "62241": 2,
+    "11138": 2,
+    "8104": 2,
+    "10528": 2,
+    "10532": 2
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10507,
+     "title": "기숙사형 청년주택 공급",
+     "org": "국토교통부",
+     "reason": "기숙사형 임대주택을 제공해서 골랐어요",
+     "card": {
+      "summary": "청년에게 시세보다 저렴한 보증금과 월세의 기숙사형 임대주택을 공급해요",
+      "kinds": [
+       "주거"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 9224,
+     "title": "대학생 연합생활관(은행권,고양)",
+     "org": "교육부",
+     "reason": "저렴한 월세의 기숙사를 지원해서 골랐어요",
+     "card": {
+      "summary": "대학생에게 저렴한 월세의 기숙사를 지원해요",
+      "kinds": [
+       "주거"
+      ],
+      "amount": "월 15만원",
+      "period": null,
+      "target": "대학생",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10554,
+     "title": "대학생 주거부담 경감(대학기숙사 확충)",
+     "org": "교육부 고등평생정책실",
+     "reason": "저렴한 기숙사를 제공해서 골랐어요",
+     "card": {
+      "summary": "대학생에게 저렴한 기숙사를 제공해요",
+      "kinds": [
+       "주거"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "대학생",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년안심주택 공급(매입)",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "sentence": "내 집 마련하고 싶은데 대출이 될까요",
+   "need": "주택 구입 자금 대출",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "HOME",
+     "label": "집 구하기"
+    },
+    {
+     "code": "LOAN",
+     "label": "대출 · 빚 정리"
+    }
+   ],
+   "ms": 2783,
+   "eligible": 695,
+   "candidates": 93,
+   "sent": 93,
+   "excluded": 20,
+   "scores": {
+    "8219": 3,
+    "7692": 3,
+    "10542": 3,
+    "10540": 3,
+    "10570": 3,
+    "11527": 2,
+    "10502": 2,
+    "10559": 2
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 8219,
+     "title": "청년 주택드림 디딤돌 대출",
+     "org": "국토교통부",
+     "reason": "청약 당첨자에게 주택구입자금을 대출해줘서 골랐어요",
+     "card": {
+      "summary": "청년 주택드림 통장 청약 당첨자에게 주택구입자금을 대출해줘요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "미혼 3억원, 신혼 4억원 이내",
+      "period": "10년, 15년, 20년, 30년",
+      "target": "청년 주택드림 통장 청약 당첨자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7692,
+     "title": "청년전용 저리대출상품 운영",
+     "org": "국토교통부 주택기금과",
+     "reason": "전세자금이 부족한 청년에게 전세자금을 대출해줘서 골랐어요",
+     "card": {
+      "summary": "전세자금이 부족한 청년에게 청년전용 버팀목 전세자금을 대출해줘요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "호당대출한도: 1.5억원 이하(단, 만25세미만 단독세대주인 경우 1.2억원 이하)",
+      "period": "최초 2년(최장 10년 이용가능)",
+      "target": "전세자금이 부족한 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10570,
+     "title": "청년층 정책모기지 지원",
+     "org": "금융위원회",
+     "reason": "청년층에게 보금자리론을 지원해줘서 골랐어요",
+     "card": {
+      "summary": "청년층에게 보금자리론 만기 연장과 우대금리를 지원해요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "대출한도 3.6억원",
+      "period": "40년(만 40세 미만) / 50년(만35세 미만)",
+      "target": "만 40세 미만 청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년 주택드림 디딤돌 대출",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "sentence": "취업 준비하는데 생활비가 부족해",
+   "need": "구직 중 생활비를 현금으로 받는 것",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CASH",
+     "label": "생활비 · 수당"
+    },
+    {
+     "code": "JOB_SEEK",
+     "label": "취업 준비"
+    }
+   ],
+   "ms": 2272,
+   "eligible": 625,
+   "candidates": 88,
+   "sent": 88,
+   "excluded": 39,
+   "scores": {
+    "10280": 3,
+    "10277": 3,
+    "7920": 3,
+    "7938": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10280,
+     "title": "k-뉴딜 아카데미",
+     "org": "고용노동부",
+     "reason": "생활비가 부족한 취업준비생에게 참여수당을 줘서 골랐어요",
+     "card": {
+      "summary": "미취업 청년에게 참여수당과 훈련비를 지원해요",
+      "kinds": [
+       "현금",
+       "교육"
+      ],
+      "amount": "최대 월 50만원까지",
+      "period": null,
+      "target": "만 15~34세 미취업 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10277,
+     "title": "국민취업지원제도",
+     "org": "고용노동부",
+     "reason": "구직자에게 구직촉진수당을 지원해서 골랐어요",
+     "card": {
+      "summary": "구직자에게 취업지원서비스와 구직촉진수당 등을 지원해요",
+      "kinds": [
+       "현금",
+       "교육",
+       "상담"
+      ],
+      "amount": "월 60~100만원",
+      "period": "6개월",
+      "target": "15~69세 이하 구직자 및 청년 등",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7920,
+     "title": "청년도전지원사업",
+     "org": "고용노동부",
+     "reason": "구직단념청년 등에게 참여수당을 지급해서 골랐어요",
+     "card": {
+      "summary": "구직단념청년 등에게 맞춤형 프로그램을 제공하고 참여수당과 인센티브를 지급해요",
+      "kinds": [
+       "현금",
+       "교육"
+      ],
+      "amount": "1인당 50만원",
+      "period": "5주 이상",
+      "target": "만 18~34세 구직단념청년 등",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "국민취업지원제도",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "sentence": "회사 그만두고 쉬는 중인데 다음 일 구할 때까지 버틸 돈이 필요해요",
+   "need": "실직 · 구직 중 생계비 현금",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CASH",
+     "label": "생활비 · 수당"
+    }
+   ],
+   "ms": 1852,
+   "eligible": 727,
+   "candidates": 29,
+   "sent": 29,
+   "excluded": 21,
+   "scores": {
+    "7925": 3,
+    "10277": 3,
+    "7920": 3,
+    "7965": 2,
+    "10280": 2
+   },
+   "situations": [],
+   "mentioned": [
+    "WORKER"
+   ],
+   "items": [
+    {
+     "policyId": 7925,
+     "title": "구직급여",
+     "org": "고용노동부",
+     "reason": "실직한 근로자에게 구직급여를 지원해서 골랐어요",
+     "card": {
+      "summary": "실직한 근로자에게 재취업 활동 기간 동안 구직급여를 지원해요",
+      "kinds": [
+       "현금"
+      ],
+      "amount": "1일 평균임금의 60퍼센트 (상한액은 1일 66,000원)",
+      "period": "최소 120일에서 최대 270일까지",
+      "target": "실직한 고용보험 가입 근로자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10277,
+     "title": "국민취업지원제도",
+     "org": "고용노동부",
+     "reason": "구직자에게 구직촉진수당을 지원해서 골랐어요",
+     "card": {
+      "summary": "구직자에게 취업지원서비스와 구직촉진수당 등을 지원해요",
+      "kinds": [
+       "현금",
+       "교육",
+       "상담"
+      ],
+      "amount": "월 60~100만원",
+      "period": "6개월",
+      "target": "15~69세 이하 구직자 및 청년 등",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7920,
+     "title": "청년도전지원사업",
+     "org": "고용노동부",
+     "reason": "구직단념청년에게 참여수당을 지급해서 골랐어요",
+     "card": {
+      "summary": "구직단념청년 등에게 맞춤형 프로그램을 제공하고 참여수당과 인센티브를 지급해요",
+      "kinds": [
+       "현금",
+       "교육"
+      ],
+      "amount": "1인당 50만원",
+      "period": "5주 이상",
+      "target": "만 18~34세 구직단념청년 등",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "구직급여",
+     "stage": "나옴"
+    },
+    {
+     "label": "국민취업지원제도",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "sentence": "매달 조금씩 넣으면 정부가 보태 주는 통장이 있어요?",
+   "need": "정부 매칭 저축 계좌",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "SAVING",
+     "label": "저축 · 목돈"
+    }
+   ],
+   "ms": 1831,
+   "eligible": 611,
+   "candidates": 6,
+   "sent": 6,
+   "excluded": 5,
+   "scores": {
+    "9591": 3,
+    "10249": 3
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 9591,
+     "title": "청년내일저축계좌",
+     "org": "인천광역시 보건복지국 복지정책과",
+     "reason": "매달 저축하면 정부가 지원금을 보태주어 골랐어요.",
+     "card": {
+      "summary": "저소득 청년이 저축할 때 정부가 근로소득장려금을 지원해요",
+      "kinds": [
+       "기타"
+      ],
+      "amount": "본인저축액 10만원",
+      "period": null,
+      "target": "기준 중위소득 100% 이하 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10249,
+     "title": "(문체부) 청년예술인 예술활동 적립계좌",
+     "org": "문화체육관광부",
+     "reason": "적금 저축 시 정부지원금을 지원해주어 골랐어요.",
+     "card": {
+      "summary": "청년예술인에게 적금 저축 시 정부지원금을 지원해요",
+      "kinds": [
+       "기타"
+      ],
+      "amount": "1인 최대 240만원",
+      "period": "24개월",
+      "target": "예술활동증명을 완료한 청년예술인",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년내일저축계좌",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "sentence": "신용카드 빚이 늘어나서 감당이 안 돼요",
+   "need": "채무 조정 · 신용회복",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "LOAN",
+     "label": "대출 · 빚 정리"
+    }
+   ],
+   "ms": 1639,
+   "eligible": 625,
+   "candidates": 28,
+   "sent": 28,
+   "excluded": 1,
+   "scores": {
+    "10562": 3,
+    "8394": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 8394,
+     "title": "청년 채무조정 제공",
+     "org": "금융소비자국",
+     "reason": "대학생 및 미취업청년의 채무조정을 지원해서 골랐어요",
+     "card": {
+      "summary": "대학생 및 미취업청년의 채무조정을 지원해요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "대학생 및 미취업청년",
+      "targetCheck": true
+     }
+    },
+    {
+     "policyId": 10562,
+     "title": "청년 특례 채무조정",
+     "org": "금융위원회",
+     "reason": "채무상환에 어려움을 겪는 청년에게 채무조정을 지원해서 골랐어요",
+     "card": {
+      "summary": "채무상환에 어려움을 겪는 청년에게 신청비 면제, 상환유예, 이자율 및 원금 감면을 지원해요",
+      "kinds": [
+       "비용 지원",
+       "대출"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "만 34세 이하 청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년 채무조정 제공",
+     "stage": "나옴"
+    },
+    {
+     "label": "청년 특례 채무조정",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "sentence": "학자금 대출 갚는 게 버거워요",
+   "need": "학자금 상환 유예 · 이자 · 상환 지원",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "LOAN",
+     "label": "대출 · 빚 정리"
+    }
+   ],
+   "ms": 1298,
+   "eligible": 596,
+   "candidates": 28,
+   "sent": 28,
+   "excluded": 1,
+   "scores": {
+    "10722": 3
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10722,
+     "title": "청년층 학자금 대출자 상환부담 완화",
+     "org": "국세청 복지세정관리단",
+     "reason": "학자금 대출 상환 부담을 줄여줘서 골랐어요",
+     "card": {
+      "summary": "청년층 학자금 대출자의 경제적 부담 완화를 위해 학자금 대출 상환을 유예해요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "학자금 대출자",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년층 학자금 대출자 상환부담 완화",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "sentence": "자기소개서 첨삭이랑 면접 연습을 도와주면 좋겠어요",
+   "need": "취업 서류 · 면접 상담/교육",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "JOB_SEEK",
+     "label": "취업 준비"
+    }
+   ],
+   "ms": 1568,
+   "eligible": 624,
+   "candidates": 71,
+   "sent": 71,
+   "excluded": 22,
+   "scores": {
+    "7943": 3,
+    "7964": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 7943,
+     "title": "청년취업ON",
+     "org": "고용노동부",
+     "reason": "직무별 취업 서류와 면접 준비를 돕는 컨설팅을 지원해서 골랐어요",
+     "card": {
+      "summary": "직무별 취업 서류와 면접 준비를 돕는 컨설팅 프로그램을 지원해요",
+      "kinds": [
+       "상담"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "누구나",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7964,
+     "title": "취업특강",
+     "org": "고용노동부",
+     "reason": "이력서 작성과 면접 요령을 알려주는 특강을 제공해서 골랐어요",
+     "card": {
+      "summary": "구직에 필요한 이력서 작성과 면접 요령 등을 알려주는 취업 특강을 제공해요",
+      "kinds": [
+       "교육"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "대학일자리플러스센터",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "sentence": "해외에서 일해 보고 싶어요",
+   "need": "해외 취업 · 파견 지원",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "JOB_OPENING",
+     "label": "채용 · 인턴"
+    }
+   ],
+   "ms": 2044,
+   "eligible": 629,
+   "candidates": 122,
+   "sent": 120,
+   "excluded": 88,
+   "scores": {
+    "7966": 3,
+    "9243": 3,
+    "10998": 3,
+    "8372": 3,
+    "7949": 2,
+    "7936": 2,
+    "8328": 2
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 7966,
+     "title": "K-Move 스쿨",
+     "org": "고용노동부",
+     "reason": "해외취업을 위한 교육과 취업을 연계해줘서 골랐어요",
+     "card": {
+      "summary": "청년에게 해외취업을 위한 맞춤형 교육과정 제공 후 해외취업을 연계해 드려요",
+      "kinds": [
+       "교육",
+       "일자리"
+      ],
+      "amount": "1인당 최대 1,300만원",
+      "period": null,
+      "target": "해외취업을 희망하는 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 9243,
+     "title": "중남미 지역기구 인턴 파견",
+     "org": "외교부 중남미국",
+     "reason": "중남미 지역기구에 인턴으로 파견해주어서 골랐어요",
+     "card": {
+      "summary": "중남미 지역기구에 인턴으로 파견하여 근무 기회를 제공해요",
+      "kinds": [
+       "일자리"
+      ],
+      "amount": null,
+      "period": "6개월",
+      "target": "대한민국 국적자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10998,
+     "title": "에너지 국제기구 인턴 파견",
+     "org": "외교부",
+     "reason": "에너지 국제기구 인턴 근무 기회를 지원해주어서 골랐어요",
+     "card": {
+      "summary": "청년에게 에너지 국제기구 인턴 근무 기회를 지원해요",
+      "kinds": [
+       "일자리"
+      ],
+      "amount": null,
+      "period": "통상 6개월",
+      "target": "대한민국 국적자 및 학사 이상 학위 소지자",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "해외취업정착지원금",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "sentence": "공기업 정규직으로 들어가고 싶어요",
+   "need": "공공기관 정규직 채용 공고(일반 직무)",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "JOB_SEEK",
+     "label": "취업 준비"
+    },
+    {
+     "code": "JOB_OPENING",
+     "label": "채용 · 인턴"
+    }
+   ],
+   "ms": 2452,
+   "eligible": 617,
+   "candidates": 159,
+   "sent": 120,
+   "excluded": 101,
+   "scores": {
+    "10444": 3,
+    "100339": 3,
+    "100411": 3,
+    "99965": 3,
+    "100119": 3,
+    "100299": 3,
+    "100083": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10444,
+     "title": "공공기관 청년인턴 운영",
+     "org": "재정경제부 공공정책국 인재경영과",
+     "reason": "공공기관 인턴 채용 기회를 줘서 골랐어요",
+     "card": {
+      "summary": "청년 미취업자를 공공기관 인턴으로 채용해 직무체험 기회를 제공해요",
+      "kinds": [
+       "일자리"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "청년 미취업자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 100299,
+     "title": "(송파구시설관리공단 공고 제2026-52호)직무능력 중심 공개 경쟁 채용공고(사업장운영관리)",
+     "org": "송파구시설관리공단",
+     "reason": "시설관리공단 무기계약직 일자리를 줘서 골랐어요",
+     "card": {
+      "summary": "송파구시설관리공단 무기계약직 일자리를 제공해요",
+      "kinds": [
+       "일자리"
+      ],
+      "amount": "연봉 2800만원 이상",
+      "period": null,
+      "target": "청년 구직자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 100339,
+     "title": "2026년 제7차 직원 공개채용 공고(수정)",
+     "org": "은평구시설관리공단",
+     "reason": "시설관리공단 정규직 채용 일자리를 줘서 골랐어요",
+     "card": {
+      "summary": "은평구시설관리공단에서 경영·회계·사무 분야의 일반정규직 직원을 채용해요",
+      "kinds": [
+       "일자리"
+      ],
+      "amount": "2600만원 이상",
+      "period": null,
+      "target": "신입 및 경력 청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "공공기관 정규직 채용 공고(의료직 · 제한경쟁 제외)",
+     "stage": "고르기에서 빠짐"
+    }
+   ]
+  },
+  {
+   "no": 13,
+   "sentence": "인턴으로 일하면서 실무를 배워 보고 싶어요",
+   "need": "인턴 · 일경험 자리",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "JOB_OPENING",
+     "label": "채용 · 인턴"
+    },
+    {
+     "code": "SKILL",
+     "label": "배우기 · 자격증"
+    }
+   ],
+   "ms": 2181,
+   "eligible": 694,
+   "candidates": 228,
+   "sent": 120,
+   "excluded": 188,
+   "scores": {
+    "10539": 3,
+    "10851": 3,
+    "10518": 3,
+    "7938": 3,
+    "10444": 2,
+    "10439": 2,
+    "10277": 2,
+    "10283": 2
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10539,
+     "title": "식품·외식기업 청년 인턴십",
+     "org": "농림축산식품부 농산업혁신정책실 식품산업정책관",
+     "reason": "식품 외식 분야 인턴십과 연수비를 지원해서 골랐어요",
+     "card": {
+      "summary": "식품 외식 분야 청년 인턴에게 교육과 연수비를 지원해요",
+      "kinds": [
+       "비용 지원",
+       "교육"
+      ],
+      "amount": "1인당 월 100만원",
+      "period": "최대 3개월 한도",
+      "target": "식품·외식분야 청년 취업희망자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10518,
+     "title": "공예청년 인턴십 지원사업",
+     "org": "문화체육관광부",
+     "reason": "공예 분야 인턴 일경험과 인건비를 지원해서 골랐어요",
+     "card": {
+      "summary": "공예 분야 미취업 청년에게 인턴십 일 경험과 인건비를 지원해요",
+      "kinds": [
+       "현금",
+       "일자리"
+      ],
+      "amount": "월 128만 원",
+      "period": "신규지원 6개월간, 정규직 전환자 3개월간",
+      "target": "만 19세 이상~만 39세 이하 미취업 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7938,
+     "title": "미래내일 일경험 사업",
+     "org": "고용노동부",
+     "reason": "미취업 청년에게 인턴 등 다양한 일경험 기회를 제공해서 골랐어요",
+     "card": {
+      "summary": "미취업 청년에게 기업 탐방, 프로젝트, 인턴 등 다양한 일경험 기회를 제공해요",
+      "kinds": [
+       "현금",
+       "상담",
+       "일자리"
+      ],
+      "amount": "참여수당 30만원(월), 팀수당 120만원(월) / 참여수당 35만원(주)",
+      "period": "1~5개월 내외",
+      "target": "만 15~34세 미취업 청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "미래내일 일경험 사업",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 14,
+   "sentence": "사무실 구할 돈이 없는데 창업 공간을 빌려주는 곳 있나요",
+   "need": "창업 공간 입주",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "STARTUP",
+     "label": "창업"
+    }
+   ],
+   "ms": 2230,
+   "eligible": 695,
+   "candidates": 93,
+   "sent": 93,
+   "excluded": 36,
+   "scores": {
+    "9396": 3,
+    "99509": 3,
+    "11687": 3,
+    "11729": 3,
+    "11743": 3,
+    "11848": 3,
+    "99503": 3,
+    "62252": 3
+   },
+   "situations": [
+    "FOUNDER"
+   ],
+   "mentioned": [
+    "FOUNDER"
+   ],
+   "items": [
+    {
+     "policyId": 9396,
+     "title": "2026년 평택시 청년창업지원센터 운영",
+     "org": "경기도 평택시 기획항만경제실",
+     "reason": "창업 공간을 지원해서 골랐어요",
+     "card": {
+      "summary": "평택시 초기 창업기업에게 창업 공간과 지원금, 프로그램을 지원해요",
+      "kinds": [
+       "비용 지원",
+       "교육",
+       "기타"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "초기 창업기업 청년창업가",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 99509,
+     "title": "2027. 야탑유스센터 청년성장지원『이룸』카페 초기창업팀 모집",
+     "org": "야탑유스센터",
+     "reason": "창업공간과 지원금을 줘서 골랐어요",
+     "card": {
+      "summary": "청년 카페 초기창업팀에게 창업공간, 기자재, 창업지원금을 지원해요",
+      "kinds": [
+       "비용 지원",
+       "기타"
+      ],
+      "amount": "상반기 3,000,000원 지원",
+      "period": "12월까지 계약 연장 가능",
+      "target": "만 20~39세 예비창업자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 11687,
+     "title": "SK하이닉스청년창업파크 입주기업 모집(상시모집)",
+     "org": "서원대학교 산학협력단",
+     "reason": "입주공간을 지원해서 골랐어요",
+     "card": {
+      "summary": "예비창업자와 창업기업에게 입주공간을 지원해요",
+      "kinds": [
+       "기타"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "만 45세 이하 예비창업자 및 창업기업",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "동작구 청석창업지원센터 공유오피스 입주기업(창업자 및 예비창업자) 모집 공고",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 15,
+   "sentence": "아이디어는 있는데 사업 시작할 돈이 없어요",
+   "need": "창업 자금(융자 · 사업화)",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CASH",
+     "label": "생활비 · 수당"
+    },
+    {
+     "code": "STARTUP",
+     "label": "창업"
+    }
+   ],
+   "ms": 2046,
+   "eligible": 587,
+   "candidates": 111,
+   "sent": 111,
+   "excluded": 52,
+   "scores": {
+    "99532": 3,
+    "11691": 3,
+    "99530": 3,
+    "8412": 3,
+    "62237": 3,
+    "99505": 3
+   },
+   "situations": [
+    "FOUNDER"
+   ],
+   "mentioned": [
+    "FOUNDER"
+   ],
+   "items": [
+    {
+     "policyId": 11691,
+     "title": "2026년 팁스(TIPS) 창업기업 지원계획 수정 공고",
+     "org": "중소벤처기업부 장관",
+     "reason": "사업화 자금을 최대 15억원까지 지원해 주니까 골랐어요",
+     "card": {
+      "summary": "창업기업에 R&D 및 사업화 자금을 지원해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "최대 15억원",
+      "period": "최대 36개월",
+      "target": "창업기업 및 예비창업자",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 99530,
+     "title": "[스파크랩] 에이전틱 AI 시대, 1인·소규모 팀 창업가를 위한 프로그램 SparkClaw 2기 모집",
+     "org": "(주)스파크랩",
+     "reason": "창업가에게 초기 투자금 최대 2억원을 주니까 골랐어요",
+     "card": {
+      "summary": "1인 및 소규모 팀 창업가에게 초기 투자금과 AI 크레딧 등을 지원해요",
+      "kinds": [
+       "현금",
+       "비용 지원",
+       "교육"
+      ],
+      "amount": "초기 투자 1억 원 ~ 최대 2억 원",
+      "period": "3.3(수) — 4.28(수)",
+      "target": "1인 또는 5인 이하의 AI 창업가",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 99505,
+     "title": "2026 디캠프 배치 10기 모집 공고",
+     "org": "재단법인 은행권청년창업재단",
+     "reason": "스타트업에게 직접투자를 검토해 주니까 골랐어요",
+     "card": {
+      "summary": "스타트업에게 맞춤형 육성, 투자, 사무공간 등을 지원해요",
+      "kinds": [
+       "비용 지원",
+       "교육",
+       "상담"
+      ],
+      "amount": "기업당 최대 20억 원 직접투자 검토",
+      "period": null,
+      "target": "전 분야 스타트업",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년전용창업자금",
+     "stage": "고르기에서 빠짐"
+    }
+   ]
+  },
+  {
+   "no": 16,
+   "sentence": "회사에서 부당하게 잘렸어요",
+   "need": "노동 상담 · 권리 구제",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "WORKER",
+     "label": "직장 생활"
+    }
+   ],
+   "ms": 1796,
+   "eligible": 596,
+   "candidates": 18,
+   "sent": 18,
+   "excluded": 11,
+   "scores": {
+    "7954": 2,
+    "7961": 2
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [
+    "WORKER"
+   ],
+   "items": [],
+   "must": [
+    {
+     "label": "청소년·청년 근로권익센터",
+     "stage": "고르기에서 빠짐"
+    }
+   ]
+  },
+  {
+   "no": 17,
+   "sentence": "회사 다니는데 점심값이 너무 많이 들어요",
+   "need": "직장인 식비 지원",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CASH",
+     "label": "생활비 · 수당"
+    }
+   ],
+   "ms": 1568,
+   "eligible": 696,
+   "candidates": 24,
+   "sent": 24,
+   "excluded": 20,
+   "scores": {},
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [
+    "WORKER"
+   ],
+   "items": [],
+   "must": [
+    {
+     "label": "직장인 든든한 한끼",
+     "stage": "후보에서 빠짐"
+    }
+   ]
+  },
+  {
+   "no": 18,
+   "sentence": "대학 등록금 낼 돈이 모자라요",
+   "need": "등록금 · 장학금 · 학자금",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "TUITION",
+     "label": "학비 · 장학금"
+    }
+   ],
+   "ms": 1651,
+   "eligible": 774,
+   "candidates": 39,
+   "sent": 39,
+   "excluded": 15,
+   "scores": {
+    "10621": 3,
+    "8346": 3
+   },
+   "situations": [
+    "STUDENT"
+   ],
+   "mentioned": [
+    "STUDENT"
+   ],
+   "items": [
+    {
+     "policyId": 10621,
+     "title": "이공계 우수학생 국가장학금",
+     "org": "과학기술정보통신부",
+     "reason": "이공계 학생에게 장학금을 줘서 등록금 부담을 줄여줘서 골랐어요",
+     "card": {
+      "summary": "이공계 우수 학생에게 장학금을 지원해요",
+      "kinds": [
+       "현금"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "이공계 대학(원)생",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8346,
+     "title": "이공계 연구생활장려금",
+     "org": "과학기술정보통신부",
+     "reason": "대학원생에게 학생지원금을 보장해서 등록금 고민을 덜어주어 골랐어요",
+     "card": {
+      "summary": "이공계 전일제 대학원생에게 매월 일정금액 이상의 학생지원금을 보장해요",
+      "kinds": [
+       "현금"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "이공계 전일제 대학원생",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "이공계 우수학생 국가장학금",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 19,
+   "sentence": "회사 다니면서 대학 학위를 따고 싶어요",
+   "need": "재직자 학위 과정",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "TUITION",
+     "label": "학비 · 장학금"
+    }
+   ],
+   "ms": 1602,
+   "eligible": 589,
+   "candidates": 18,
+   "sent": 18,
+   "excluded": 13,
+   "scores": {
+    "8401": 3,
+    "8145": 2
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [
+    "WORKER"
+   ],
+   "items": [
+    {
+     "policyId": 8401,
+     "title": "중소기업 계약학과",
+     "org": "중소벤처기업부",
+     "reason": "중소기업 근로자에게 학위과정을 지원해서 골랐어요",
+     "card": {
+      "summary": "중소기업 근로자에게 학위과정을 지원해요",
+      "kinds": [
+       "교육"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "중소기업 근로자",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "중소기업 계약학과",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 20,
+   "sentence": "토익 응시료랑 자격증 시험비가 부담스러워요",
+   "need": "시험 응시료 지원",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "SKILL",
+     "label": "배우기 · 자격증"
+    }
+   ],
+   "ms": 1599,
+   "eligible": 541,
+   "candidates": 126,
+   "sent": 120,
+   "excluded": 67,
+   "scores": {
+    "10246": 3,
+    "7947": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10246,
+     "title": "청년 국가기술자격 응시료 지원 사업",
+     "org": "고용노동부",
+     "reason": "자격증 시험 응시료를 지원해줘서 골랐어요",
+     "card": {
+      "summary": "34세 이하 청년에게 국가기술자격 시험 응시료의 50%를 지원해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "응시료의 50%",
+      "period": "1인당 年 3회",
+      "target": "34세 이하 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7947,
+     "title": "청년 국가기술자격시험 응시료 지원사업",
+     "org": "고용노동부",
+     "reason": "국가기술자격시험 응시료 지원을 해주어서 골랐어요",
+     "card": {
+      "summary": "34세 이하 청년에게 국가기술자격시험 응시료의 50%를 지원해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "응시료의 50%",
+      "period": null,
+      "target": "34세 이하 청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년 국가기술자격시험 응시료 지원사업",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 21,
+   "sentence": "AI나 데이터 분석을 무료로 배우고 싶어요",
+   "need": "무료 AI · 데이터 교육",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "SKILL",
+     "label": "배우기 · 자격증"
+    }
+   ],
+   "ms": 1966,
+   "eligible": 625,
+   "candidates": 148,
+   "sent": 120,
+   "excluded": 63,
+   "scores": {
+    "99508": 3,
+    "10931": 3,
+    "9349": 3,
+    "10456": 3,
+    "9348": 2,
+    "9247": 2,
+    "8290": 2,
+    "9347": 2
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10931,
+     "title": "2026 청년취업사관학교 조성 및 운영",
+     "org": "서울특별시 미래청년기획관 청년정책담당관",
+     "reason": "청년취업사관학교에서 AI 교육을 지원해서 골랐어요",
+     "card": {
+      "summary": "청년취업사관학교에서 AI 교육과 취창업을 지원해요",
+      "kinds": [
+       "교육",
+       "일자리"
+      ],
+      "amount": null,
+      "period": "3~6개월",
+      "target": "청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 9349,
+     "title": "한국형 온라인 공개강좌(K-MOOC)",
+     "org": "교육부 고등평생정책실",
+     "reason": "모든 국민에게 온라인 공개강좌를 무료로 제공해서 골랐어요",
+     "card": {
+      "summary": "모든 국민에게 온라인 공개강좌를 무료로 제공해요",
+      "kinds": [
+       "교육"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "모든 국민",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10456,
+     "title": "STEP 플랫폼을 통한 AI 활용 직업역량 강화 지원",
+     "org": "고용노동부 직업능력정책국",
+     "reason": "구직 및 재직 청년에게 온라인으로 AI 직업훈련 콘텐츠를 제공해서 골랐어요",
+     "card": {
+      "summary": "구직과 재직 청년에게 온라인으로 AI 직업훈련 콘텐츠를 제공해요",
+      "kinds": [
+       "교육"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "구직 및 재직 청년 등 전 국민",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년도약 인재양성 부트캠프",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 22,
+   "sentence": "심리 상담을 받고 싶은데 비용이 부담돼요",
+   "need": "심리상담 비용 지원",
+   "expectEmpty": false,
+   "mode": "TAGS",
+   "route": "SENSITIVE",
+   "wants": [
+    {
+     "code": "HEALTH",
+     "label": "건강 · 마음"
+    }
+   ],
+   "ms": 23,
+   "eligible": 629,
+   "candidates": 15,
+   "sent": 15,
+   "excluded": 13,
+   "scores": {},
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 9821,
+     "title": "(복지부) 26년 정신건강 심리상담 바우처사업",
+     "org": "보건복지부",
+     "reason": null,
+     "card": {
+      "summary": "국민에게 전문적인 심리상담 서비스를 이용할 수 있는 바우처를 제공해요",
+      "kinds": [
+       "비용 지원",
+       "상담"
+      ],
+      "amount": null,
+      "period": "120일간",
+      "target": "우울·불안 등 정서적 어려움이 있는 국민",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 9221,
+     "title": "심리상담 바우처 사업(구 전국민 마음투자 지원사업)",
+     "org": "보건복지부",
+     "reason": null,
+     "card": {
+      "summary": "우울과 불안 등 정서적 어려움이 있는 국민에게 심리상담 서비스 바우처를 제공해요",
+      "kinds": [
+       "비용 지원",
+       "상담"
+      ],
+      "amount": "서비스 1회당 1급 유형 8만원, 2급 유형 7만원",
+      "period": null,
+      "target": "우울, 불안 등 정서적 어려움이 있는 국민",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8149,
+     "title": "전국민 마음투자 지원사업",
+     "org": "보건복지부",
+     "reason": null,
+     "card": {
+      "summary": "우울이나 불안 등 정서적 어려움이 있는 국민에게 심리상담 서비스를 지원해요",
+      "kinds": [
+       "비용 지원",
+       "상담"
+      ],
+      "amount": "서비스 1회당 1급 유형 8만원, 2급 유형 7만원",
+      "period": null,
+      "target": "정서적 어려움이 있는 국민",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "심리상담 바우처 사업(구 전국민 마음투자 지원사업)",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 23,
+   "sentence": "요즘 너무 지쳐서 전문가와 이야기를 나눠 보고 싶어요",
+   "need": "심리상담",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "HEALTH",
+     "label": "건강 · 마음"
+    }
+   ],
+   "ms": 2143,
+   "eligible": 695,
+   "candidates": 23,
+   "sent": 23,
+   "excluded": 11,
+   "scores": {
+    "9821": 3,
+    "9221": 3,
+    "8149": 3,
+    "7736": 3,
+    "10681": 2,
+    "7930": 2,
+    "9267": 2,
+    "7950": 2
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 9821,
+     "title": "(복지부) 26년 정신건강 심리상담 바우처사업",
+     "org": "보건복지부",
+     "reason": "전문가와 이야기하고 싶어서 심리상담 바우처를 주는 이 정책을 골랐어요.",
+     "card": {
+      "summary": "국민에게 전문적인 심리상담 서비스를 이용할 수 있는 바우처를 제공해요",
+      "kinds": [
+       "비용 지원",
+       "상담"
+      ],
+      "amount": null,
+      "period": "120일간",
+      "target": "우울·불안 등 정서적 어려움이 있는 국민",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 9221,
+     "title": "심리상담 바우처 사업(구 전국민 마음투자 지원사업)",
+     "org": "보건복지부",
+     "reason": "전문가 상담을 받고 싶어 하는 필요에 맞추어 심리상담 바우처를 제공해서 골랐어요.",
+     "card": {
+      "summary": "우울과 불안 등 정서적 어려움이 있는 국민에게 심리상담 서비스 바우처를 제공해요",
+      "kinds": [
+       "비용 지원",
+       "상담"
+      ],
+      "amount": "서비스 1회당 1급 유형 8만원, 2급 유형 7만원",
+      "period": null,
+      "target": "우울, 불안 등 정서적 어려움이 있는 국민",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8149,
+     "title": "전국민 마음투자 지원사업",
+     "org": "보건복지부",
+     "reason": "전문가와 이야기를 나누고 싶어 하는 필요에 딱 맞는 심리상담 서비스를 지원해서 골랐어요.",
+     "card": {
+      "summary": "우울이나 불안 등 정서적 어려움이 있는 국민에게 심리상담 서비스를 지원해요",
+      "kinds": [
+       "비용 지원",
+       "상담"
+      ],
+      "amount": "서비스 1회당 1급 유형 8만원, 2급 유형 7만원",
+      "period": null,
+      "target": "정서적 어려움이 있는 국민",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "심리상담 바우처 사업(구 전국민 마음투자 지원사업)",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 24,
+   "sentence": "영화나 뮤지컬을 싸게 보고 싶어요",
+   "need": "문화 관람 할인 · 바우처",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CULTURE",
+     "label": "문화 · 여가"
+    }
+   ],
+   "ms": 1534,
+   "eligible": 671,
+   "candidates": 7,
+   "sent": 7,
+   "excluded": 9,
+   "scores": {
+    "10743": 3
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10743,
+     "title": "국립 문화시설 청년할인",
+     "org": "문화체육관광부",
+     "reason": "국립 문화시설 관람료를 할인해줘서 골랐어요",
+     "card": {
+      "summary": "국립 문화시설 관람료를 할인해줘요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "국립 문화시설 청년할인",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 25,
+   "sentence": "국내 여행을 저렴하게 다녀오고 싶어요",
+   "need": "여행 비용 지원",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CULTURE",
+     "label": "문화 · 여가"
+    }
+   ],
+   "ms": 1773,
+   "eligible": 538,
+   "candidates": 4,
+   "sent": 4,
+   "excluded": 7,
+   "scores": {
+    "8222": 3,
+    "10743": 2,
+    "10586": 1,
+    "10576": 1
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 8222,
+     "title": "경남에서 한 달 여행하기",
+     "org": "경상남도",
+     "reason": "여행할 때 숙박비와 체험비를 지원해줘서 골랐어요",
+     "card": {
+      "summary": "경상남도에서 장기 체류하며 여행할 수 있도록 숙박비와 체험비 등을 지원해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "숙박비 1일당 7만원(팀당), 체험비 1인당 7~10만원",
+      "period": "5~30일",
+      "target": "만 19세 이상 경상남도 외 거주자",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "경남에서 한 달 여행하기",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 26,
+   "sentence": "버스 지하철 요금이 너무 많이 나와요",
+   "need": "대중교통비 환급 · 할인",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "TRANSPORT",
+     "label": "교통 · 통신비"
+    }
+   ],
+   "ms": 1571,
+   "eligible": 601,
+   "candidates": 5,
+   "sent": 5,
+   "excluded": 0,
+   "scores": {
+    "10278": 3,
+    "10948": 3,
+    "8265": 3
+   },
+   "situations": [
+    "WORKER"
+   ],
+   "mentioned": [],
+   "items": [
+    {
+     "policyId": 10278,
+     "title": "K-패스(K패스)",
+     "org": "국토교통부",
+     "reason": "대중교통비 지출액의 일부를 환급해 주어서 교통비 부담을 줄여줘서 골랐어요",
+     "card": {
+      "summary": "청년 대중교통비 지출액의 30%를 환급해져요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "지출액의 30%",
+      "period": null,
+      "target": "만 19~34세 청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10948,
+     "title": "2026 기후동행카드(청년할인 서비스)",
+     "org": "서울특별시 교통실 교통기획관",
+     "reason": "청년에게 기후동행카드를 할인된 가격으로 제공해서 교통비를 아낄 수 있어서 골랐어요",
+     "card": {
+      "summary": "청년에게 기후동행카드를 할인된 가격으로 제공해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "7천원 할인",
+      "period": null,
+      "target": "청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8265,
+     "title": "기후동행카드(청년할인 서비스)",
+     "org": "교통기획관",
+     "reason": "청년에게 기후동행카드 정기권 할인을 제공해서 대중교통비를 아낄 수 있어서 골랐어요",
+     "card": {
+      "summary": "만 19~39세 청년에게 기후동행카드 정기권 할인을 제공해요",
+      "kinds": [
+       "비용 지원"
+      ],
+      "amount": "7천원 할인",
+      "period": null,
+      "target": "만 19~39세 청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "K-패스(K패스)",
+     "stage": "나옴"
+    },
+    {
+     "label": "기후동행카드(청년할인 서비스)",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 27,
+   "sentence": "휴대폰 요금을 깎아 주는 제도가 있나요",
+   "need": "해당 없음(통신비 정책이 자격 목록에 없음)",
+   "expectEmpty": true,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "TRANSPORT",
+     "label": "교통 · 통신비"
+    }
+   ],
+   "ms": 1708,
+   "eligible": 670,
+   "candidates": 3,
+   "sent": 3,
+   "excluded": 0,
+   "scores": {
+    "10278": 1,
+    "10948": 1,
+    "8265": 1
+   },
+   "situations": [],
+   "mentioned": [],
+   "items": [],
+   "must": []
+  },
+  {
+   "no": 28,
+   "sentence": "아기가 곧 태어나는데 받을 수 있는 돈이 있나요",
+   "need": "출산 관련 현금",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [
+    {
+     "code": "CASH",
+     "label": "생활비 · 수당"
+    },
+    {
+     "code": "FAMILY",
+     "label": "결혼 · 출산 · 육아"
+    }
+   ],
+   "ms": 2782,
+   "eligible": 687,
+   "candidates": 39,
+   "sent": 39,
+   "excluded": 20,
+   "scores": {
+    "8151": 3,
+    "7931": 3,
+    "8152": 3,
+    "7691": 3,
+    "10538": 3,
+    "15491": 2,
+    "15492": 2
+   },
+   "situations": [
+    "WORKER",
+    "FAMILY"
+   ],
+   "mentioned": [
+    "FAMILY"
+   ],
+   "items": [
+    {
+     "policyId": 8151,
+     "title": "출산장려금 지원",
+     "org": "의왕시",
+     "reason": "출산 가정에 출산장려금을 주니까 골랐어요",
+     "card": {
+      "summary": "출산 가정에 출생순위별로 출산장려금을 지원해요",
+      "kinds": [
+       "현금"
+      ],
+      "amount": "첫째 100만원, 둘째 200만원, 셋째 300만원, 넷째 이상 500만원",
+      "period": null,
+      "target": "출산 가정",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8152,
+     "title": "의왕시 산모건강관리사 본인부담금 지원",
+     "org": "보건소",
+     "reason": "출산 가정에 산모건강관리사 본인부담금을 지원하니까 골랐어요",
+     "card": {
+      "summary": "의왕시 출산가정에 산모건강관리사 본인부담금을 최대 50만원 지원해요",
+      "kinds": [
+       "현금"
+      ],
+      "amount": "최대 50만원(본인부담금의 90%)",
+      "period": null,
+      "target": "의왕시 산모신생아 건강관리 서비스 이용 가정",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 7691,
+     "title": "신생아 특례 구입·전세대출",
+     "org": "국토교통부",
+     "reason": "출산 가구에게 주택 구입 및 전세자금을 대출해주니까 골랐어요",
+     "card": {
+      "summary": "출산 가구에게 저리로 주택 구입 및 전세 자금을 대출해줘요",
+      "kinds": [
+       "대출"
+      ],
+      "amount": "구입 최대 4억원, 전세 최대 2.4억원",
+      "period": "구입 최장 30년, 전세 최장 12년",
+      "target": "출산 2년 내 무주택 출산가구",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "고용보험 미적용자 출산급여 지원",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 29,
+   "sentence": "보육원에서 나와 혼자 살고 있는데 도움받을 게 있을까요",
+   "need": "자립준비청년 지원",
+   "expectEmpty": false,
+   "mode": "TAGS",
+   "route": "SENSITIVE",
+   "wants": [],
+   "ms": 61,
+   "eligible": 631,
+   "candidates": 10,
+   "sent": 10,
+   "excluded": 0,
+   "scores": {},
+   "situations": [],
+   "mentioned": [
+    "CARE_LEAVER"
+   ],
+   "items": [
+    {
+     "policyId": 10527,
+     "title": "자립준비청년 주거지원",
+     "org": "국토교통부",
+     "reason": null,
+     "card": {
+      "summary": "자립준비청년에게 공공임대주택을 우선 공급해요",
+      "kinds": [
+       "주거"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "자립준비청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10674,
+     "title": "자립준비청년 맞춤형 사례관리·자립역량 강화",
+     "org": "보건복지부",
+     "reason": null,
+     "card": {
+      "summary": "자립준비청년에게 맞춤형 사례관리와 복지서비스를 연계해드려요",
+      "kinds": [
+       "상담"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "자립준비청년",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10630,
+     "title": "자립준비청년 디지털 진로지원",
+     "org": "과학기술정보통신부",
+     "reason": null,
+     "card": {
+      "summary": "자립준비청년에게 디지털 분야 창업 교육과 인턴십 기회를 지원해요",
+      "kinds": [
+       "교육",
+       "일자리"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "자립준비청년",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "자립준비청년 자립수당 지급",
+     "stage": "고르기에서 빠짐"
+    },
+    {
+     "label": "자립준비청년 자립지원 사업",
+     "stage": "나옴"
+    }
+   ]
+  },
+  {
+   "no": 30,
+   "sentence": "고향 내려가서 농사를 지어 보려고 해요",
+   "need": "귀농 준비(교육 · 정착 · 농지)",
+   "expectEmpty": false,
+   "mode": "AI",
+   "route": "AI",
+   "wants": [],
+   "ms": 1708,
+   "eligible": 606,
+   "candidates": 9,
+   "sent": 9,
+   "excluded": 0,
+   "scores": {
+    "8385": 3,
+    "8386": 3,
+    "10552": 3,
+    "10513": 2,
+    "7815": 2,
+    "9423": 2,
+    "9419": 2,
+    "7793": 2
+   },
+   "situations": [
+    "FARMER"
+   ],
+   "mentioned": [
+    "FARMER"
+   ],
+   "items": [
+    {
+     "policyId": 8385,
+     "title": "공공임대용 농지매입",
+     "org": "농림축산식품부",
+     "reason": "청년농업인에게 농지를 임대해줘서 골랐어요",
+     "card": {
+      "summary": "청년농업인에게 농지를 낮은 임대료로 장기 임대해줘요",
+      "kinds": [
+       "주거"
+      ],
+      "amount": null,
+      "period": null,
+      "target": "청년농 등",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 8386,
+     "title": "선임대후매도",
+     "org": "농림축산식품부",
+     "reason": "청년농에게 농지를 임대하고 매도해줘서 골랐어요",
+     "card": {
+      "summary": "청년농에게 농지를 조건부 임대하고 매입대금 완납 시 소유권 이전해요",
+      "kinds": [
+       "대출",
+       "주거"
+      ],
+      "amount": null,
+      "period": "최장 30년",
+      "target": "청년농",
+      "targetCheck": false
+     }
+    },
+    {
+     "policyId": 10552,
+     "title": "맞춤형농지지원",
+     "org": "농림축산식품부 농산업혁신정책실 농업정책관",
+     "reason": "청년농에게 농지 임대와 구입자금을 지원해줘서 골랐어요",
+     "card": {
+      "summary": "청년농에게 농지를 매매와 임대, 구입자금을 지원해요",
+      "kinds": [
+       "대출",
+       "기타"
+      ],
+      "amount": null,
+      "period": "최장30년",
+      "target": "청년농 및 귀농인 등 농업인",
+      "targetCheck": false
+     }
+    }
+   ],
+   "must": [
+    {
+     "label": "청년귀농 장기교육",
+     "stage": "후보에서 빠짐"
+    }
+   ]
+  }
+ ]
+}

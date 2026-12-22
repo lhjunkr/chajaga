@@ -21,8 +21,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-/** 추천 API 를 HTTP 부터 실제 DB 까지 확인한다. 끝나면 롤백된다 (D-046). */
-@SpringBootTest
+/** 추천 API 를 HTTP 부터 실제 DB 까지 확인한다. 끝나면 롤백된다 (D-046). 정책 카드가 준비되기 전의 기존 방식(기준 200% = 늘 닫힘). */
+@SpringBootTest(properties = "card.min-coverage=2")
 @Transactional
 class RecommendationApiTest {
 

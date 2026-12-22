@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {"type": "string"},
+    "kinds": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "string", "enum": {{KIND_ENUM}}}},
+    "amount": {"type": "string"},
+    "period": {"type": "string"},
+    "targetEvidence": {"type": "string"},
+    "targets": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "string", "enum": {{TARGET_ENUM}}}},
+    "targetText": {"type": "string"},
+    "residence": {"type": "string", "enum": {{SIDO_ENUM}}},
+    "residencePlace": {"type": "string"}
+  },
+  "required": ["summary", "kinds", "amount", "period", "targetEvidence", "targets", "targetText", "residence", "residencePlace"],
+  "propertyOrdering": ["summary", "kinds", "amount", "period", "targetEvidence", "targets", "targetText", "residence", "residencePlace"]
+}

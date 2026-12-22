@@ -34,4 +34,12 @@ class SentencePrivacyTest {
         assertFalse(SentencePrivacy.sensitive("취업 상담을 받고 싶어요"));
         assertFalse(SentencePrivacy.sensitive("월세가 부담돼요"));
     }
+
+    @Test
+    void 앞뒤_낱말이_붙어_생긴_글자는_민감한_낱말로_보지_않는다() {
+        assertFalse(SentencePrivacy.sensitive("혼자 살고 있는데 월세가 부담돼요"));
+        assertFalse(SentencePrivacy.sensitive("혼자살아요"));
+        assertTrue(SentencePrivacy.sensitive("자살 생각이 들어요"));
+        assertTrue(SentencePrivacy.sensitive("느린 학습자예요"));
+    }
 }

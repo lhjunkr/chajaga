@@ -24,7 +24,7 @@ final class SentencePrivacy {
     private static final List<String> SENSITIVE = List.of(
             "건강", "질병", "질환", "병원", "치료", "의료", "진료", "수술", "입원", "약값",
             "우울", "불안", "공황", "심리", "정신", "마음이", "자살", "죽고", "트라우마", "중독",
-            "장애", "임신", "난임", "유산", "낙태", "성병", "에이즈");
+            "장애", "경계선", "느린학습", "임신", "난임", "유산", "낙태", "성병", "에이즈");
 
     private SentencePrivacy() {
     }
@@ -35,8 +35,12 @@ final class SentencePrivacy {
         return PHONE.matcher(s).replaceAll("[전화번호]");
     }
 
+    /**
+     * 두 글자 낱말은 띄어쓰기를 지우고 찾지 않는다. "혼자 살고"가 "자살"로 읽히는 것처럼 앞뒤 낱말이 붙어 다른 말이 되기 때문이다.
+     */
     static boolean sensitive(String sentence) {
-        String s = sentence.replaceAll("\\s+", "");
-        return SENSITIVE.stream().anyMatch(s::contains);
+        String text = sentence.replaceAll("(혼자|각자)(?=살)", "$1 ");
+        String squashed = text.replaceAll("\\s+", "");
+        return SENSITIVE.stream().anyMatch(w -> (w.length() <= 2 ? text : squashed).contains(w));
     }
 }
