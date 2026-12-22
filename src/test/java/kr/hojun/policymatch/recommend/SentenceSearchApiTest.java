@@ -41,9 +41,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 문장으로 찾기를 HTTP 부터 실제 DB 까지 확인한다. Gemini 대신 가짜 모델을 쓴다(유료 호출 없음). 끝나면 롤백된다 (D-052).
+ * 정책 카드가 준비되기 전의 기존 방식을 본다(기준 200% = 늘 닫힘). 카드 방식은 CardSentenceApiTest.
  * 시간 한도는 0.8초로 줄여 대체 경로를 빨리 확인한다.
  */
-@SpringBootTest(properties = {"sentence.timeout-ms=800", "sentence.daily-ai-limit=1000"})
+@SpringBootTest(properties = {"sentence.timeout-ms=800", "sentence.daily-ai-limit=1000", "card.min-coverage=2"})
 @Transactional
 @Import(SentenceSearchApiTest.FakeModelConfig.class)
 @ExtendWith(OutputCaptureExtension.class)
