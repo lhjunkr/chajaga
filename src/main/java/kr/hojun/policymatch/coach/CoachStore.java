@@ -11,6 +11,7 @@ import kr.hojun.policymatch.coach.CoachResponse.Document;
 import kr.hojun.policymatch.coach.CoachResponse.Item;
 import kr.hojun.policymatch.guide.ApplyMode;
 import kr.hojun.policymatch.guide.GuideField;
+import kr.hojun.policymatch.job.JobStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.JsonNode;
@@ -59,6 +60,16 @@ class CoachStore {
     Optional<Extra> extra(long policyId) {
         return jdbc.query("SELECT required_documents, etc_matters, is_sensitive FROM policy WHERE id = ?", (rs, i) ->
                 new Extra(rs.getString(1), rs.getString(2), rs.getBoolean(3)), policyId).stream().findFirst();
+    }
+
+    List<String> sidoCodes(long policyId) {
+        return jdbc.queryForList("SELECT sido FROM policy_sido WHERE policy_id = ? ORDER BY sido", String.class, policyId);
+    }
+
+    /** 신청할 수 있는 취업 상태. '제한없음'이 있거나 적히지 않았으면 빈 목록. */
+    List<String> jobCodes(long policyId) {
+        List<String> codes = jdbc.queryForList("SELECT job_code FROM policy_job WHERE policy_id = ? ORDER BY job_code", String.class, policyId);
+        return codes.contains(JobStatus.UNLIMITED_CODE) ? List.of() : codes;
     }
 
     /** 보여 줄 수 있는 칸 → AI 출력. */

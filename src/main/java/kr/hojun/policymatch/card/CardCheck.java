@@ -21,7 +21,7 @@ import tools.jackson.databind.JsonNode;
  *
  * 배경: docs/decisions.md D-054
  */
-final class CardCheck {
+public final class CardCheck {
 
     static final String SUMMARY_NUMBER = "SUMMARY_NUMBER";
     static final int MAX_SUMMARY = 120;
@@ -135,7 +135,7 @@ final class CardCheck {
     }
 
     /** 글 안의 모든 숫자(+ 단위 한 글자)가 원문에도 있는가. 쉼표 · 띄어쓰기는 무시하고, 더 큰 수의 일부는 다른 수로 본다. */
-    static boolean numbersIn(String text, String source) {
+    public static boolean numbersIn(String text, String source) {
         String t = digits(text);
         String s = digits(source);
         Matcher m = NUMBER.matcher(t);
@@ -157,7 +157,7 @@ final class CardCheck {
     }
 
     /** 근거 비교용: 글자 · 숫자만 남긴다(글머리표 · 괄호 · 따옴표 차이를 무시). */
-    static String squash(String s) {
+    public static String squash(String s) {
         return s == null ? "" : s.replaceAll("[^\\p{L}\\p{N}]+", "");
     }
 

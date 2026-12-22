@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "types": {"type": "array", "items": {"type": "string"}},
+    "questions": {"type": "array", "items": {
+      "type": "object",
+      "properties": {
+        "parts": {"type": "array", "items": {
+          "type": "object",
+          "properties": {"n": {"type": "integer"}, "quote": {"type": "string"}},
+          "required": ["n", "quote"], "propertyOrdering": ["n", "quote"]
+        }},
+        "anyOf": {"type": "boolean"},
+        "question": {"type": "string"},
+        "good": {"type": "string", "enum": ["YES", "NO"]},
+        "otherwise": {"type": "string", "enum": ["HARD", "ASK"]},
+        "types": {"type": "array", "items": {"type": "string"}},
+        "ageMin": {"type": "integer"},
+        "ageMax": {"type": "integer"},
+        "topic": {"type": "string", "enum": ["NONE", "NOT_WORKING", "WORKING"]}
+      },
+      "required": ["parts", "anyOf", "question", "good", "otherwise", "types", "ageMin", "ageMax", "topic"],
+      "propertyOrdering": ["parts", "anyOf", "question", "good", "otherwise", "types", "ageMin", "ageMax", "topic"]
+    }},
+    "skip": {"type": "array", "items": {"type": "integer"}}
+  },
+  "required": ["types", "questions", "skip"],
+  "propertyOrdering": ["types", "questions", "skip"]
+}

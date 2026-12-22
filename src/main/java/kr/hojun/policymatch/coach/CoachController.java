@@ -6,7 +6,11 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import kr.hojun.policymatch.card.CardStore;
 import kr.hojun.policymatch.coach.CoachResponse.Item;
 import kr.hojun.policymatch.guide.ApplyMode;
 import kr.hojun.policymatch.guide.ApplySiteStore;
@@ -15,6 +19,9 @@ import kr.hojun.policymatch.match.PolicyDetailRateLimiter;
 import kr.hojun.policymatch.page.PolicyPageRepository;
 import kr.hojun.policymatch.page.PolicyPageRow;
 import kr.hojun.policymatch.page.PolicyPageView;
+import kr.hojun.policymatch.question.MedianIncomeStore;
+import kr.hojun.policymatch.question.PolicyQuestions;
+import kr.hojun.policymatch.question.QuestionStore;
 import kr.hojun.policymatch.recommend.ApplyRoute;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +34,7 @@ import tools.jackson.databind.JsonNode;
  * 고른 정책의 신청 안내: 확인할 조건 · 서류 · 신청하는 곳. AI 는 부르지 않고 배치가 저장한 값만 읽는다.
  * 정책을 하나씩 내주는 입구라 상세 조회와 같은 IP 한도를 함께 쓴다.
  *
- * 배경: docs/decisions.md D-039 · D-041 · D-050
+ * 배경: docs/decisions.md D-039 · D-041 · D-050 · D-055
  */
 @RestController
 public class CoachController {
@@ -36,16 +43,26 @@ public class CoachController {
     /** 여기서 따로 다루는 칸: 금액은 추천 카드, 서류는 documents 목록이 보여 준다. */
     private static final Set<GuideField> SEPARATE = Set.of(GuideField.BENEFIT_AMOUNT, GuideField.DOCUMENTS);
 
+    private static final Pattern MEDIAN = Pattern.compile("중위 ?소득");
+
     private final CoachStore store;
     private final PolicyPageRepository policies;
     private final ApplySiteStore sites;
     private final PolicyDetailRateLimiter limiter;
 
-    CoachController(CoachStore store, PolicyPageRepository policies, ApplySiteStore sites, PolicyDetailRateLimiter limiter) {
+    private final CardStore cards;
+    private final QuestionStore questions;
+    private final MedianIncomeStore incomes;
+
+    CoachController(CoachStore store, PolicyPageRepository policies, ApplySiteStore sites, PolicyDetailRateLimiter limiter,
+                    CardStore cards, QuestionStore questions, MedianIncomeStore incomes) {
         this.store = store;
         this.policies = policies;
         this.sites = sites;
         this.limiter = limiter;
+        this.cards = cards;
+        this.questions = questions;
+        this.incomes = incomes;
     }
 
     @GetMapping("/api/v1/policies/{id}/coach")
@@ -71,6 +88,16 @@ public class CoachController {
         ApplyRoute route = ApplyRoute.of(id, p.applyUrl(), p.refUrl(), modes,
                 ApplyRoute.noRoute(modes, p.applyUrl(), method != null), sites::resolve, () -> method);
 
+        CoachResponse.Original original = new CoachResponse.Original(PolicyPageView.display(p.supportContent()),
+                PolicyPageView.display(p.extraQualification()), method,
+                PolicyPageView.display(extra.requiredDocuments()), PolicyPageView.display(extra.etcMatters()));
+        String incomeText = PolicyPageView.incomeText(p);
+        PolicyQuestions asked = questions.shown(id).orElse(null);
+        CoachResponse.Card card = Optional.ofNullable(cards.cards(List.of(id)).get(id))
+                .map(c -> new CoachResponse.Card(c.summary(), c.amount(), c.period())).orElse(null);
+        boolean median = Stream.of(original.qualification(), original.support(), original.etc(), incomeText)
+                .anyMatch(t -> t != null && MEDIAN.matcher(t).find());
+
         boolean knownAge = PolicyPageView.AGE_SOURCES.contains(p.source());
         LocalDate end = p.applyEndDate();
         return new CoachResponse(id, PolicyPageView.display(p.title()), p.source(), PolicyPageView.sourceLabel(p.source()),
@@ -79,11 +106,9 @@ public class CoachController {
                 end == null && PolicyPageView.PERIOD_CLOSED_CODE.equals(p.applyPeriodCd()),
                 PolicyPageView.display(p.applyPeriodText()),
                 knownAge ? limit(p.minAge()) : null, knownAge ? limit(p.maxAge()) : null,
-                PolicyPageView.ageText(p), PolicyPageView.incomeText(p), extra.sensitive(), route, ai,
+                PolicyPageView.ageText(p), incomeText, extra.sensitive(), route, ai,
                 shown.containsKey(GuideField.DOCUMENTS) ? store.documents(id) : List.of(),
-                new CoachResponse.Original(PolicyPageView.display(p.supportContent()),
-                        PolicyPageView.display(p.extraQualification()), method,
-                        PolicyPageView.display(extra.requiredDocuments()), PolicyPageView.display(extra.etcMatters())));
+                original, card, store.sidoCodes(id), store.jobCodes(id), asked, median ? incomes.current().orElse(null) : null);
     }
 
     /** 원본의 0 은 '제한 없음'이다. */
