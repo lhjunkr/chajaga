@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "wants": {"type": "array", "maxItems": 2, "items": {"type": "string", "enum": {{TAG_ENUM}}}},
+    "situations": {"type": "array", "maxItems": 3, "items": {"type": "string", "enum": {{SITUATION_ENUM}}}}
+  },
+  "required": ["wants", "situations"]
+}

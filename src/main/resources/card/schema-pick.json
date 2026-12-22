@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "score": {"type": "integer", "minimum": 0, "maximum": 3},
+          "reason": {"type": "string"}
+        },
+        "required": ["id", "score", "reason"]
+      }
+    }
+  },
+  "required": ["scores"]
+}
