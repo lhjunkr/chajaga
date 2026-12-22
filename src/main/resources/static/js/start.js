@@ -1,8 +1,9 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          조건 입력 · 진행 중인 신청
-//   #age=25&sido=11&tab=housing     추천 3개 (열쇠 이름은 전체 보기 화면과 같다)
+//   #age=25&sido=11                 추천 3개 (열쇠 이름은 전체 보기 화면과 같다. 옛 주소의 &tab=housing 도 읽는다)
+//   #age=25&sido=11&ask=1           문장으로 찾기 결과. 문장은 주소 · 저장소에 넣지 않고 이 화면의 변수에만 둔다
 //   #p=123  ·  #p=123&step=docs     고른 정책. step 이 없으면 여정의 상태가 화면을 정한다
 (function () {
   "use strict";
@@ -55,6 +56,9 @@
   let coach = null;            // 지금 보고 있는 정책의 신청 안내
   let loginFailed = false;     // 로그인하러 갔다가 로그인하지 못하고 돌아왔는가
   let seq = 0;                 // 늦게 온 응답이 새 화면을 덮지 않게
+  let sentence = "";           // 문장으로 찾기의 문장(가린 뒤). 새로고침하면 사라진다
+  let lastAsk = null;          // 같은 조건 · 같은 문장이면 다시 묻지 않는다 { key, data }
+  let focusOn = null;          // 조건 화면을 열 때 커서를 둘 곳: "ask" · "age"
 
   // ---- 공통 ------------------------------------------------------------------
 
@@ -157,6 +161,7 @@
     if (/^\d{1,9}$/.test(q.get("income") || "")) out.set("income", q.get("income"));
     if (jobList.some(function (j) { return j.code === q.get("job"); })) out.set("job", q.get("job"));
     if (PURPOSES.some(function (p) { return p[0] === q.get("tab"); })) out.set("tab", q.get("tab"));
+    if (q.get("ask") === "1") out.set("ask", "1");
     return out;
   }
 
@@ -176,23 +181,37 @@
     const sido = h("select", { required: true }, options(sidoList, "고르세요", value("sido")));
     const job = h("select", null, options(jobList, "선택 안 함", value("job")));
     const income = h("input", { type: "number", inputmode: "numeric", min: 0, placeholder: "만원 단위", value: value("income") });
-    const purpose = P.chips("purpose", "무엇이 필요하세요?", PURPOSES.concat([["", "모두"]]), last.get("tab") || "");
+    const ask = h("textarea", { id: "ask", rows: 2, maxlength: 200, placeholder: "예: 월세가 너무 부담돼요 / 자격증 따는 데 돈이 필요해요",
+      "aria-describedby": "ask-note" });
+    ask.value = sentence;
+    const examples = h("div", { class: "chips" }, PURPOSES.map(function (p) {
+      return button(p[1], function () { ask.value = p[1]; ask.focus(); }, "chip-btn");
+    }));
+    const need = h("div", { class: "field" }, h("label", { for: "ask" }, "무엇이 필요하세요? (선택)"), examples, ask,
+      h("p", { id: "ask-note", class: "sub" }, "적은 문장은 저장하지 않고, 정책을 고르는 데만 Google의 AI(Gemini, 미국)로 보냅니다. "
+        + "이름 · 연락처는 적지 마세요(전화번호 · 이메일 · 주민등록번호 모양은 가리고 보냅니다). 건강 · 마음에 관한 문장은 AI로 보내지 않습니다. ",
+        h("a", { href: "/privacy.html#ai" }, "처리방침")));
 
     const query = function () {
       const q = new URLSearchParams({ age: age.value, sido: sido.value });
       if (income.value) q.set("income", income.value);
       if (job.value) q.set("job", job.value);
-      const tab = form.querySelector("input[name=purpose]:checked");
-      if (tab && tab.value) q.set("tab", tab.value);
+      sentence = mask(ask.value.replace(/\s+/g, " ").trim());
+      if (sentence) q.set("ask", "1");
       return q;
     };
     const form = h("form", { class: "card", onsubmit: function (event) { event.preventDefault(); go(query().toString()); } },
       h("div", { class: "two" }, P.field("만 나이", age), P.field("사는 곳", sido)),
-      purpose,
+      need,
       h("details", { open: Boolean(value("job") || value("income")) }, h("summary", null, "취업 상태 · 연소득도 넣기 (선택)"),
         P.field("취업 상태", job), P.field("연소득", income)),
       h("button", { type: "submit", class: "btn" }, "추천 3개 보기"),
-      session && profileButtons(function () { return form.reportValidity() ? query() : null; }));
+      session && profileButtons(function () {
+        if (!form.reportValidity()) return null;
+        const q = query();
+        q.delete("ask");
+        return q;
+      }));
 
     const items = journeys.list();
     const running = items.filter(function (i) { return DONE.indexOf(i.state) < 0; });
@@ -208,6 +227,19 @@
         done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), done.map(journeyCard)),
         !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다. 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")
       ]);
+    if (focusOn) {
+      const target = focusOn === "ask" ? ask : age;
+      focusOn = null;
+      setTimeout(function () { target.focus(); if (target === ask) ask.select(); }, 0);
+    }
+  }
+
+  // 서버의 SentencePrivacy 와 같은 규칙. 보내기 전에 브라우저에서 먼저 가린다
+  function mask(text) {
+    return text
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[이메일]")
+      .replace(/(^|\D)\d{6}\s*[-–]?\s*[1-8]\d{6}(?!\d)/g, "$1[주민번호]")
+      .replace(/(^|\D)(?:\+?82[-.\s]?0?|0)\d{1,2}[-.\s)]?\d{3,4}[-.\s]?\d{4}(?!\d)/g, "$1[전화번호]");
   }
 
   function journeyCard(item) {
@@ -281,16 +313,66 @@
     }
     show("먼저 신청할 정책 " + data.items.length + "개", "맞는 정책 " + data.candidates
       + "개 가운데 직접 확인할 조건이 적고 마감이 가까운 순서로 골랐어요. 하나를 골라 시작하세요.", 1,
-      [data.items.map(pickCard), all]);
+      [data.items.map(function (item) { return pickCard(item); }), all]);
   }
 
-  function pickCard(item) {
+  // ---- 2'. 문장으로 찾기 ---------------------------------------------------------
+
+  async function findBySentence(query) {
+    coach = null;
+    const mine = ++seq;
+    remember(PICK_KEY, query.toString());
+    const all = h("a", { class: "btn line", href: "/all.html#" + new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask"; })) },
+      "조건에 맞는 정책 전체 보기");
+    const key = query.toString() + "\n" + sentence;
+    let data = lastAsk && lastAsk.key === key ? lastAsk.data : null;
+    if (!data) {
+      show("적어 주신 문장으로 찾는 중입니다", "몇 초 걸릴 수 있어요.", 1, []);
+      const body = { age: Number(query.get("age")), sido: query.get("sido"), sentence: sentence };
+      if (query.has("income")) body.income = Number(query.get("income"));
+      if (query.has("job")) body.job = query.get("job");
+      try {
+        const response = await fetch("/api/v1/recommendations/sentence", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store"
+        });
+        data = await response.json().catch(function () { return null; });
+        if (!response.ok) throw new Error(data && data.message ? data.message : "찾지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      } catch (e) {
+        if (mine === seq) {
+          show("찾지 못했어요", null, 1, [errorBox(e instanceof TypeError ? "서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요." : e.message),
+            button("다시 시도", function () { findBySentence(query); }), button("조건 바꾸기", function () { focusOn = "ask"; go(""); }, "btn line")]);
+        }
+        return;
+      }
+      if (mine !== seq) return;
+      lastAsk = { key: key, data: data };
+    }
+    const asked = h("p", { class: "box" }, "적은 문장: " + sentence);
+    const notes = [
+      data.route === "SENSITIVE" && h("p", { class: "sub" }, "건강 · 마음에 관한 낱말이 있어 문장을 AI로 보내지 않고 낱말로만 찾았어요."),
+      data.mode === "TAGS" && data.route !== "SENSITIVE" && data.tags.length > 0
+        && h("p", { class: "sub" }, (data.route === "AI" ? "AI 응답이 늦어" : "지금은 AI를 쓸 수 없어") + " '" + data.tags.map(function (t) { return t.label; }).join("', '") + "' 관련 정책 가운데 골랐어요.")
+    ];
+    if (data.items.length === 0) {
+      show("못 찾았어요", "적어 주신 문장에 맞는 정책을 넣은 조건 안에서 찾지 못했어요.", 1, [asked, notes,
+        button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }),
+        button("조건 바꾸기", function () { focusOn = "age"; go(""); }, "btn line"), all]);
+      return;
+    }
+    show("먼저 신청할 정책 " + data.items.length + "개", (data.mode === "AI" ? "문장에 맞는 정책을 AI가 골랐고, " : "문장에 맞는 정책 가운데 ")
+      + "직접 확인할 조건이 적고 마감이 가까운 순서로 놓았어요. 자격은 다음 화면에서 확인해요.", 1,
+      [asked, notes, data.items.map(function (p) { return pickCard(p.policy, p.reason); }),
+        button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }, "link"), all]);
+  }
+
+  function pickCard(item, reason) {
     const checks = item.checks.map(function (c) { return CHECKS[c]; });
     return h("section", { class: "card ranked" },
       h("span", { class: "rank", "aria-label": item.rank + "순위" }, String(item.rank)),
       h("div", null,
         h("h2", null, item.title),
         h("p", { class: "sub" }, [item.org, "출처 " + (SOURCES[item.source] || item.source)].filter(Boolean).join(", ")),
+        reason && h("p", null, reason + " ", P.grade("ai")),
         item.annualKrw && h("p", null, "1년에 " + Math.round(item.annualKrw / 10000).toLocaleString("ko-KR") + "만원 ", P.grade("ai")),
         due(item.applyStartDate, item.applyEndDate, item.checks.indexOf("PERIOD") >= 0),
         h("p", null, checks.length === 0 ? "넣은 조건에서 걸리는 것이 없어요." : "직접 확인할 것: " + checks.join(", ")),
@@ -536,7 +618,10 @@
       shown = journey(id, q.get("step"));
     } else if (q.has("age") || q.has("sido")) {
       const query = readQuery();
-      if (query) shown = recommend(query);
+      if (query && query.has("ask")) {
+        if (sentence) shown = findBySentence(query);
+        else { seq++; focusOn = "ask"; home("새로고침하면 적은 문장은 지워집니다(저장하지 않아요). 다시 적어 주세요."); }
+      } else if (query) shown = recommend(query);
       else { seq++; home("주소에 담긴 조건을 읽을 수 없습니다. 나이와 사는 곳을 다시 골라 주세요."); }
     } else {
       seq++;

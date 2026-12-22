@@ -93,6 +93,9 @@ legend { padding: 0 0 6px; font-size: 15px; font-weight: 600; }
 .chip span { display: block; padding: 9px 14px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--paper); font-size: 15px; line-height: 22px; }
 .chip input:checked + span { border-color: var(--sign); background: var(--sign-tint); font-weight: 700; }
 .chip input:focus-visible + span { outline: 3px solid var(--road-dot); outline-offset: 2px; }
+.chip-btn { padding: 7px 12px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; line-height: 20px; cursor: pointer; }
+.chip-btn:focus-visible { outline: 3px solid var(--road-dot); outline-offset: 2px; }
+.field .chips { margin: 6px 0 8px; }
 
 .card { padding: 16px; border-radius: var(--r-card); background: var(--paper); }
 .card > * + * { margin-top: 10px; }

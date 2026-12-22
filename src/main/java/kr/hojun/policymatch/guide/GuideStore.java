@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class GuideStore {
 
-    static final String TARGET_WHERE = "p.active = TRUE AND p.hidden = FALSE AND COALESCE(p.max_age, 0) NOT BETWEEN 1 AND 17";
+    public static final String TARGET_WHERE = "p.active = TRUE AND p.hidden = FALSE AND COALESCE(p.max_age, 0) NOT BETWEEN 1 AND 17";
 
     private static final String COLUMNS = GuideInput.FIELDS.stream()
             .map(f -> "p." + f.column()).collect(Collectors.joining(", "));

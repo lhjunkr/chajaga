@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "tags": {"type": "array", "maxItems": 3, "items": {"type": "string", "enum": {{TAG_ENUM}}}},
+    "summary": {"type": "string"}
+  },
+  "required": ["tags", "summary"]
+}

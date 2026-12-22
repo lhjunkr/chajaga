@@ -56,6 +56,7 @@ public class SecurityConfig {
     /** CSRF 검사를 하지 않는 요청: 쿠키를 쓰지 않는 공개 API(알림 구독 포함). 관리 API 는 아래 ADMIN_TOKEN_REQUEST 로 따로 정한다. */
     static final String[] CSRF_EXEMPT = {
             "/api/v1/policies/match",            // 검색(공개)
+            "/api/v1/recommendations/sentence",  // 문장으로 찾기(공개, 읽기만 · IP 요청 제한 · 하루 AI 한도)
             "/api/v1/feedback",                  // 의견 보내기(공개, IP 요청 제한)
             "/api/v1/usage/tab",                 // 탭 클릭 지표(공개)
             "/api/v1/usage/journey",             // 여정 단계 지표(공개)
