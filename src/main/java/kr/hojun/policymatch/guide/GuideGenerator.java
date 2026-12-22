@@ -37,7 +37,8 @@ import tools.jackson.databind.ObjectMapper;
  *  2. 재시도: 429 · 5xx · 연결 실패만 2번 더(5초 · 20초 뒤). 400 · 403 은 다시 해도 같다(GeminiException.retryable).
  *  3. 멈춤 장치: API 실패가 연달아 N건(기본 30)이면 남은 정책을 부르지 않고 STOPPED — 키 · 결제 · 한도 문제를 돈과 시간으로 확인하지 않게.
  *  4. 이어 하기: 정책마다 바로 저장하므로 중간에 꺼져도 다시 실행하면 READY 는 건너뛴다(FAILED 만 다시).
- *  5. 화면에서는 부르지 않는다. 관리 API(AdminGuideController)로만 시작한다(D-041 ② '배치로만').
+ *  5. 화면에서는 부르지 않는다. 관리 API(AdminGuideController)와 매일 자동 실행(DailyAiJob, 정책 갱신 · 태그 배치 뒤)으로만
+ *     시작한다(D-041 ② '배치로만' · D-053).
  *  6. 이중 추출은 하지 않는다(D-044 ④: 금액 · 제외 조건 스위치가 꺼져 있음). 켤 때 그 칸만 재추출.
  */
 @Service
@@ -99,7 +100,28 @@ public class GuideGenerator {
         return new Started(p.runId, p.targets.size(), modelName, GuidePrompts.VERSION);
     }
 
-    /** 같은 일을 지금 스레드에서 끝까지(테스트용). */
+    /**
+     * 아직 처리 안 된 대상 정책 수: 가이드가 없거나, FAILED · STALE 이거나, 원문 · 모델 · 프롬프트 판이 바뀐 것.
+     * 배치가 건너뛰는 조건(upToDate)과 같은 규칙으로 센다.
+     */
+    public int pending() {
+        Map<Long, GuideStore.Existing> existing = store.existing();
+        int n = 0;
+        for (GuideTarget t : store.targets(null, 0)) {
+            if (!upToDate(existing.get(t.policyId()), sha256(GuideInput.build(t.columns())))) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 같은 원문 · 같은 모델 · 같은 프롬프트 판의 READY 면 다시 부르지 않는다. */
+    private boolean upToDate(GuideStore.Existing e, String hash) {
+        return e != null && "READY".equals(e.status()) && hash.equals(e.sourceHash())
+                && modelName.equals(e.model()) && GuidePrompts.VERSION.equals(e.promptVersion());
+    }
+
+    /** 같은 일을 지금 스레드에서 끝까지(테스트 · 매일 자동 실행). */
     public Summary runNow(String source, int limit, boolean force) {
         Prepared p = prepare(source, limit, force);
         try {
@@ -177,9 +199,7 @@ public class GuideGenerator {
     private void one(Prepared p, GuideTarget t, Progress pr) {
         String input = GuideInput.build(t.columns());
         String hash = sha256(input);
-        GuideStore.Existing e = p.existing.get(t.policyId());
-        if (!p.force && e != null && "READY".equals(e.status()) && hash.equals(e.sourceHash())
-                && modelName.equals(e.model()) && GuidePrompts.VERSION.equals(e.promptVersion())) {
+        if (!p.force && upToDate(p.existing.get(t.policyId()), hash)) {
             pr.skipped.incrementAndGet();
             return;
         }
