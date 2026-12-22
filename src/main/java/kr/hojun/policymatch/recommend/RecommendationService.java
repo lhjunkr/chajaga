@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import kr.hojun.policymatch.card.CardStore;
 import kr.hojun.policymatch.card.CardTarget;
+import kr.hojun.policymatch.card.EvidenceLimit;
 import kr.hojun.policymatch.card.PolicyCard;
 import kr.hojun.policymatch.category.CategoryCatalog;
 import kr.hojun.policymatch.guide.ApplySiteStore;
@@ -73,7 +74,7 @@ public class RecommendationService {
         }
         // 카드로 신청 대상을 본다: 특정 대상 전용은 빼고, 흔한 대상이 이 사람과 다르면 뒤로
         Map<Long, PolicyCard> cards = this.cards.cards(matched.stream().map(MatchedPolicy::id).toList());
-        Map<Long, Fit> fits = fits(matched, cards, Set.of(), Fit.ofJob(request.job()), "", request.sido());
+        Map<Long, Fit> fits = fits(matched, cards, Set.of(), Fit.ofJob(request.job()), "", request);
         List<Candidate> candidates = store.candidates(matched.stream().filter(p -> !fits.get(p.id()).excluded()).toList());
         List<Candidate> sorted = candidates.stream()
                 .sorted(Comparator.comparing((Candidate c) -> fits.get(c.policy().id()).mismatch())
@@ -85,14 +86,32 @@ public class RecommendationService {
 
     /** 정책마다 신청 대상이 이 사람과 맞는지. */
     Map<Long, Fit> fits(List<MatchedPolicy> policies, Map<Long, PolicyCard> cards, Set<CardTarget> mentioned,
-                        Set<CardTarget> situation, String sentence, String userSido) {
+                        Set<CardTarget> situation, String sentence, MatchRequest request) {
         Map<Long, Fit> out = new HashMap<>();
         for (MatchedPolicy p : policies) {
             PolicyCard card = cards.get(p.id());
-            String name = card == null || card.residence() == null ? null : sido.displayName(card.residence()).orElse("다른 지역");
-            out.put(p.id(), Fit.of(card, mentioned, situation, sentence, userSido, name));
+            Integer minAge = EvidenceLimit.minAge(card);
+            if (minAge != null && request.age() != null && request.age() < minAge) {
+                out.put(p.id(), new Fit(Fit.Level.EXCLUDED, "만 " + minAge + "세 이상"));
+                continue;
+            }
+            String residence = residence(p, card);
+            if (residence != null && request.sido() != null && !residence.equals(request.sido())) {
+                out.put(p.id(), new Fit(Fit.Level.EXCLUDED, sido.displayName(residence).orElse("다른 지역") + " 거주자"));
+                continue;
+            }
+            out.put(p.id(), Fit.of(card, mentioned, situation, sentence));
         }
         return out;
+    }
+
+    /** 이 시도에 살아야만 신청할 수 있으면 그 시도 코드. K-Startup 은 지역 칸이 사업 지역이라 근거 문장에서 읽는다. */
+    private String residence(MatchedPolicy p, PolicyCard card) {
+        if (card == null || card.residence() != null || !"kstartup".equals(p.source())) {
+            return card == null ? null : card.residence();
+        }
+        return EvidenceLimit.livesIn(card).map(sido::codesOf).filter(codes -> codes.size() == 1)
+                .map(codes -> codes.iterator().next()).orElse(null);
     }
 
     static List<Excluded.Item> excluded(List<MatchedPolicy> policies, Map<Long, Fit> fits) {

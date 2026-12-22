@@ -10,7 +10,7 @@ import kr.hojun.policymatch.card.PolicyCard;
  * 정책 한 건의 신청 대상이 이 사람과 맞는가. 값만으로 정한다.
  *
  *  - 특정 대상 전용: 문장에 그 대상이 적혀 있으면 MATCH, 아니면 추천에서 뺀다(EXCLUDED)
- *  - 다른 시도 주민 전용: 뺀다
+ *  - 다른 시도 주민 전용 · 나이가 모자람: 뺀다(RecommendationService 가 먼저 본다)
  *  - 흔한 대상 전용: 맞으면 MATCH, 아니면 빼지 않고 뒤로(MISMATCH)
  *  - 카드가 없거나 대상 근거가 확인되지 않음: 빼지 않는다(UNKNOWN — 화면에 '대상 확인 필요')
  *
@@ -26,15 +26,10 @@ record Fit(Level level, String reason) {
      * @param mentioned 문장에 적힌 대상(서버 낱말 규칙). 조건 추천이면 빈 집합
      * @param situation 이 사람의 흔한 대상(문장의 상황 · 고른 취업 상태)
      * @param sentence  문장. 조건 추천이면 빈 글
-     * @param sidoName  정책의 거주 시도 이름(뺀 이유에 쓴다)
      */
-    static Fit of(PolicyCard card, Set<CardTarget> mentioned, Set<CardTarget> situation, String sentence, String sido,
-                  String sidoName) {
+    static Fit of(PolicyCard card, Set<CardTarget> mentioned, Set<CardTarget> situation, String sentence) {
         if (card == null) {
             return new Fit(Level.UNKNOWN, null);
-        }
-        if (card.residence() != null && sido != null && !card.residence().equals(sido)) {
-            return new Fit(Level.EXCLUDED, sidoName + " 거주자");
         }
         if (card.specialOnly()) {
             boolean match = card.targets().stream().anyMatch(t -> (mentioned.contains(t)
