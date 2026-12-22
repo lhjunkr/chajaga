@@ -1,6 +1,7 @@
 package kr.hojun.policymatch.recommend;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -246,6 +247,26 @@ class CardSentenceApiTest {
                 .andExpect(jsonPath("$.items[*].policyId", contains((int) open, (int) student)))
                 .andExpect(jsonPath("$.items[0].card.summary").value("돈을 줘요"))
                 .andExpect(jsonPath("$.excluded.count").value(2));
+    }
+
+    @Test
+    void 출처에_나이와_거주지_칸이_비어도_근거_문장으로_뺀다() throws Exception {
+        long open = card(policy("누구나", null), "COST", "ANYONE", null, true, null);
+        startup(card(policy("중장년", null), "COST", "ANYONE", null, true, null), "창업을 희망하는 만 40세 이상 중장년인 자");
+        startup(card(policy("경기 창업", null), "COST", "ANYONE", null, true, null), "공고일 기준 경기도 거주하는 예비창업자");
+        long either = startup(card(policy("둘 중 하나", null), "COST", "ANYONE", null, true, null), "만 40세 이상 또는 청년");
+        long unchecked = startup(card(policy("근거 미확인", null), "COST", "ANYONE", null, false, null), "만 40세 이상");
+
+        byConditions()
+                .andExpect(jsonPath("$.items[*].policyId", containsInAnyOrder((int) open, (int) either, (int) unchecked)))
+                .andExpect(jsonPath("$.excluded.items[*].target", containsInAnyOrder("만 40세 이상", "경기 거주자")));
+    }
+
+    /** K-Startup 공고처럼 나이 칸을 비우고 카드 근거만 남긴다. */
+    long startup(long id, String evidence) {
+        jdbc.update("UPDATE policy SET source = 'kstartup', min_age = NULL, max_age = NULL WHERE id = ?", id);
+        jdbc.update("UPDATE policy_card SET target_evidence = ? WHERE policy_id = ?", evidence, id);
+        return id;
     }
 
     @Test

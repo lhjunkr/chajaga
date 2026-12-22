@@ -85,7 +85,7 @@ class CardSentenceSearch {
         Map<Long, PolicyCard> cards = cardStore.cards(ids);
         Map<Long, NeedStore.Tagged> tagged = needs.tagged(ids, q.wants());
         Set<Long> jobSeek = q.jobSeeking() ? needs.tagged(ids, Set.of(NeedTag.JOB_SEEK)).keySet() : Set.of();
-        Map<Long, Fit> fits = recommendations.fits(eligible, cards, q.mentioned(), q.common(), sentence, request.sido());
+        Map<Long, Fit> fits = recommendations.fits(eligible, cards, q.mentioned(), q.common(), sentence, request);
         List<String> words = SentenceSearchService.words(sentence);
         Map<Long, Integer> relevance = new HashMap<>();
         for (MatchedPolicy p : eligible) {
