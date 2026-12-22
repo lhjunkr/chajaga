@@ -11,6 +11,7 @@
 | `GET` | `/api/v1/data-status` | 정책 정보 기준 시각 (마지막으로 성공한 수집의 시작 시각) |
 | `POST` | `/api/v1/policies/match` | 조건에 맞는 정책 매칭 (목록, 긴 글 제외). 같은 결과가 나오는 조건의 두 번째 검색부터는 DB 없이 응답(결과 캐시, 정규화가 끝나면 비움) |
 | `GET` | `/api/v1/recommendations?age=&sido=&income=&job=&purpose=` | 추천 3개 `{candidates, items}` — 순위 · 확인할 것 · 마감 임박 · 신청 경로(SITE · GUIDE · TEXT) · 중복 주의. `age` · `sido` 필수, `purpose`는 탭 코드(생략하면 전체). 횟수 제한은 검색과 합쳐서 셈 (D-046) |
+| `POST` | `/api/v1/recommendations/sentence` | 문장으로 찾기 `{age, sido, income?, job?, sentence}` → `{mode, route, tagSource, tags, candidates, items:[{policy, reason}]}`. 문장(2~200자)은 저장 · 로그하지 않고 가린 뒤 Gemini로 보냄. 3초 안에 AI가 끝나지 않으면 태그 결과(`mode=TAGS`). 건강 낱말은 AI로 보내지 않음(`route=SENSITIVE`). 횟수 제한은 검색과 합쳐서 셈 (D-052) |
 | `GET` | `/api/v1/policies/{id}` | 정책 하나의 지원 내용. 같은 IP에서 1분에 30번까지(넘으면 `429`) |
 | `POST` | `/api/v1/feedback` | 의견 보내기 (`message` 필수, `email` · `consent` 선택) |
 | `GET` | `/api/v1/subscriptions/available` | 알림 구독을 받을 수 있는가 `{available}` — 서버에 메일 발송 키가 없으면 `false`(화면은 '알림 받기'를 숨김) (D-032) |
@@ -53,6 +54,8 @@
 | `GET` | `/api/v1/admin/journeys/summary` | 회원 여정의 단계별 도달 수(여정마다 한 번) · 막힌 단계와 이유 (ADMIN, D-048) |
 | `POST` | `/api/v1/admin/guide/generate` | 신청 완주 가이드 AI 생성(유료 Gemini 호출) — 대상은 활성 · 숨김 아님 · 청소년 전용 제외. 바로 `202 {runId, targets}` 후 백그라운드 실행. `?limit=5` 시험 · `?source=youth` 출처 하나 · `?force=true` 같은 원문 · 같은 판이어도 다시. 같은 원문 · 모델 · 프롬프트 판의 READY 는 건너뜀(이어 하기). 실행 중이면 `409`, 키가 없으면 `503` (ADMIN, D-044) |
 | `GET` | `/api/v1/admin/guide/runs/latest` · `/guide/summary` | 마지막 가이드 실행의 진행(100건마다 갱신) · 토큰 · 비용 추정 / 가이드 상태별 수 · 칸별 판정 수 (ADMIN) |
+| `POST` | `/api/v1/admin/need/generate` | 필요 태그(15개 중 0~3개) + 한 줄 요약 생성(유료 Gemini 호출). 대상은 가이드와 같음. `?limit=30` 시험 · `?force=true`. 같은 원문 · 모델 · 판의 READY 는 건너뜀. 실행 중 `409` · 키 없음 `503` (ADMIN, D-052) |
+| `GET` | `/api/v1/admin/need/runs/latest` · `/need/summary` | 마지막 태그 실행의 진행 · 토큰 · 비용 추정 / 상태별 · 태그별 정책 수 · 태그 없는 READY 수 (ADMIN) |
 
 **ADMIN** = 스프링 시큐리티의 `ADMIN` 역할(D-036). 두 가지로 얻습니다. ① 관리자 화면: 카카오 로그인 + 회원번호가 `ADMIN_KAKAO_MEMBER_NOS`에 있음(`POST`는 `X-CSRF-TOKEN` 헤더 필요, 화면이 알아서 실음) ② 스크립트 · curl: `X-Admin-Token: <ADMIN_TOKEN 값>` 헤더 — 그 요청만 ADMIN이고 세션 · 쿠키를 만들지 않습니다. 비로그인 `401`, 일반 회원 `403`, 틀린 토큰 `401`.
 

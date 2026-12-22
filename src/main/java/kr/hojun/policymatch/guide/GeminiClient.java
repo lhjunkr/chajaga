@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Gemini API 로 가이드 칸을 추출한다 (D-039 · D-041 ②). 구조는 mail.ResendEmailSender 와 같다.
+ * Gemini API 호출: 가이드 칸 추출(배치) · 필요 태그(배치) · 문장으로 찾기(요청). 구조는 mail.ResendEmailSender 와 같다.
  * 요청: POST {base-url}/models/{model}:generateContent · 헤더 x-goog-api-key: {API 키}
  * 본문: {"systemInstruction": {...}, "contents": [...], "generationConfig": {"responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": {...}}}, ...}}
  * 응답: candidates[0].content.parts[].text (JSON 글) · candidates[0].finishReason · usageMetadata(토큰 수)
@@ -25,10 +25,14 @@ import tools.jackson.databind.ObjectMapper;
  *  2. 키가 없으면 꺼진다. guide.gemini.api-key 가 비면 enabled() = false (카카오 · Resend 키와 같은 방식).
  *     테스트는 build.gradle 이 빈 값을 넣어 실제 Gemini 로 보내지 않는다.
  *  3. 응답 형식을 JSON 스키마로 고정한다(responseFormat). 형식이 어긋난 글이 와도 12/13 검증기가 한 번 더 막는다.
- *  4. 타임아웃: 연결 5초, 읽기 120초(설정). 사용자가 기다리는 요청이 아니라 배치이고, 긴 공고는 생성에 수십 초가 걸린다.
+ *  4. 배치 타임아웃: 연결 5초, 읽기 120초(설정). 사용자가 기다리지 않고, 긴 공고는 생성에 수십 초가 걸린다.
  *  5. 실패는 예외로 알린다. 상태 코드 · Gemini 오류 종류(status) · 메시지 앞부분만 담는다. API 키는 어디에도 남기지 않는다.
  *     재시도할지는 부르는 쪽이 정한다(GeminiException.retryable — 429 · 5xx · 연결 실패).
- *  6. 공개 원문만 보낸다. 사용자 입력은 이 클래스로 들어올 길이 없다(GuideInput 이 policy 칼럼만 묶음, D-041 ②).
+ *  6. 배치는 공개 원문만 보낸다(GuideInput 이 policy 칼럼만 묶음).
+ *  7. 문장으로 찾기는 사용자 문장(마스킹 뒤)을 보낸다. 이때는 generate(request, timeout) 으로 연결 · 읽기 시간을 짧게 건다.
+ *     요청 본문 · 응답 글은 로그에 남기지 않는다.
+ *
+ * 배경: docs/decisions.md D-039 · D-041 · D-052
  */
 @Component
 public class GeminiClient implements GuideModel {
@@ -60,6 +64,20 @@ public class GeminiClient implements GuideModel {
 
     @Override
     public GeminiResult generate(GeminiRequest request) {
+        return call(request, restClient);
+    }
+
+    /** 사용자가 기다리는 호출. 연결 · 읽기 시간을 timeout 으로 줄인 클라이언트를 쓴다. */
+    @Override
+    public GeminiResult generate(GeminiRequest request, Duration timeout) {
+        int ms = (int) Math.max(1, timeout.toMillis());
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofMillis(Math.min(ms, 5000)));
+        factory.setReadTimeout(Duration.ofMillis(ms));
+        return call(request, RestClient.builder().requestFactory(factory).build());
+    }
+
+    private GeminiResult call(GeminiRequest request, RestClient client) {
         if (!enabled()) {
             throw new IllegalStateException("Gemini 설정(guide.gemini.api-key)이 없습니다.");
         }
@@ -67,7 +85,7 @@ public class GeminiClient implements GuideModel {
         long started = System.nanoTime();
         String response;
         try {
-            response = restClient.post()
+            response = client.post()
                     .uri(baseUrl + "/models/" + request.model() + ":generateContent")
                     .header("x-goog-api-key", apiKey)
                     .header(HttpHeaders.USER_AGENT, "chajaga/1.0")

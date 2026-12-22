@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "picks": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {"id": {"type": "integer"}, "reason": {"type": "string"}},
+        "required": ["id", "reason"]
+      }
+    }
+  },
+  "required": ["picks"]
+}

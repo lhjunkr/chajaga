@@ -47,23 +47,38 @@ public class RecommendationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "존재하지 않는 목적입니다: " + purpose + ". 목록은 GET /api/v1/categories 의 탭 코드");
         }
-        List<MatchedPolicy> matched = matching.match(request).policies().stream()
-                .filter(p -> p.incomeStatus() != IncomeStatus.NOT_MET)
+        List<MatchedPolicy> matched = eligible(request).stream()
                 .filter(p -> purpose == null || p.categories().stream().anyMatch(c -> c.startsWith(purpose + ".")))
                 .toList();
 
-        LocalDate today = LocalDate.now(SEOUL);
+        LocalDate today = today();
         List<Candidate> candidates = store.candidates(matched);
         List<Relation> relations = store.relations();
         List<Candidate> picked = RecommendationOrder.pick(RecommendationOrder.sort(candidates, today), relations);
+        return new RecommendationResponse(candidates.size(), items(picked, candidates, relations, today));
+    }
 
+    /** 자격이 맞는 정책(매칭 · 캐시 포함). 소득 미충족은 추천에서 뺀다. */
+    List<MatchedPolicy> eligible(MatchRequest request) {
+        return matching.match(request).policies().stream()
+                .filter(p -> p.incomeStatus() != IncomeStatus.NOT_MET)
+                .toList();
+    }
+
+    /** 고른 후보 → 응답 항목(순위 · 경로 · 관계). 관계는 candidates 안에서만 알린다. */
+    List<RecommendationResponse.Item> items(List<Candidate> picked, List<Candidate> candidates, List<Relation> relations,
+                                            LocalDate today) {
         Map<Long, String> titles = candidates.stream()
-                .collect(Collectors.toMap(c -> c.policy().id(), c -> c.policy().title()));
+                .collect(Collectors.toMap(c -> c.policy().id(), c -> c.policy().title(), (a, b) -> a));
         List<RecommendationResponse.Item> items = new ArrayList<>();
         for (Candidate c : picked) {
             items.add(item(items.size() + 1, c, today, related(c.policy().id(), relations, titles)));
         }
-        return new RecommendationResponse(candidates.size(), items);
+        return items;
+    }
+
+    static LocalDate today() {
+        return LocalDate.now(SEOUL);
     }
 
     private RecommendationResponse.Item item(int rank, Candidate c, LocalDate today,

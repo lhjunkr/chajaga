@@ -29,12 +29,17 @@ final class RecommendationOrder {
     }
 
     static List<Candidate> sort(Collection<Candidate> candidates, LocalDate today) {
-        return candidates.stream().sorted(Comparator
+        return candidates.stream().sorted(comparator(today)).toList();
+    }
+
+    /** 1 ~ 5단계 비교 규칙. 문장으로 찾기가 '맞은 태그 수' 뒤에 이어 붙여 쓴다. */
+    static Comparator<Candidate> comparator(LocalDate today) {
+        return Comparator
                 .comparing((Candidate c) -> !c.certain())
                 .thenComparing(Candidate::noRoute)
                 .thenComparing(c -> !soon(c.deadline(), today))
                 .thenComparing(Candidate::annualKrw, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(Candidate::deadline, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
+                .thenComparing(Candidate::deadline, Comparator.nullsLast(Comparator.naturalOrder()));
     }
 
     static boolean soon(LocalDate deadline, LocalDate today) {
