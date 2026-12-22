@@ -179,17 +179,12 @@
 
     const age = h("input", { type: "number", inputmode: "numeric", min: 18, max: 120, required: true, placeholder: "예: 25", value: value("age") });
     const sido = h("select", { required: true }, options(sidoList, "고르세요", value("sido")));
-    const job = h("select", null, options(jobList, "선택 안 함", value("job")));
+    const job = h("select", { required: true }, options(jobList, "고르세요", value("job")));
     const income = h("input", { type: "number", inputmode: "numeric", min: 0, placeholder: "만원 단위", value: value("income") });
-    const ask = h("textarea", { id: "ask", rows: 2, maxlength: 200, placeholder: "예: 월세가 너무 부담돼요 / 자격증 따는 데 돈이 필요해요",
-      "aria-describedby": "ask-note" });
+    const ask = h("textarea", { rows: 2, maxlength: 200, placeholder: "예: 월세, 자격증, 생활비, 일자리", "aria-describedby": "ask-note" });
     ask.value = sentence;
-    const examples = h("div", { class: "chips" }, PURPOSES.map(function (p) {
-      return button(p[1], function () { ask.value = p[1]; ask.focus(); }, "chip-btn");
-    }));
-    const need = h("div", { class: "field" }, h("label", { for: "ask" }, "무엇이 필요하세요? (선택)"), examples, ask,
-      h("p", { id: "ask-note", class: "sub" }, "적은 문장은 저장하지 않고, 정책을 고르는 데만 Google의 AI(Gemini, 미국)로 보냅니다. "
-        + "이름 · 연락처는 적지 마세요(전화번호 · 이메일 · 주민등록번호 모양은 가리고 보냅니다). 건강 · 마음에 관한 문장은 AI로 보내지 않습니다. ",
+    const need = h("div", null, P.field("무엇이 필요하세요?", ask),
+      h("p", { id: "ask-note", class: "sub" }, "적은 내용은 저장하지 않고 정책을 고르는 데만 AI(Google, 미국)로 보내요. 이름 · 연락처는 적지 마세요. ",
         h("a", { href: "/privacy.html#ai" }, "처리방침")));
 
     const query = function () {
@@ -202,9 +197,8 @@
     };
     const form = h("form", { class: "card", onsubmit: function (event) { event.preventDefault(); go(query().toString()); } },
       h("div", { class: "two" }, P.field("만 나이", age), P.field("사는 곳", sido)),
+      h("div", { class: "two" }, P.field("취업 상태", job), P.field("연소득 (선택)", income)),
       need,
-      h("details", { open: Boolean(value("job") || value("income")) }, h("summary", null, "취업 상태 · 연소득도 넣기 (선택)"),
-        P.field("취업 상태", job), P.field("연소득", income)),
       h("button", { type: "submit", class: "btn" }, "추천 3개 보기"),
       session && profileButtons(function () {
         if (!form.reportValidity()) return null;
@@ -219,11 +213,10 @@
     show("받을 수 있는 정책, 신청 끝까지 같이 가요",
       "조건을 넣으면 먼저 신청할 정책 3개를 골라 드려요. 신청은 직접 하고, 다음에 할 일은 여기서 알려 드려요.", 0, [
         message && errorBox(message),
-        running.length > 0 && [h("h2", null, "진행 중인 신청"), running.map(journeyCard)],
-        running.length > 0 && h("h2", null, "새로 찾기"),
         old.updatedOn && old.updatedOn.slice(0, 4) !== todayKst().slice(0, 4)
           && h("p", { class: "msg" }, "지난해에 저장한 나이입니다. 생일이 지났으면 고쳐 주세요."),
         form,
+        running.length > 0 && [h("h2", null, "진행 중인 신청"), running.map(journeyCard)],
         done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), done.map(journeyCard)),
         !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다. 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")
       ]);
