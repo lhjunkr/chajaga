@@ -127,10 +127,10 @@ class SchedulingConfigTest {
     }
 
     @Test
-    void 운영_설정은_AI_배치를_켜고_알림_기준은_100건이다() throws IOException {
+    void 운영_설정은_AI_배치를_끄고_알림_기준은_100건이다() throws IOException {
         Properties props = applicationProperties();
 
-        assertEquals("true", props.getProperty("batch.ai.enabled"));
+        assertEquals("false", props.getProperty("batch.ai.enabled"), "켜면 매일 요금이 나간다");
         assertEquals("100", props.getProperty("batch.ai.pending-alert"));
     }
 
