@@ -5,12 +5,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
+import kr.hojun.policymatch.card.CardKind;
 import kr.hojun.policymatch.card.CardPrompts;
 import kr.hojun.policymatch.card.CardStore;
 import kr.hojun.policymatch.card.CardTarget;
@@ -105,14 +107,19 @@ class CardSentenceSearch {
                         .thenComparing(c -> -relevance.get(c.policy().id()) - bonus(c, fits, jobSeek))
                         .thenComparing(RecommendationOrder.comparator(today)))
                 .toList();
+        if (q.wants().isEmpty()) {
+            ranked = mixed(ranked, cards);
+        }
         List<Candidate> sent = ranked.subList(0, Math.min(pool, ranked.size()));
 
         // ③ 후보 → 점수
         String mode = "TAGS";
         List<Scored> scored = null;
         if (route == SentenceAi.Route.AI && !sent.isEmpty() && ai.remaining() >= SentenceSearchService.MIN_PICK_MS) {
+            Map<Long, String> employment = store.employment(idsOf(sent));
             String list = sent.stream().map(c -> c.policy().id() + " | " + oneLine(c.policy().title()) + " | "
-                    + CardView.line(cards.get(c.policy().id())) + " | " + summary(c, cards, tagged)).collect(Collectors.joining("\n"));
+                    + CardView.line(cards.get(c.policy().id()), employment.get(c.policy().id()),
+                            q.known() && fits.get(c.policy().id()).mismatch()) + " | " + summary(c, cards, tagged)).collect(Collectors.joining("\n"));
             JsonNode picked = ai.await(ai.pick(prompts.pick(), "[문장]\n" + sentence
                     + "\n\n[후보 — id | 제목 | 주는 것 | 금액 · 기간 | 대상 | 요약]\n" + list, prompts.pickSchema(), PICK_OUTPUT_TOKENS));
             if (picked != null) {
@@ -155,19 +162,37 @@ class CardSentenceSearch {
         int hits = tag == null ? 0 : tag.hits();
         boolean primary = card != null && WantRule.primary(q.wants(), card.kinds());
         boolean mine = fit.match();    // 문장에 적힌 특정 대상 · 이 사람의 흔한 대상 전용 정책
+        boolean near = !mine && card != null && q.namedIn(p.title() + " " + oneLine(card.targetText()));
+        // 무엇을 원하는지 모르면 쓸 곳이 정해지지 않은 현금이 가장 널리 도움이 된다
+        boolean cash = q.wants().isEmpty() && mine && card.kinds().contains(CardKind.CASH);
         int overlap = Math.min(3, SentenceSearchService.overlap(words, p.title() + " "
                 + (card == null ? "" : oneLine(card.summary()) + " " + oneLine(card.targetText()))));
-        if (hits == 0 && !primary && !mine && overlap < 2) {
+        if (hits == 0 && !primary && !mine && !near && overlap < 2) {
             return 0;
         }
         boolean special = mine && card.specialOnly();
-        return (special ? 20 : 0) + 4 * hits + (primary ? 2 : 0) + 2 * overlap + (mine ? 2 : 0) + 1;
+        // 묶음 안에서도 이름 그대로인 정책이 먼저다. 예: 자립준비청년 > 청소년쉼터 퇴소 청소년
+        boolean named = special && card.targetLabels().stream().anyMatch((p.title() + oneLine(card.targetText()))::contains);
+        return (special ? 20 : 0) + (named ? 2 : 0) + 4 * hits + (primary ? 2 : 0) + 2 * overlap + (mine || near ? 2 : 0) + (cash ? 1 : 0) + 1;
     }
 
     /** 상황 가산점: 신청 대상이 이 사람과 같거나, 구직 중인 사람에게 취업 준비 정책. */
     private static int bonus(Candidate c, Map<Long, Fit> fits, Set<Long> jobSeek) {
         long id = c.policy().id();
         return (fits.get(id).match() ? 1 : 0) + (jobSeek.contains(id) ? 1 : 0);
+    }
+
+    /** 무엇을 원하는지 모르면 주는 것이 서로 다른 정책을 앞에 세운다(현금 · 주거 · 상담 …). 비슷한 수당만 3개가 되지 않게. */
+    static List<Candidate> mixed(List<Candidate> ranked, Map<Long, PolicyCard> cards) {
+        Set<Set<CardKind>> seen = new HashSet<>();
+        List<Candidate> first = new ArrayList<>();
+        List<Candidate> rest = new ArrayList<>();
+        for (Candidate c : ranked) {
+            PolicyCard card = cards.get(c.policy().id());
+            (card != null && seen.add(card.kinds()) ? first : rest).add(c);
+        }
+        first.addAll(rest);
+        return first;
     }
 
     private static String summary(Candidate c, Map<Long, PolicyCard> cards, Map<Long, NeedStore.Tagged> tagged) {
@@ -240,6 +265,23 @@ class CardSentenceSearch {
      */
     record Query(Set<NeedTag> wants, Set<CardTarget> common, Set<CardTarget> mentioned, boolean jobSeeking,
                  boolean asksCounsel, String source) {
+
+        /**
+         * 정책의 제목 · 대상 글에 이 사람의 처지가 적혀 있는가. 카드의 대상이 '누구나'여도 알아본다. 예: "만 40세 미만 귀농 희망 청년".
+         * 직장인 · 학생은 너무 많은 정책에 적혀 있어 뺀다.
+         */
+        boolean namedIn(String text) {
+            Set<CardTarget> mine = EnumSet.noneOf(CardTarget.class);
+            mine.addAll(common);
+            mine.addAll(mentioned);
+            mine.removeAll(Set.of(CardTarget.WORKER, CardTarget.STUDENT));
+            return !mine.isEmpty() && CardTarget.mentioned(text).stream().anyMatch(mine::contains);
+        }
+
+        /** 이 사람의 처지를 하나라도 아는가. 모르면 대상이 다르다고 말할 수 없다. */
+        boolean known() {
+            return !common.isEmpty() || jobSeeking;
+        }
 
         static Query ofAi(JsonNode parsed, String sentence, String job) {
             Set<NeedTag> wants = EnumSet.noneOf(NeedTag.class);

@@ -32,12 +32,14 @@ final class CardCheck {
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d+)?[가-힣%]?");
 
     /** 대상 글이 사람으로 끝난다: "기업 및 청년" · "강사 지원자". 이런 사업은 개인도 신청한다. */
-    private static final Pattern PERSON = Pattern.compile("(청년|개인|지원자|구직자|대학생|재학생|시민|주민|도민|사람|강사)( 등)?$");
+    private static final Pattern PERSON = Pattern.compile("(청년|개인|지원자|구직자|대학생|재학생|시민|주민|도민|사람|강사)( 등)?$|청년 및 기업");
     /** 근거에 청년 몫이 따로 적혔거나("청년 : 3년 참여 시 …") 강사처럼 개인을 뽑는 글. */
     private static final Pattern PERSON_RECRUIT = Pattern.compile("^청년\\s*[:：]|(강사|위원|서포터즈|참여자|교육생|수강생)\\s*(공개)?\\s*모집");
 
     /** '그 밖의 특정 대상'이라기에는 넓은 말: 졸업(예정)자 · 전공자 · 외지 청년. 거르지 않고 확인이 필요하다고 보인다. */
     private static final Pattern BROAD = Pattern.compile("졸업|전공|외지|타지|진로|희망|일반|누구나|학사");
+
+    private static final Pattern OUTSIDER = Pattern.compile("외 ?(거주|타 ?지역)|외지 ?청년|타 ?지역 ?(거주 ?)?청년|타 ?시 ?·? ?도 ?청년|관외 ?(거주 ?)?(청년|대학생)");
 
     private CardCheck() {
     }
@@ -109,6 +111,10 @@ final class CardCheck {
             return null;
         }
         Set<String> codes = sido.codesOf(name);
+        if (OUTSIDER.matcher(line(out, "targetText") + " / " + line(out, "targetEvidence")).find()) {
+            dropped.add("RESIDENCE_OUTSIDER");   // "대구 외 타지역 거주 청년": 그 지역 사람이 아니라 밖에 사는 사람을 부르는 사업
+            return null;
+        }
         String place = squash(line(out, "residencePlace"));
         if (codes.size() != 1 || place.length() < 2 || !squash(source).contains(place)) {
             dropped.add("RESIDENCE_PLACE");

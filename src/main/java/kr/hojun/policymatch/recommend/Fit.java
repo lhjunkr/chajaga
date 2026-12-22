@@ -37,7 +37,8 @@ record Fit(Level level, String reason) {
             return new Fit(Level.EXCLUDED, sidoName + " 거주자");
         }
         if (card.specialOnly()) {
-            boolean match = card.targets().stream().anyMatch(t -> mentioned.contains(t)
+            boolean match = card.targets().stream().anyMatch(t -> (mentioned.contains(t)
+                    && !(t == CardTarget.CARE_LEAVER && shelterOnly(card.targetText()) && !sentence.contains("쉼터")))
                     || (t == CardTarget.OTHER_SPECIAL && says(sentence, card.targetText())));
             return match ? new Fit(Level.MATCH, null)
                     : new Fit(Level.EXCLUDED, String.join(" · ", card.targetLabels()));
@@ -47,6 +48,19 @@ record Fit(Level level, String reason) {
             return new Fit(match ? Level.MATCH : Level.MISMATCH, null);
         }
         return new Fit(card.targetChecked() ? Level.OPEN : Level.UNKNOWN, null);
+    }
+
+    /**
+     * 청소년쉼터(청소년복지시설) 퇴소자만 받는 정책인가. 카드에서는 보육원 등 아동복지시설에서 나온 자립준비청년과 한 묶음이지만
+     * 서로 다른 제도라, 쉼터를 말하지 않은 사람은 받을 수 없다.
+     */
+    private static boolean shelterOnly(String targetText) {
+        if (targetText == null) {
+            return false;
+        }
+        String t = targetText.replaceAll("\\s+", "");
+        return t.contains("쉼터") || t.contains("청소년복지시설")
+                || (t.matches(".*퇴소.*청소년.*") && !t.contains("자립준비") && !t.contains("보호종료") && !t.contains("아동"));
     }
 
     boolean excluded() {

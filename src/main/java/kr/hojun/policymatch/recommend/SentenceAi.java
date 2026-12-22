@@ -36,12 +36,14 @@ class SentenceAi {
     private final SentenceQuota quota;
     private final String parseModel;
     private final String pickModel;
+    private final String pickThinking;
     private final long timeoutMs;
     private final ThreadPoolExecutor executor;
 
     SentenceAi(GuideModel model, ObjectMapper mapper, SentenceQuota quota,
                @Value("${sentence.model:gemini-3.5-flash-lite}") String parseModel,
                @Value("${sentence.pick-model:${sentence.model:gemini-3.5-flash-lite}}") String pickModel,
+               @Value("${sentence.pick-thinking:}") String pickThinking,
                @Value("${sentence.timeout-ms:5000}") long timeoutMs,
                @Value("${sentence.threads:8}") int threads) {
         this.model = model;
@@ -49,6 +51,7 @@ class SentenceAi {
         this.quota = quota;
         this.parseModel = parseModel;
         this.pickModel = pickModel;
+        this.pickThinking = pickThinking;
         this.timeoutMs = timeoutMs;
         // 대기열을 짧게 둔다. 몰리면 기다리게 하지 않고 바로 태그 결과로 답한다(RejectedExecutionException → 대체)
         this.executor = new ThreadPoolExecutor(threads, threads, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(threads * 2),
@@ -107,7 +110,7 @@ class SentenceAi {
         }
 
         Future<GeminiResult> pick(String system, String user, String schema, int maxOutputTokens) {
-            return submit(new GeminiRequest(pickModel, system, user, schema, null, maxOutputTokens));
+            return submit(new GeminiRequest(pickModel, system, user, schema, pickThinking, maxOutputTokens));
         }
 
         private Future<GeminiResult> submit(GeminiRequest request) {

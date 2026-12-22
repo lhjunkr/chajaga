@@ -8,6 +8,8 @@
   예: "직장인인데 퇴근 뒤에 용접을 배울래요" → wants SKILL, situations WORKER
   예: "사진작가인데 작품 활동비를 받고 싶어요" → wants CASH, situations ARTIST
   예: "카페를 차릴 가게 자리를 알아봐요" → wants STARTUP, situations FOUNDER
+- 돈이 부담된다고 해도 **쓸 곳이 적혀 있으면** CASH 가 아니라 그 분야 태그를 고른다. CASH 는 쓸 곳 없이 생활비 · 수당 · 받을 돈을 말할 때만.
+  예: "안경 맞출 돈이 없어요" → wants HEALTH / 직장인이 회사 생활에 드는 비용(식비 · 작업복 등) → wants WORKER
 - 두 가지를 분명히 원할 때만 2개. 넓게 짐작하지 않는다.
 - 정책으로 풀 수 없는 것(물건 사고팔기 · 친구 찾기 · 맛집 등)이거나 목록에 맞는 것이 없으면 빈 배열.
 

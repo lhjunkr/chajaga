@@ -35,8 +35,12 @@ final class SentencePrivacy {
         return PHONE.matcher(s).replaceAll("[전화번호]");
     }
 
+    /**
+     * 두 글자 낱말은 띄어쓰기를 지우고 찾지 않는다. "혼자 살고"가 "자살"로 읽히는 것처럼 앞뒤 낱말이 붙어 다른 말이 되기 때문이다.
+     */
     static boolean sensitive(String sentence) {
-        String s = sentence.replaceAll("\\s+", "");
-        return SENSITIVE.stream().anyMatch(s::contains);
+        String text = sentence.replaceAll("(혼자|각자)(?=살)", "$1 ");
+        String squashed = text.replaceAll("\\s+", "");
+        return SENSITIVE.stream().anyMatch(w -> (w.length() <= 2 ? text : squashed).contains(w));
     }
 }

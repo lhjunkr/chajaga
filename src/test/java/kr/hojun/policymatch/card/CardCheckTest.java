@@ -104,4 +104,16 @@ class CardCheckTest {
         assertNull(check("청년 지원", gwangyang).card().orElseThrow().residence());
         assertNull(check("alio", "근무지: 광양시", gwangyang).card().orElseThrow().residence(), "채용 공고의 근무지는 사는 곳 조건이 아니다");
     }
+
+    @Test
+    void 그_지역_밖에_사는_사람을_부르는_사업은_주민_전용으로_보지_않는다() {
+        assertNull(check("(광양시) 광양시 외 타지역 거주 청년", Map.of("residence", "전남광주", "residencePlace", "광양시",
+                "targetText", "광양시 외 타지역 거주 청년")).card().orElseThrow().residence());
+    }
+
+    @Test
+    void 청년도_신청하는_사업은_기관_전용이_아니다() {
+        assertFalse(check("청년 및 기업", Map.of("targets", List.of("ORGANIZATION"), "targetText", "만 15세~34세 청년 및 기업"))
+                .card().orElseThrow().specialOnly());
+    }
 }

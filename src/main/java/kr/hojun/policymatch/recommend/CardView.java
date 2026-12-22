@@ -33,12 +33,18 @@ public record CardView(String summary, List<String> kinds, String amount, String
         return c.targets().contains(CardTarget.ANYONE) ? CardTarget.ANYONE.label() : String.join(" · ", c.targetLabels());
     }
 
-    /** AI 에 보내는 후보 한 줄의 가운데 칸: 주는 것 | 금액 · 기간 | 대상 */
-    static String line(PolicyCard c) {
+    /**
+     * AI 에 보내는 후보 한 줄의 가운데 칸: 주는 것 | 금액 · 기간 | 대상
+     *
+     * @param employment 채용 공고의 고용형태(정규직 · 청년인턴 등). 채용 공고가 아니면 null
+     * @param mismatch   대상이 이 사람의 처지와 다름. 빼지 않고 AI 가 점수로 판단하게 표시만 한다
+     */
+    static String line(PolicyCard c, String employment, boolean mismatch) {
         if (c == null) {
             return "확인 필요 | - | 확인 필요";
         }
         String money = Stream.of(c.amount(), c.period()).filter(v -> v != null).reduce((a, b) -> a + ", " + b).orElse("-");
-        return c.kindLabels() + " | " + money + " | " + (c.targetChecked() ? target(c) : "확인 필요");
+        return c.kindLabels() + (employment == null ? "" : "(" + employment + ")") + " | " + money + " | "
+                + (c.targetChecked() ? target(c) : "확인 필요") + (mismatch ? " (문장에 없는 대상)" : "");
     }
 }

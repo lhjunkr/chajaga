@@ -247,4 +247,39 @@ class CardSentenceApiTest {
                 .andExpect(jsonPath("$.items[0].card.summary").value("돈을 줘요"))
                 .andExpect(jsonPath("$.excluded.count").value(2));
     }
+
+    @Test
+    void 원하는_것을_모르면_주는_것이_다른_정책을_섞는다() throws Exception {
+        long cash1 = card(policy("자립준비청년 수당", TODAY.plusDays(1)), "CASH", "CARE_LEAVER", "자립준비청년", true, null);
+        card(policy("자립준비청년 정착금", TODAY.plusDays(2)), "CASH", "CARE_LEAVER", "자립준비청년", true, null);
+        long home = card(policy("자립준비청년 주거", null), "HOUSING", "CARE_LEAVER", "자립준비청년", true, null);
+        model.parse = "{\"wants\":[],\"situations\":[]}";
+        model.pick = null;
+
+        ask("보육원에서 나왔는데 도움받을 게 있을까요")
+                .andExpect(jsonPath("$.items[0].policy.policyId").value((int) cash1))
+                .andExpect(jsonPath("$.items[1].policy.policyId").value((int) home));
+    }
+
+    @Test
+    void AI에는_고용형태와_문장에_없는_대상을_함께_보낸다() throws Exception {
+        long job = card(policy("공단 직원 채용", null, "CASH"), "CASH", "ANYONE", null, true, null);
+        jdbc.update("UPDATE policy SET source = 'alio', support_content = '고용형태: 정규직\\n채용 구분: 신입' WHERE id = ?", job);
+        card(policy("예술인 수당", null, "CASH"), "CASH", "ARTIST", "예술인", true, null);
+
+        ask("취업 준비하는데 생활비가 부족해").andExpect(status().isOk());
+        assertTrue(model.sentList().contains("현금(정규직)"), model.sentList());
+        assertTrue(model.sentList().contains("예술인 (문장에 없는 대상)"), model.sentList());
+    }
+
+    @Test
+    void 보육원에서_나온_사람에게_쉼터_퇴소자_정책은_빼고_쉼터를_말하면_넣는다() throws Exception {
+        long care = card(policy("자립수당", null, "CASH"), "CASH", "CARE_LEAVER", "자립준비청년", true, null);
+        long shelter = card(policy("자립지원수당", null, "CASH"), "CASH", "CARE_LEAVER", "시설 퇴소 및 사례관리 청소년", true, null);
+        model.pick = null;
+
+        ask("보육원에서 나와 혼자 살고 있어요").andExpect(jsonPath("$.items[*].policy.policyId", contains((int) care)));
+        ask("청소년 쉼터에서 나왔는데 생활비가 부족해요")
+                .andExpect(jsonPath("$.items[?(@.policy.policyId == " + shelter + ")]", hasSize(1)));
+    }
 }
