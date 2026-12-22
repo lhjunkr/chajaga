@@ -101,7 +101,7 @@ class GuideStoreTest {
     @Test
     void V17_초기_데이터는_서류_사전_66개와_스위치_18개다() {
         assertEquals(66, store.dictionary().size());
-        assertEquals(18, count("SELECT COUNT(*) FROM display_switch"));
+        assertEquals(18, count("SELECT COUNT(*) FROM display_switch WHERE scope NOT LIKE 'screen:%'"));
         assertEquals(Set.of("field:apply_mode", "field:contact", "field:result_announce"),
                 Set.copyOf(jdbc.queryForList("SELECT scope FROM display_switch WHERE scope LIKE 'field:%' AND enabled = TRUE", String.class)));
         assertEquals(5, count("SELECT COUNT(*) FROM display_switch WHERE scope LIKE 'source:%' AND enabled = TRUE"));

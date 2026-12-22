@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "results": {"type": "array", "items": {
+      "type": "object",
+      "properties": {
+        "q": {"type": "integer"},
+        "satisfies": {"type": "string", "enum": ["YES", "NO", "UNCLEAR"]},
+        "same": {"type": "boolean"}
+      },
+      "required": ["q", "satisfies", "same"], "propertyOrdering": ["q", "satisfies", "same"]
+    }}
+  },
+  "required": ["results"]
+}

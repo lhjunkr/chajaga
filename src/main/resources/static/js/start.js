@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          조건 입력 · 진행 중인 신청
@@ -433,7 +433,7 @@
     const allowed = step && VIEWS[step] && (STEP_NO[step] <= STATES[item.state][1] || (step === "apply" && item.state === "CHECKED"));
     const name = item.state !== "STOPPED" && allowed ? step : current;
     const screen = VIEWS[name](item);
-    show(screen.title, coach.title, STEP_NO[name], [
+    show(screen.title, screen.lead || coach.title, STEP_NO[name], [
       item.localOnly && h("p", { class: "msg" }, "이 정책의 진행 상황은 서버에 저장하지 않고 이 브라우저에만 둡니다. 로그아웃하면 지워집니다."),
       screen.body,
       h("p", { class: "sub" }, "출처: " + coach.sourceLabel + (Object.keys(coach.ai).length > 0 ? ", 일부 AI 정리" : "") + ", 정부 기관 아님. ",
@@ -469,46 +469,180 @@
   // 코드가 확실히 말할 수 있는 것만 '중단'이다. AI 가 찾은 제외 조건은 경고로만 보여 준다
   function stops() {
     const out = [];
-    const age = Number(new URLSearchParams(recall(PICK_KEY) || "").get("age")) || (profile && profile.age) || null;
+    const age = me().age, sido = me().sido;
     const min = coach.minAge, max = coach.maxAge;
     if (coach.closed) out.push("신청이 마감됐어요.");
     if (age && !(min && max && min > max) && ((min && age < min) || (max && age > max))) {
       out.push("넣은 나이(만 " + age + "세)가 이 정책의 나이 조건(" + coach.ageText + ")에 맞지 않아요.");
     }
+    if (sido && coach.sidoCodes.length > 0 && coach.sidoCodes.indexOf(sido) < 0) {
+      out.push("넣은 지역(" + nameOf(sidoList, sido) + ")에서는 신청할 수 없는 정책이에요. 대상 지역: "
+        + coach.sidoCodes.map(function (c) { return nameOf(sidoList, c); }).filter(Boolean).join(", "));
+    }
     if (coach.route.modes.length === 1 && coach.route.modes[0] === "NONE") out.push("이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.");
     return out;
+  }
+
+  // ---- 3. 자격 질문 ---------------------------------------------------------------
+  // 답은 이 탭의 sessionStorage 에만 둔다. 서버로는 사용자가 누른 '계속하기'의 결과(걸림 · 안 걸림)만 간다
+
+  const ANSWER_KEY = "chajaga.answers.";
+  const ANSWERS = [["yes", "네"], ["no", "아니요"], ["unknown", "모르겠어요"]];
+
+  // 넣은 조건 { age, sido, job }. 모르면 null
+  function me() {
+    const pick = new URLSearchParams(recall(PICK_KEY) || "");
+    const old = profile || {};
+    return { age: Number(pick.get("age")) || old.age || null, sido: pick.get("sido") || old.sido || null, job: pick.get("job") || old.job || null };
+  }
+
+  function nameOf(list, code) {
+    const found = list.find(function (o) { return o.code === code; });
+    return found ? found.name : null;
+  }
+
+  function check(result) {
+    return async function () {
+      const r = await journeys.check(coach.policyId, result);
+      if (r.ok) go("p=" + coach.policyId);
+      return r;
+    };
+  }
+
+  // 넣은 조건 가운데 정책의 조건과 맞는 것만 체크로 보인다. 어긋난 나이 · 지역은 stops() 가 알린다
+  function knownBox() {
+    const mine = me(), done = [], unsure = [];
+    const min = coach.minAge, max = coach.maxAge;
+    if (mine.age && coach.ageText && !(min && max && min > max) && (!min || mine.age >= min) && (!max || mine.age <= max)) {
+      done.push(["나이", "만 " + mine.age + "세"]);
+    } else if (!mine.age || !coach.ageText || (min && max && min > max)) unsure.push("나이" + (coach.ageText ? ": " + coach.ageText : "는 공고문에서 확인하세요"));
+    if (mine.sido && coach.sidoCodes.indexOf(mine.sido) >= 0) done.push(["지역", nameOf(sidoList, mine.sido)]);
+    if (mine.job && (coach.jobCodes.length === 0 || coach.jobCodes.indexOf(mine.job) >= 0)) done.push(["취업 상태", nameOf(jobList, mine.job)]);
+    else if (mine.job) unsure.push("취업 상태: 이 정책은 " + coach.jobCodes.map(function (c) { return nameOf(jobList, c); }).filter(Boolean).join(", ") + " 대상이에요");
+    if (done.length + unsure.length === 0) return null;
+    return h("section", { class: "card" }, done.length > 0 && h("h3", null, "넣은 조건으로 이미 확인했어요"),
+      done.length > 0 && h("ul", { class: "ticks" }, done.map(function (d) { return h("li", null, h("span", { class: "sr" }, d[0] + " "), d[1]); })),
+      unsure.map(function (u) { return h("p", { class: "sub" }, "확인이 필요해요 — " + u); }));
+  }
+
+  // 원문. 질문이 있으면 접어 두고, 없으면 펼쳐서 읽기 쉽게 보인다
+  function sourceBox(open) {
+    const o = coach.original;
+    const parts = [["추가 자격", o.qualification], ["소득", coach.incomeText], ["지원 내용", !open && o.support], ["그 밖의 안내", o.etc],
+      ["신청 기간", coach.applyPeriodText && coach.applyPeriodText.replace(/\b(20\d\d)(\d\d)(\d\d)\b/g, "$1.$2.$3")]]
+      .filter(function (p) { return p[1]; }).map(function (p) { return [h("h4", null, p[0]), P.lines(p[1])]; });
+    const none = !o.qualification && h("p", null, "원문에 추가 자격이 적혀 있지 않아요. 신청처 공고문에서 한 번 더 확인하세요.");
+    return h("section", { class: "card" }, open
+      ? [h("div", { class: "head" }, h("h3", null, "자격 조건"), P.grade("original")), none, parts]
+      : h("details", null, h("summary", null, "원문으로 확인하기"), h("div", { class: "source" }, parts)));
+  }
+
+  function incomeTable(text) {
+    const m = coach.medianIncome, rates = m ? window.ChajagaCheck.percents(text) : [];
+    if (rates.length === 0) return null;
+    return h("div", { class: "income" }, h("table", null,
+      h("caption", null, m.year + "년 기준 한 달 가구 소득"),
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, "가구원"), rates.map(function (r) { return h("th", { scope: "col" }, r + "%"); }))),
+      h("tbody", null, m.monthly.slice(0, 6).map(function (won, i) {
+        return h("tr", null, h("th", { scope: "row" }, (i + 1) + "명"), rates.map(function (r) { return h("td", null, Math.round(won * r / 100).toLocaleString("ko-KR") + "원"); }));
+      }))),
+      h("p", { class: "sub" }, "출처: ", h("a", { href: m.sourceUrl, target: "_blank", rel: "noopener" }, m.sourceName),
+        ". 소득을 세는 방법은 정책마다 달라요."));
+  }
+
+  function evidence(q) {
+    return h("details", null, h("summary", null, "이 질문의 원문"), h("div", { class: "text" }, q.evidence));
+  }
+
+  function drawCheck(box, open, focus) {
+    const keyOf = window.ChajagaCheck.key, set = coach.questions, key = ANSWER_KEY + coach.policyId, mine = me();
+    let answers = {};
+    try { answers = JSON.parse(recall(key) || "{}"); } catch (e) { /* 깨진 값은 버린다 */ }
+    const state = window.ChajagaCheck.run(set, mine, answers);
+    const answer = function (q, value) {
+      if (value) answers[keyOf(q)] = value;
+      else delete answers[keyOf(q)];
+      remember(key, JSON.stringify(answers));
+      drawCheck(box, open, true);
+    };
+    const label = function (v) { return ANSWERS.find(function (a) { return a[0] === v; })[1]; };
+    const q = state.next;
+
+    const history = state.asked.length > 0 && h("section", { class: "card" }, h("ul", { class: "answers" }, state.asked.map(function (a) {
+      return h("li", null, h("span", null, a.question), h("b", null, label(answers[keyOf(a)])),
+        h("button", { type: "button", class: "link", "aria-label": a.question + " 답 바꾸기", onclick: function () { answer(a, null); } }, "바꾸기"));
+    })));
+
+    const card = q && h("section", { class: "card ask" },
+      h("div", { class: "head" }, h("span", { class: "sub" }, "질문 " + (state.asked.length + 1)), P.grade("ai")),
+      h("h2", { tabindex: "-1" }, q.question),
+      !mine.age && (q.minAge || q.maxAge) && h("p", { class: "sub" }, "만 " + (q.minAge || "") + " ~ " + (q.maxAge || "") + "세에게만 해당하는 질문이에요."),
+      q.choices.length > 0 && h("ul", { class: "choices" }, q.choices.map(function (c) { return h("li", null, P.bold(c.replace(/^[\sㅇ○◦□·∙•*-]+/, ""))); })),
+      incomeTable(q.question + "\n" + q.evidence),
+      h("div", { class: "three" }, ANSWERS.map(function (a) { return button(a[1], function () { answer(q, a[0]); }, "btn line"); })),
+      evidence(q));
+
+    const types = state.types;
+    const direct = set.direct.filter(function (d) { return state.result !== "OK" || types.length === 0 || d.types.length === 0 || d.types.some(function (t) { return types.indexOf(t) >= 0; }); })
+      .map(function (d) { return d.sentence; }).concat(state.rest.map(function (r) { return r.evidence; }));
+    const reasons = state.reasons.map(function (r) {
+      return h("div", { class: "reason" }, h("p", null, "'" + r.question + "'에 '" + label(answers[keyOf(r)]) + "'라고 답했어요."),
+        h("p", { class: "sub" }, "원문: " + r.evidence.replace(/\n/g, " / ")));
+    });
+    const typeText = types.length > 0 && h("p", { class: "types" }, "해당하는 유형: " + types.join(", "));
+    const contact = (coach.ai.contact || []).map(function (c) { return c.value; });
+    const askWhere = h("p", null, h("strong", null, "문의처: "), contact.length > 0 ? contact.join(", ") : (coach.org || "신청처") + " (전화번호는 신청처 공고문에서 확인하세요)");
+    const result = state.result && h("section", { class: "result " + state.result.toLowerCase(), role: "status" },
+      state.result === "OK" ? [h("h2", { tabindex: "-1" }, "신청할 수 있어 보여요"), typeText,
+        direct.length > 0 && h("p", null, "묻지 않은 조건이 " + direct.length + "개 있어요. 아래 '직접 확인하세요'에서 꼭 봐 주세요."),
+        open && act("서류 준비하기", check("CLEAR"))]
+      : state.result === "HARD" ? [h("h2", { tabindex: "-1" }, "지금은 신청하기 어려워요"), reasons,
+        button("다른 정책 고르기", function () { go(recall(PICK_KEY) || ""); }), open && act("그래도 계속할게요", check("WARNED"), "btn line")]
+      : [h("h2", { tabindex: "-1" }, "신청 전에 물어보세요"), typeText, reasons, askWhere,
+        open && act("물어보고 계속할게요", check("WARNED"))]);
+
+    const more = 4;
+    const directBox = direct.length > 0 && h("section", { class: "card" },
+      h("div", { class: "head" }, h("h3", null, "직접 확인하세요"), P.grade("original")),
+      P.lines(direct.slice(0, more).join("\n")),
+      direct.length > more && h("details", null, h("summary", null, (direct.length - more) + "개 더 보기"), P.lines(direct.slice(more).join("\n"))));
+
+    box.replaceChildren.apply(box, [history, card, result, directBox,
+      q && open && act("질문을 건너뛰고 계속하기", check("WARNED"), "link quiet")].filter(Boolean));
+    if (focus) {
+      const target = box.querySelector(".ask h2, .result h2");
+      if (target) target.focus({ preventScroll: true });
+      const at = box.querySelector(".ask, .result");
+      if (at) at.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
   }
 
   const VIEWS = {
     check: function (item) {
       const stop = stops();
       const open = item.state === "SELECTED";
-      const check = function (result) {
-        return async function () {
-          const r = await journeys.check(coach.policyId, result);
-          if (r.ok) go("p=" + coach.policyId);
-          return r;
-        };
-      };
-      const facts = [["나이", coach.ageText || "원본에 나이 칸이 없어요. 공고문에서 확인하세요."], ["소득", coach.incomeText],
-        ["신청 기간", coach.applyPeriodText && coach.applyPeriodText.replace(/\b(20\d\d)(\d\d)(\d\d)\b/g, "$1.$2.$3")]]
-        .filter(function (f) { return f[1]; });
-      return { title: "서류를 떼기 전에, 걸리는 조건이 있는지 보세요", body: [
+      const asking = coach.questions && window.ChajagaCheck.any(coach.questions, me().age);
+      const box = h("div", { class: "stack" });
+      if (stop.length === 0 && asking) drawCheck(box, open);
+      return { title: coach.title, lead: "신청 자격이 되는지 확인해요", body: [
+        coach.card && (coach.card.summary || coach.card.amount) && h("section", { class: "card hero" },
+          coach.card.summary && h("p", null, coach.card.summary, " ", P.grade("ai")),
+          coach.card.amount && h("p", { class: "money" }, coach.card.amount),
+          coach.card.period && h("p", { class: "sub" }, "받는 기간: " + coach.card.period)),
         stop.length > 0 && h("div", { class: "box stop" }, h("strong", null, "여기서 멈추는 게 좋아요"), stop.map(function (s) { return h("p", null, s); }), P.grade("compare")),
-        h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, "기본 조건"), P.grade("original")),
-          facts.map(function (f) { return h("p", { class: "text" }, f[1].indexOf(f[0]) === 0 ? null : [h("strong", null, f[0]), " "], f[1]); })),
-        P.ai("이런 경우 받을 수 없어요", coach.ai.exclusion, where()),
-        P.ai("스스로 확인해 보세요", coach.ai.check_question, where()),
+        knownBox(),
+        stop.length === 0 && asking && box,
+        !asking && [P.ai("이런 경우 받을 수 없어요", coach.ai.exclusion, where()), P.ai("스스로 확인해 보세요", coach.ai.check_question, where())],
         P.ai("함께 받을 수 없는 것", coach.ai.conflict_hint, where()),
-        P.original("추가 자격", coach.original.qualification),
-        P.original("그 밖의 안내", coach.original.etc),
-        !coach.original.qualification && !coach.ai.exclusion && h("p", { class: "box" }, "원문에 추가 자격이 적혀 있지 않아요. 신청처 공고문에서 한 번 더 확인하세요."),
-        open ? h("div", null,
+        sourceBox(!asking),
+        open && (stop.length > 0 || !asking) ? h("div", null,
           stop.length > 0 && button("다른 정책 고르기", function () { go(recall(PICK_KEY) || ""); }),
           stop.length === 0 && act("걸리는 조건이 없어요", check("CLEAR")),
-          act("걸리는 게 있지만 계속할게요", check("WARNED"), "btn line"))
-          : [h("p", { class: "box" }, item.eligibility === "WARNED" ? "걸리는 조건이 있다고 표시하고 진행 중이에요. 신청처에 먼저 물어보는 게 좋아요." : "걸리는 조건이 없다고 확인했어요."),
-            next("서류 보기", "docs")]
+          act("걸리는 게 있지만 계속할게요", check("WARNED"), "btn line")) : null,
+        !open && [h("p", { class: "box" }, item.eligibility === "WARNED" ? "걸리는 조건이 있다고 표시하고 진행 중이에요. 신청처에 먼저 물어보는 게 좋아요." : "걸리는 조건이 없다고 확인했어요."),
+          next("서류 보기", "docs")],
+        h("p", { class: "sub" }, "넣은 답과 공개된 원문을 비교한 참고용이에요. 받을 수 있는지는 신청처가 최종으로 확인해요."
+          + (asking ? " 답은 이 브라우저에만 두고 서버로 보내지 않아요." : ""))
       ] };
     },
 
@@ -673,7 +807,10 @@
   function forget() {
     journeys.clear();
     if (window.ChajagaFavorites) window.ChajagaFavorites.disconnect(true);
-    try { sessionStorage.removeItem(PICK_KEY); } catch (e) { /* 무시 */ }
+    try {
+      Object.keys(sessionStorage).filter(function (k) { return k === PICK_KEY || k.indexOf(ANSWER_KEY) === 0; })
+        .forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (e) { /* 무시 */ }
   }
 
   withdrawButton.addEventListener("click", async function () {

@@ -84,6 +84,7 @@ class DailyAiJobTest {
         assertEquals(1, alert.sent.size());
         assertTrue(text.contains("신청 가이드 처리 안 된 활성 정책 101건(기준 100건)"), text);
         assertTrue(text.contains("POST /api/v1/admin/need/generate"), "다시 실행하는 방법을 적는다");
+        assertTrue(text.contains("POST /api/v1/admin/question/generate?scope=KNOWN"), text);
     }
 
     @Test

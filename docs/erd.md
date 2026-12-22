@@ -228,6 +228,9 @@ ORDER BY p.view_count DESC, p.id
 | V19 | `journey` · `journey_event` · `member_document` · `nudge_log` · `document_master.is_sensitive` | D-047 |
 | V20 | `member_profile` (검색 조건, 나이 CHECK 18~120) | D-041, D-048 |
 | V21 | `SPRING_SESSION` · `SPRING_SESSION_ATTRIBUTES` (로그인 세션, Spring Session JDBC가 정한 이름) | D-049 |
+| V22 | 필요 태그 · 한 줄 요약 | D-052 |
+| V23 | `policy_card` (정책 카드) | D-054 |
+| V24 | `question_run` · `policy_question_set` · `policy_question` · `policy_question_direct` (자격 질문) · `median_income` (기준 중위소득) · `screen:question` 스위치 | D-055 |
 
 ## 변경안 (D-029) — 새 데이터원 4개
 

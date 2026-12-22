@@ -3,23 +3,34 @@ package kr.hojun.policymatch.coach;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import kr.hojun.policymatch.question.MedianIncomeStore.MedianIncome;
+import kr.hojun.policymatch.question.PolicyQuestions;
 import kr.hojun.policymatch.recommend.ApplyRoute;
 
 /**
  * 고른 정책 하나의 신청 안내.
  *
- * 배경: docs/decisions.md D-040 · D-044 · D-050
+ * 배경: docs/decisions.md D-040 · D-044 · D-050 · D-055
  *
  * @param minAge    나이 조건. 제한이 없거나 모르면 null
  * @param localOnly 건강 관련 정책이라 여정을 서버에 저장하지 않는가
  * @param ai        칸 이름(GuideField.key) → AI 가 정리한 항목. 표시 기준을 넘은 칸만 들어 있고, 없는 칸은 original 을 보여 준다
+ * @param card      한 줄 요약 · 받는 금액 · 기간. 카드가 없으면 null
+ * @param sidoCodes 신청할 수 있는 시도. 화면이 넣은 조건과 맞춰 체크 표시를 한다
+ * @param jobCodes  신청할 수 있는 취업 상태. 비어 있으면 제한 없음
+ * @param questions 자격 질문. 만들지 않았거나 원문이 바뀌었으면 null → 원문을 보여 준다. 사용자의 답은 서버로 오지 않는다
+ * @param medianIncome 원문이 중위소득 비율을 쓸 때만. 비율은 화면이 곱한다
  * @param documents 서류 칸의 표시가 꺼져 있거나 서류가 없으면 빈 목록 → original.documents 를 보여 준다
  */
 public record CoachResponse(long policyId, String title, String source, String sourceLabel, String org,
                             LocalDate applyStartDate, LocalDate applyEndDate, boolean closed, boolean periodNeedsCheck,
                             String applyPeriodText, Integer minAge, Integer maxAge, String ageText, String incomeText,
                             boolean localOnly, ApplyRoute route, Map<String, List<Item>> ai, List<Document> documents,
-                            Original original) {
+                            Original original, Card card, List<String> sidoCodes, List<String> jobCodes,
+                            PolicyQuestions questions, MedianIncome medianIncome) {
+
+    public record Card(String summary, String amount, String period) {
+    }
 
     /**
      * @param evidence 근거가 된 원문 문장

@@ -13,6 +13,7 @@ import kr.hojun.policymatch.card.CardGenerator;
 import kr.hojun.policymatch.guide.GuideGenerator;
 import kr.hojun.policymatch.guide.GuideStore;
 import kr.hojun.policymatch.need.NeedTagger;
+import kr.hojun.policymatch.question.QuestionGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,18 +21,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 매일 정책 갱신이 모두 끝난 뒤 AI 배치를 차례로 돌린다: ① 정책 카드 → ② 필요 태그 · 요약 → ③ 신청 가이드.
+ * 매일 정책 갱신이 모두 끝난 뒤 AI 배치를 차례로 돌린다: ① 정책 카드 → ② 필요 태그 · 요약 → ③ 신청 가이드 → ④ 자격 질문.
  *
- *  - 세 배치 모두 원문 해시 · 모델 · 프롬프트 판이 같은 READY 는 건너뛴다. 그래서 매일 돌려도 바뀐 정책만 AI 를 부른다.
+ *  - 네 배치 모두 원문 해시 · 모델 · 프롬프트 판이 같은 READY 는 건너뛴다. 그래서 매일 돌려도 바뀐 정책만 AI 를 부른다.
  *  - SchedulingConfig 가 그날 마지막 출처의 갱신 뒤에 trigger() 를 부른다. 예약 스레드는 하나라
  *    AI 배치는 따로 스레드 하나에서 돌린다(가이드 판이 바뀌면 수천 건이 되어 몇 시간 걸릴 수 있다).
- *  - 앞 배치가 실패해도 다음 배치는 돌린다. 세 결과는 서로 쓰지 않는다.
+ *  - 앞 배치가 실패해도 다음 배치는 돌린다. 네 결과는 서로 쓰지 않는다.
+ *  - 자격 질문은 이미 질문을 만든 정책의 원문이 바뀐 것만 다시 만든다. 새 정책까지 넓히는 일은 관리 API 로만 한다.
  *  - 필요 태그는 카드가 준비되기 전의 기존 방식과 카드 방식의 후보 찾기 양쪽에서 쓰므로 계속 만든다.
  *  - 알림(디스코드)은 사람이 할 일이 있을 때만: 배치가 실패했거나(멈춤 · 이미 실행 중 · 키 없음 · 예외),
  *    끝난 뒤에도 처리 안 된 활성 정책이 기준(기본 100건)을 넘을 때. 태그 0개로 처리된 정책은 처리된 것으로 센다.
  *    성공은 로그만 남긴다("매일 AI 배치"로 검색).
  *
- * 배경: docs/decisions.md D-053 · D-054
+ * 배경: docs/decisions.md D-053 · D-054 · D-055
  */
 @Component
 public class DailyAiJob {
@@ -50,12 +52,13 @@ public class DailyAiJob {
     });
 
     @Autowired
-    public DailyAiJob(CardGenerator card, NeedTagger need, GuideGenerator guide, AlertSender alert,
+    public DailyAiJob(CardGenerator card, NeedTagger need, GuideGenerator guide, QuestionGenerator question, AlertSender alert,
                       @Value("${batch.ai.pending-alert:100}") int pendingAlert) {
         this(List.of(
                 new Step("정책 카드", () -> Outcome.of(card.runNow(0, false)), card::pending),
                 new Step("필요 태그", () -> Outcome.of(need.runNow(0, false)), need::pending),
-                new Step("신청 가이드", () -> Outcome.of(guide.runNow(null, 0, false)), guide::pending)),
+                new Step("신청 가이드", () -> Outcome.of(guide.runNow(null, 0, false)), guide::pending),
+                new Step("자격 질문", () -> Outcome.of(question.runNow(QuestionGenerator.Scope.KNOWN, 0, false)), question::pending)),
                 alert, pendingAlert);
     }
 
@@ -112,7 +115,8 @@ public class DailyAiJob {
         }
         String text = "[chajaga] 매일 AI 배치 확인 필요 — " + String.join(" / ", problems) + "\n"
                 + String.join("\n", lines) + "\n"
-                + "관리 API 로 다시 실행: POST /api/v1/admin/card/generate · POST /api/v1/admin/need/generate · POST /api/v1/admin/guide/generate";
+                + "관리 API 로 다시 실행: POST /api/v1/admin/card/generate · POST /api/v1/admin/need/generate · POST /api/v1/admin/guide/generate"
+                + " · POST /api/v1/admin/question/generate?scope=KNOWN";
         alert.send(text);
         return text;
     }
@@ -127,7 +131,7 @@ public class DailyAiJob {
     record Step(String name, Supplier<Outcome> run, IntSupplier pending) {
     }
 
-    /** 배치 한 번의 결과(세 배치의 Summary 를 같은 모양으로). */
+    /** 배치 한 번의 결과(네 배치의 Summary 를 같은 모양으로). */
     record Outcome(String status, int ready, int failed, int skipped, BigDecimal costUsd) {
 
         static Outcome of(CardGenerator.Summary s) {
@@ -139,6 +143,10 @@ public class DailyAiJob {
         }
 
         static Outcome of(GuideGenerator.Summary s) {
+            return of(s.status(), s.counts(), s.costUsd());
+        }
+
+        static Outcome of(QuestionGenerator.Summary s) {
             return of(s.status(), s.counts(), s.costUsd());
         }
 
