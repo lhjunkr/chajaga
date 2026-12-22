@@ -107,6 +107,29 @@
         : h("p", { class: "text" }, text));
   }
 
+  const MARK = /^[\s"“”']*(?:([□■◆▣▶])|([ㅇ○◦●∘ο])|([-–·•∙‧⁃])|([*※☞]+)|([①-⑳]|\(?\d{1,2}[.)](?!\d)|[가-하][.)]))\s*/;
+  const NUMBER = /(\d[\d,.]*\s?(?:[~∼-]\s?\d[\d,.]*\s?)?(?:%p?|퍼센트|천만\s?원|백만\s?원|만\s?원|억\s?원?|원|만|세|개월|주|년|일|시간|분|회|명|점|㎡|호|순위|배)?)/;
+
+  // 숫자를 굵게
+  function bold(text) {
+    return text.split(new RegExp(NUMBER.source, "g")).map(function (part, i) { return i % 2 ? h("strong", null, part) : part; });
+  }
+
+  // 원문을 문장마다 한 줄로. 글머리표(ㅇ · - · * · □)는 들여쓰기로 바꾸고, 글자는 고치지 않는다
+  function lines(text) {
+    const out = [];
+    text.split("\n").forEach(function (raw) {
+      raw.split(/(?<=[가-힣)]\.)\s+(?=\S)|\s+(?=[①-⑳□■○◦●※▶])/).forEach(function (part) {
+        const m = MARK.exec(part);
+        const body = (m && !m[5] ? part.slice(m[0].length) : part).replace(/\s+/g, " ").trim();
+        if (!/[\p{L}\p{N}]/u.test(body)) return;
+        const head = (m && m[1]) || /^[^\d]{2,20}[:：]$/.test(body);
+        out.push(h("li", { class: head ? "h" : m && m[3] ? "in" : m && m[4] ? "in note" : null }, bold(body)));
+      });
+    });
+    return h("ul", { class: "lines" }, out);
+  }
+
   // AI 정리 항목들. 근거 원문을 항목마다 펼쳐 볼 수 있다
   function ai(title, items, where) {
     if (!items || items.length === 0) return null;
@@ -131,5 +154,5 @@
     })));
   }
 
-  global.Parts = { h: h, button: button, grade: grade, path: path, copy: copy, report: report, original: original, ai: ai, field: field, chips: chips };
+  global.Parts = { h: h, button: button, grade: grade, path: path, copy: copy, report: report, original: original, lines: lines, bold: bold, ai: ai, field: field, chips: chips };
 })(window);

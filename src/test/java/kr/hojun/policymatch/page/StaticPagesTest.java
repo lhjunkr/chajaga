@@ -29,7 +29,7 @@ class StaticPagesTest {
             if (NOT_STYLED.contains(name)) {
                 return;
             }
-            assertTrue(html.contains("/css/app.css?v=2"), name + " 이 app.css 를 쓴다");
+            assertTrue(html.contains("/css/app.css?v=3"), name + " 이 app.css 를 쓴다");
             assertFalse(html.contains("<style"), name + " 에 따로 적은 스타일이 없다");
         });
     }
