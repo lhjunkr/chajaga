@@ -158,6 +158,7 @@ docker compose up -d
 | [performance](docs/performance.md) | 성능 측정 · 원인 분석 · 개선 전후 |
 | [quality-check](docs/quality-check.md) | 데이터 품질 측정 · 원문 대조 |
 | [operations-log](docs/operations-log.md) | 운영 기록 · 출처별 데이터 규모 · 출시 전 점검 결과 |
+| [ai-cost](docs/ai-cost.md) | AI 비용 기록 · 앞으로의 예상 비용 |
 | [release-checklist](docs/release-checklist.md) | 출시 전 점검표 |
 | [erd](docs/erd.md) · [ADR-001](docs/adr/ADR-001.md) | 테이블 설계 · 연결 표 근거 |
 | [sources](docs/sources/) | 새 데이터원 필드 분포 측정 |
