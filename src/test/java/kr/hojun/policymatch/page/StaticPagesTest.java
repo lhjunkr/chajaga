@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Test;
 class StaticPagesTest {
 
     private static final Path STATIC = Path.of("src/main/resources/static");
+    /** app.css 의 판 번호. 파일을 고치면 모든 화면에서 함께 올린다. 여기만 고치면 빠뜨린 화면을 시험이 알려 준다. */
+    private static final String APP_CSS = "/css/app.css?v=5";
+    private static final Pattern FONT = Pattern.compile("url\\(\"(/fonts/[\\w.-]+)\"\\)");
     private static final Pattern LOCAL_FILE = Pattern.compile("(?:href|src)=\"(/[\\w./-]+\\.(?:html|css|js))");
 
     /** 관리자 화면은 따로 바꾼다. start.html 은 옛 주소에서 첫 화면으로 옮겨 주기만 한다. */
@@ -29,7 +32,7 @@ class StaticPagesTest {
             if (NOT_STYLED.contains(name)) {
                 return;
             }
-            assertTrue(html.contains("/css/app.css?v=4"), name + " 이 app.css 를 쓴다");
+            assertTrue(html.contains(APP_CSS), name + " 이 app.css 를 쓴다");
             assertFalse(html.contains("<style"), name + " 에 따로 적은 스타일이 없다");
         });
     }
@@ -42,6 +45,19 @@ class StaticPagesTest {
                 assertTrue(Files.exists(STATIC.resolve(m.group(1).substring(1))), name + " → " + m.group(1));
             }
         });
+    }
+
+    @Test
+    void 글꼴은_이_사이트에서_주고_라이선스를_함께_둔다() throws IOException {
+        String css = Files.readString(STATIC.resolve("css/app.css"));
+        assertFalse(css.contains("http://") || css.contains("https://") || css.contains("@import"), "바깥 주소를 부르지 않는다");
+        Matcher m = FONT.matcher(css);
+        int found = 0;
+        while (m.find()) {
+            assertTrue(Files.exists(STATIC.resolve(m.group(1).substring(1))), m.group(1));
+            found++;
+        }
+        assertTrue(found == 2 && Files.exists(STATIC.resolve("fonts/LICENSE.txt")));
     }
 
     @Test

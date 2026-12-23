@@ -1,4 +1,4 @@
-// 화면 공통 부품. 부품 모음(/parts.html)과 첫 화면(/)이 같이 쓴다. 배경: docs/decisions.md D-050
+// 화면 공통 부품. 부품 모음(/parts.html)과 첫 화면(/)이 같이 쓴다. 배경: docs/decisions.md D-050 · D-066
 // 서버 · 저장소에서 온 글은 모두 텍스트 노드로만 넣는다(innerHTML 을 쓰지 않는다).
 (function (global) {
   "use strict";
@@ -34,13 +34,38 @@
     return h("span", { class: "grade " + code, title: GRADES[code][1] }, GRADES[code][0]);
   }
 
-  // 단계 표시. steps = [{name, go?}], now = 지금 단계 번호. go 가 있으면 눌러서 간다
-  function path(steps, now) {
-    return steps.map(function (step, i) {
-      const name = h("b", null, step.name);
-      return h("li", { class: i <= now ? "on" : null, "aria-current": i === now ? "step" : null },
-        step.go && i !== now ? h("button", { type: "button", onclick: step.go }, step.name) : h("span", null, name));
+  // 선으로 그린 아이콘. 장식이라 화면 낭독기는 읽지 않는다
+  const ICONS = {
+    back: "M15 5l-7 7 7 7",
+    next: "M9 5l7 7-7 7",
+    more: "M12 5.5v.01M12 12v.01M12 18.5v.01",
+    find: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20",
+    mine: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.3 12.2l2.6 2.6 4.8-5",
+    all: "M4.5 6.5h15M4.5 12h15M4.5 17.5h15"
+  };
+
+  function icon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+    Object.entries({ viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", stroke: "currentColor", "stroke-width": name === "more" ? 3 : 2,
+      "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" }).forEach(function (e) { svg.setAttribute(e[0], e[1]); });
+    path.setAttribute("d", ICONS[name]);
+    svg.append(path);
+    return svg;
+  }
+
+  // 하단 메뉴. now = "find" · "mine" · "all", count = 진행 중인 신청 수
+  function tabs(now, count) {
+    return [["find", "찾기", "/#"], ["mine", "진행 중", "/#my"], ["all", "전체", "/all.html"]].map(function (t) {
+      return h("a", { href: t[2], "aria-current": t[0] === now ? "page" : null }, icon(t[0]), h("span", null, t[1] + (t[0] === "mine" && count > 0 ? " " + count : "")));
     });
+  }
+
+  // 고르는 답: 누르면 바로 다음으로 간다. options = [[값, 이름]]
+  function answers(options, selected, onpick, kind) {
+    return h("div", { class: "answers" + (kind ? " " + kind : "") }, options.map(function (o) {
+      return h("button", { type: "button", class: "answer", "aria-pressed": selected === undefined ? null : String(o[0] === selected), onclick: function () { onpick(o[0]); } }, o[1]);
+    }));
   }
 
   function copyText(text) {
@@ -150,5 +175,5 @@
     })));
   }
 
-  global.Parts = { h: h, button: button, grade: grade, path: path, copy: copy, report: report, original: original, lines: lines, bold: bold, ai: ai, field: field, chips: chips };
+  global.Parts = { h: h, button: button, grade: grade, icon: icon, tabs: tabs, answers: answers, copy: copy, report: report, original: original, lines: lines, bold: bold, ai: ai, field: field, chips: chips };
 })(window);
