@@ -1,6 +1,7 @@
 package kr.hojun.policymatch.coach;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import kr.hojun.policymatch.coach.CoachResponse.Document;
+import kr.hojun.policymatch.coach.CoachResponse.DocumentLink;
 import kr.hojun.policymatch.coach.CoachResponse.Item;
 import kr.hojun.policymatch.guide.ApplyMode;
 import kr.hojun.policymatch.guide.GuideField;
@@ -92,6 +94,26 @@ class CoachStore {
                     blankToNull(rs.getString("options")), blankToNull(rs.getString("doc_condition")),
                     rs.getBoolean("shared_use_skip"), rs.getBoolean("is_sensitive"));
         }, policyId);
+    }
+
+    /** 서류 원문에 글자 그대로 나오는 사전 이름과 발급처. 사전에 주소가 없는 서류는 넣지 않는다. */
+    List<DocumentLink> documentLinks(String documents) {
+        if (documents == null) {
+            return List.of();
+        }
+        String text = documents.replaceAll("\\s+", "");
+        Set<String> seen = new HashSet<>();   // "주민등록등본"과 "주민등록 등본"은 같은 이름이다
+        List<DocumentLink> out = new ArrayList<>();
+        jdbc.query("SELECT canonical_name, aliases, doc_class, issuer, issue_url FROM document_master WHERE issue_url IS NOT NULL ORDER BY id", rs -> {
+            String aliases = rs.getString("aliases");
+            for (String name : (rs.getString("canonical_name") + (aliases == null ? "" : "|" + aliases)).split("\\|")) {
+                String squeezed = name.replaceAll("\\s+", "");
+                if (!squeezed.isEmpty() && text.contains(squeezed) && seen.add(squeezed)) {
+                    out.add(new DocumentLink(name.strip(), rs.getString("doc_class"), rs.getString("issuer"), rs.getString("issue_url")));
+                }
+            }
+        });
+        return out;
     }
 
     static Set<ApplyMode> modes(JsonNode field) {

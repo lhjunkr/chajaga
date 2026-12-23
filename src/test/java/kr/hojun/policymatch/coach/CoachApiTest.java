@@ -109,6 +109,15 @@ class CoachApiTest {
     }
 
     @Test
+    void 서류_원문에_이름이_그대로_나오는_것만_발급처를_준다() throws Exception {
+        coach().andExpect(jsonPath("$.documentLinks[*].name", contains("주민등록등본")))
+                .andExpect(jsonPath("$.documentLinks[0].issuer").value("정부24"))
+                .andExpect(jsonPath("$.documentLinks[0].issueUrl").value("https://www.gov.kr"));
+        jdbc.update("UPDATE policy SET required_documents = '부모 서류 일체' WHERE id = ?", policy);
+        coach().andExpect(jsonPath("$.documentLinks").isEmpty());
+    }
+
+    @Test
     void 없는_정책은_404() throws Exception {
         mvc.perform(get("/api/v1/policies/999999999/coach")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("없는 정책입니다."));
