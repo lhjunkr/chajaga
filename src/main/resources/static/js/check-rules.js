@@ -1,21 +1,24 @@
-// 자격 질문의 다음 질문과 결과를 정한다. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-055 · D-059 · D-064
+// 자격 질문의 다음 질문과 결과를 정한다. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-055 · D-059 · D-064 · D-072
 //
-//   ChajagaCheck.run(set, me, answers, more) → { asked, next, last, result, types, reasons }
-//     set      서버가 준 질문 { types, questions, direct }
+//   ChajagaCheck.run(set, me, answers, extra) → { asked, next, last, hidden, result, types, reasons }
+//     set      서버가 준 질문 { types, questions, direct }. 질문이 없는 정책은 plain(원문 문장들)
 //     me       { age, job } — 넣은 조건. 모르면 null
-//     answers  key(질문) → "yes" · "no" · "unknown", last.key → "none" · "some" · "unknown". 이 브라우저에만 있다
-//     more     넣은 조건과 맞춰 보지 못한 정책의 조건 [{ sentence, topic }]
+//     answers  key(질문) · last.key → "yes" · "no" · "unknown". 이 브라우저에만 있다
+//     extra    { more: 넣은 조건과 맞춰 보지 못한 정책의 조건 [{ sentence, topic }], original: 자격 원문, ages: 이미 맞춰 본 나이들 }
 //     asked    지금까지 답한 질문(답한 순서가 아니라 묻는 순서), next 다음에 물을 질문(없으면 null)
-//     last     질문으로 묻지 못한 조건 { key, sentences, answer }. 없거나 볼 필요가 없으면 null
-//     result   물을 것이 없을 때 "OK" · "HARD" · "ASK". last 에 아직 답하지 않았으면 null
+//     last     마지막 질문 "이 조건에 모두 해당하나요?" { key, sentences(최대 3), raws(원문), answer }. 보일 것이 없으면 null
+//     hidden   조건이거나 조건일 수 있는데 보이지 못한 문장의 수
+//     result   물을 것이 없을 때 "OK" · "NEAR"(걸리는 것은 없지만 hidden 이 남음) · "HARD" · "ASK". last 에 아직 답하지 않았으면 null
 //     reasons  결과를 만든 질문들
+//   ChajagaCheck.plain(문장들)      질문이 없는 정책의 set. 빠진 조건이 없는지 확인한 적이 없으므로 결과가 "OK" 로 나오지 않는다
+//   ChajagaCheck.upgrade(run 의 결과, answers) → 옛 화면의 답을 새 답으로 바꿨는가
 //   ChajagaCheck.explain(run 의 결과, answers) → { risky, items }
 //     risky    걸리는 답을 했는가. 모르는 것만 남았으면 false
-//     items    확인할 조건마다 원문의 줄들 [[줄, …]]. 원문에 보여 줄 조건이 없으면 []
+//     items    확인할 조건마다 질문과 답 또는 문장. 보여 줄 조건이 없으면 []
 //   ChajagaCheck.phone(문의처 글들) → { name, number } 처음 나온 전화번호. 없으면 null
 //
 // 모든 유형에 걸리는 조건을 먼저 묻고, 그다음 유형을 원문 순서로 본다. 맞는 유형이 하나 나오면 나머지 유형은 묻지 않는다.
-// 질문이 끝나면 묻지 못한 조건을 한 번에 묻는다. "없어요"라고 해야만 통과한다.
+// 질문이 끝나면 묻지 못한 조건 가운데 읽을 수 있는 것을 한 번에 묻는다(고르는 규칙은 plain-rules.js, D-072). "네"라고 해야만 통과한다.
 (function (global) {
   "use strict";
 
@@ -28,18 +31,41 @@
     return q.choices && q.choices.length > 0 ? q.question + "|" + q.choices.join("|") : q.question;
   }
 
-  function run(set, me, answers, more) {
-    const s = walk(set, me, answers);
-    const sentences = s.next || s.result === "HARD" ? [] : leftover(set, s, more || []);
-    const out = { asked: s.asked, next: s.next, last: null, result: s.result, types: s.types, reasons: s.reasons };
-    if (sentences.length === 0) return out;
-    const name = "last|" + sentences.join("|");   // 앞의 답이 바뀌어 남은 조건이 달라지면 다시 묻는다
-    const answer = answers[name] || null;
-    out.last = { key: name, sentences: sentences, answer: answer };
+  function run(set, me, answers, extra) {
+    const x = Object.assign({ more: [], original: "", ages: [] }, extra), Plain = global.ChajagaPlain;
+    // 신청자의 조건이 아닌 문장(지급 · 상환 · 제출 안내)은 처음부터 없는 것으로 본다. 남겨 두면 그 유형이 '확인할 것이 남은 유형'이 된다
+    const s = walk(Object.assign({}, set, { direct: set.direct.filter(function (d) { return !Plain.skippable(d.sentence); }) }), me, answers);
+    const out = { asked: s.asked, next: s.next, last: null, hidden: 0, result: s.result, types: s.types, reasons: s.reasons };
+    if (s.next || s.result === "HARD") return out;
+    const picked = Plain.conditions(leftover(set, s, x.more), x.original, x.ages);
+    out.hidden = picked.hidden + (set.unchecked ? 1 : 0);
+    let answer = "yes";
+    if (picked.show.length > 0) {
+      const name = "all|" + picked.show.join("|");   // 앞의 답이 바뀌어 남은 조건이 달라지면 다시 묻는다
+      answer = answers[name] || null;
+      out.last = { key: name, sentences: picked.show, raws: picked.raws, answer: answer };
+    }
     if (!answer) out.result = null;
-    else if (answer !== "none") out.result = "ASK";
-    else if (s.clean) { out.result = "OK"; out.types = s.clean; out.reasons = []; }
+    else if (answer !== "yes") out.result = "ASK";
+    else if (s.clean) { out.result = out.hidden > 0 ? "NEAR" : "OK"; out.types = s.clean; out.reasons = []; }
     return out;
+  }
+
+  function plain(sentences) {
+    return { types: [], questions: [], direct: sentences.map(function (t) { return { sentence: t, reason: "NOT_LINKED", types: [] }; }), unchecked: true };
+  }
+
+  // 옛 화면은 "해당하지 않는 조건이 있나요?"를 물어 답의 뜻이 반대였다. 그때 본 문장들이 지금 문장을 모두 담고 있을 때만
+  // "없어요"(none)를 "네"로 옮긴다. "있어요"(some)는 어느 조건인지 알 수 없어 다시 묻는다. 옛 답은 모두 지운다
+  function upgrade(s, answers) {
+    const old = Object.keys(answers).filter(function (k) { return k.indexOf("last|") === 0; });
+    if (s.next) return false;
+    const same = s.last && !s.last.answer && old.some(function (k) {
+      return answers[k] === "none" && s.last.raws.every(function (t) { return (k + "|").indexOf("|" + t + "|") >= 0; });
+    });
+    old.forEach(function (k) { delete answers[k]; });
+    if (same) answers[s.last.key] = "yes";
+    return old.length > 0;
   }
 
   function squash(text) {
@@ -52,19 +78,19 @@
     const answered = s.asked.concat(s.auto);
     const seen = new Set(answered.map(function (q) { return q.evidence.split("\n"); }).flat().map(squash));
     const out = [];
-    const add = function (sentence) {
-      if (!out.some(function (o) { return squash(o) === squash(sentence); })) out.push(sentence);
+    const add = function (item) {
+      if (!out.some(function (o) { return squash(o.text || o) === squash(item.text || item); })) out.push(item);
     };
     set.direct.forEach(function (d) {
       const mine = s.types.length === 0 || d.types.length === 0 || d.types.some(function (t) { return s.types.indexOf(t) >= 0; });
       if (mine && (d.reason === "DROPPED" || !seen.has(squash(d.sentence)))) add(d.sentence);
     });
     s.rest.forEach(function (q) {
-      const text = q.choices.length > 0 ? q.question + " " + q.choices.join(" / ") : q.evidence.replace(/\n/g, " / ");
-      add(q.yes === "OK" ? text : text + " (해당하면 '있어요')");
+      // 근거가 한 줄이고 "네"가 통과인 질문만 문장으로 보일 수 있다. 나머지는 뜻이 뒤집히거나 길어서 보이지 않고 센다
+      add(q.yes === "OK" && q.choices.length === 0 && q.evidence.indexOf("\n") < 0 ? { text: q.evidence, keep: true } : { text: q.question + ":", keep: true });
     });
     more.forEach(function (m) {
-      if (!m.topic || !answered.some(function (q) { return q.topic === m.topic; })) add(m.sentence);
+      if (!m.topic || !answered.some(function (q) { return q.topic === m.topic; })) add({ text: m.sentence, own: true });
     });
     return out;
   }
@@ -179,12 +205,12 @@
   function explain(s, answers) {
     const last = s.last && s.last.answer;
     const items = s.reasons.map(function (q) { return { question: q.question, answer: answers[key(q)] }; });
-    if (s.result === "ASK" && (last === "some" || last === "unknown")) {
-      s.last.sentences.forEach(function (t) { items.push({ sentence: t.replace(/ \(해당하면 '있어요'\)$/, "") }); });
+    if (s.result === "ASK" && (last === "no" || last === "unknown")) {
+      s.last.sentences.forEach(function (t) { items.push({ sentence: t }); });
     }
     const seen = new Set();
     return {
-      risky: last === "some" || s.reasons.some(function (q) { return answers[key(q)] !== "unknown"; }),
+      risky: last === "no" || s.reasons.some(function (q) { return answers[key(q)] !== "unknown"; }),
       items: items.filter(function (item) {
         const id = squash(item.question || item.sentence);
         if (!id || seen.has(id)) return false;
@@ -211,5 +237,5 @@
     return null;
   }
 
-  global.ChajagaCheck = { run: run, explain: explain, phone: phone, key: key, any: any, percents: percents, TOPICS: TOPICS, MAX: MAX };
+  global.ChajagaCheck = { run: run, plain: plain, upgrade: upgrade, explain: explain, phone: phone, key: key, any: any, percents: percents, TOPICS: TOPICS, MAX: MAX };
 })(typeof window === "undefined" ? globalThis : window);

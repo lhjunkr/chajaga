@@ -108,7 +108,8 @@ public class CoachController {
                 knownAge ? limit(p.minAge()) : null, knownAge ? limit(p.maxAge()) : null,
                 PolicyPageView.ageText(p), incomeText, extra.sensitive(), route, ai,
                 shown.containsKey(GuideField.DOCUMENTS) ? store.documents(id) : List.of(),
-                original, card, store.sidoCodes(id), store.jobCodes(id), asked, median ? incomes.current().orElse(null) : null);
+                original, card, store.sidoCodes(id), store.jobCodes(id), asked, median ? incomes.current().orElse(null) : null,
+                store.documentLinks(original.documents()));
     }
 
     /** 원본의 0 은 '제한 없음'이다. */

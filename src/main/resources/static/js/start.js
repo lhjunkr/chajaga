@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          처음 화면. 전에 넣은 조건이 다 있으면 필요한 도움부터
@@ -108,7 +108,7 @@
   //         compact 낮은 화면에서 위쪽을 줄임 }
   function show(title, text, step, children, more) {
     const o = Object.assign({ white: step === 0, tab: step === null ? "mine" : step === 1 ? "find" : null, back: step !== null }, more);
-    heading.textContent = title;
+    heading.replaceChildren.apply(heading, P.nums(title));
     lead.textContent = text || "";
     lead.hidden = !text;
     kicker.textContent = o.kicker || "";
@@ -565,9 +565,16 @@
     return [button("틀렸어요", function () { menu.querySelector(".more-button").click(); P.sheet("어디가 틀렸나요?", P.reportForm(where, "틀렸어요", options)); }, "item")];
   }
 
-  // 금액. 짧은 것만 크게 보인다
-  function money(text) {
-    return h("p", { class: "money" + (text.length > 24 ? " long" : text.length > 11 ? " mid" : "") }, text);
+  // 금액. 여러 개면 한 줄에 하나씩, 짧은 것만 크게 보인다
+  function money(lines) {
+    const longest = Math.max.apply(null, lines.map(function (t) { return t.length; }));
+    return h("div", { class: "money" + (longest > 24 ? " long" : longest > 11 || lines.length > 1 ? " mid" : "") }, lines.map(function (t) { return h("p", null, P.nums(t)); }));
+  }
+
+  // 카드의 금액과 기간. 빌리는 돈이면 그렇게 적는다
+  function moneyBox(card, title) {
+    const m = window.ChajagaPlain.money(card, title);
+    return [m.label && h("p", { class: "sub" }, m.label), m.lines.length > 0 ? money(m.lines) : h("p", null, P.nums(card.summary || "")), m.period && h("p", { class: "sub" }, P.nums(m.period))];
   }
 
   // 시작하지 않았으면 여정을 만들고 연다
@@ -590,11 +597,10 @@
   }
 
   function bestCard(item, reason) {
-    const card = item.card, amount = what(item), checks = item.checks.map(function (c) { return CHECKS[c]; });
+    const card = item.card, checks = item.checks.map(function (c) { return CHECKS[c]; });
     return h("section", { class: "card best" },
       h("h2", { class: "two-lines" }, item.title),
-      amount ? money(amount) : card && card.summary && h("p", null, card.summary),
-      card && card.period && h("p", { class: "sub" }, "받는 기간: " + card.period),
+      card && (card.amount || !item.annualKrw) ? moneyBox(card, item.title) : what(item) && money([what(item)]),
       reason && h("p", null, reason),
       card && h("p", { class: "sub" }, [card.kinds.join(" · "), "대상: " + (card.target || "") + (card.targetCheck ? (card.target ? " (확인 필요)" : "확인 필요") : "")].filter(Boolean).join(", ")),
       h("p", { class: "sub" }, [item.org, "출처 " + (SOURCES[item.source] || item.source)].filter(Boolean).join(", ")),
@@ -636,7 +642,7 @@
     }
     let item = journeys.get(id);
     if (!item) {   // 주소만 받아서 연 사람: 눌러야 시작한다
-      show("이 정책을\n신청해 볼까요?", coach.org, 2, [due(coach.applyStartDate, coach.applyEndDate, coach.periodNeedsCheck), P.original("지원 내용", coach.original.support)],
+      show("이 정책을\n신청해 볼까요?", coach.org, 2, [due(coach.applyStartDate, coach.applyEndDate, coach.periodNeedsCheck), benefit(), foot([benefitPart()].filter(Boolean))],
         { white: true, kicker: coach.title, dock: act("이 정책으로 시작", async function () {
           const result = await journeys.start({ id: id, title: coach.title, end: coach.applyEndDate });
           if (result.ok) route();
@@ -663,19 +669,16 @@
     const parts = (screen.parts || []).filter(Boolean);
     show(screen.title, screen.lead, STEP_NO[name], [
       !screen.only && item.localOnly && h("p", { class: "msg" }, "이 정책의 진행 상황은 서버에 저장하지 않고 이 브라우저에만 둡니다. 로그아웃하면 지워집니다."),
-      screen.body, foot(id, parts)
+      screen.body, foot(parts)
     ], { white: true, kicker: screen.kicker === undefined ? coach.title : screen.kicker, dock: screen.dock, meter: screen.meter,
-      menu: [parts.length > 0 && reportMenu("정책 " + id, parts.map(function (p) { return p[0]; })),
+      menu: [screen.menu, h("a", { href: "/p/" + id, target: "_blank", rel: "noopener" }, "정책 원문 전체"), parts.length > 0 && reportMenu("정책 " + id, parts.map(function (p) { return p[0]; })),
         item.state !== "STOPPED" && journeys.NEXT[item.state].indexOf("STOPPED") >= 0 && act("이 신청 그만두기", function () { return move("STOPPED"); }, "item"),
-        removeButton(id)].flat() });
+        removeButton(id), h("p", { class: "sub" }, "출처: " + coach.sourceLabel)].flat() });
   }
 
-  // 화면 맨 아래: AI 정리 표시와 원문 링크를 화면마다 한 번만. parts = 이 화면에 보인 칸 [[이름, AI 정리인가]]
-  function foot(id, parts) {
-    return h("div", { class: "stack" },
-      parts.some(function (p) { return p[1]; }) && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요."),
-      h("p", { class: "sub" }, "출처: " + coach.sourceLabel + ", 정부 기관 아님. ",
-        h("a", { href: "/p/" + id, target: "_blank", rel: "noopener" }, "정책 원문 전체")));
+  // 화면 맨 아래: AI 정리 표시를 화면마다 한 번만. 출처와 원문 링크는 더보기에 있다. parts = 이 화면에 보인 칸 [[이름, AI 정리인가]]
+  function foot(parts) {
+    return parts.some(function (p) { return p[1]; }) && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요.");
   }
 
   function aiPart(key, title) {
@@ -706,8 +709,11 @@
     go("p=" + coach.policyId + "&step=" + step);
   }
 
+  // 서류 화면에 보일 것이 있는가. "공고문 참조"뿐이면 화면을 만들지 않고 신청 순서에서 공고문을 열게 한다
   function hasDocs() {
-    return coach.documents.length > 0 || !!coach.original.documents;
+    if (coach.documents.length > 0) return true;
+    const found = window.ChajagaPlain.documents(coach.original.documents);
+    return found === null || found.items.length > 0;
   }
 
   // 순서가 있는 안내: 번호 하나에 행동 하나
@@ -736,10 +742,9 @@
   // 답은 이 탭의 sessionStorage 에만 둔다. 서버로는 사용자가 누른 '신청하러 가기'의 결과(걸림 · 안 걸림)만 간다
 
   const ANSWER_KEY = "chajaga.answers.";
-  const ANSWERS = [["no", "아니요"], ["yes", "네"]];
+  const ANSWERS = [["yes", "네"], ["no", "아니요"]];
   const SAID = { yes: "네", no: "아니요", unknown: "잘 모르겠어요" };
   const BULLET = /^[\sㅇ○◦□·∙•*-]+/;
-  const LAST_ANSWERS = [["none", "없어요"], ["some", "있어요"]];
 
   // 넣은 조건 { age, sido, job }. 모르면 null
   function me() {
@@ -782,29 +787,25 @@
     const min = coach.minAge, max = coach.maxAge;
     const names = function (codes, list) { return codes.map(function (c) { return nameOf(list, c); }).filter(Boolean).join(", "); };
     if (coach.ageText && (min || max) && (!mine.age || (min && max && min > max))) out.push({ sentence: "나이: " + coach.ageText });
-    if (!mine.sido && coach.sidoCodes.length > 0 && coach.sidoCodes.length < sidoList.length) out.push({ sentence: "지역: " + names(coach.sidoCodes, sidoList) });
+    if (!mine.sido && coach.sidoCodes.length > 0 && coach.sidoCodes.length < sidoList.length) out.push({ sentence: "사는 곳: " + names(coach.sidoCodes, sidoList) + (coach.sidoCodes.length > 1 ? " 중 하나" : "") });
     if (coach.jobCodes.length > 0 && coach.jobCodes.indexOf(mine.job) < 0) {
-      out.push({ sentence: "취업 상태: " + names(coach.jobCodes, jobList), topic: coach.jobCodes.length === 1 ? window.ChajagaCheck.TOPICS[coach.jobCodes[0]] : null });
+      out.push({ sentence: "취업 상태: " + names(coach.jobCodes, jobList) + (coach.jobCodes.length > 1 ? " 중 하나" : ""), topic: coach.jobCodes.length === 1 ? window.ChajagaCheck.TOPICS[coach.jobCodes[0]] : null });
     }
     return out;
   }
 
-  // 질문이 없는 정책: 원문의 조건을 문장마다 줄을 나눠 보인다
-  function conditions() {
-    const o = coach.original;
-    const parts = [["추가 자격", o.qualification], ["소득", coach.incomeText], ["넣은 조건과 비교하지 못했어요", unsure().map(function (u) { return u.sentence; }).join("\n")],
-      ["그 밖의 안내", o.etc], ["신청 기간", coach.applyPeriodText && coach.applyPeriodText.replace(/\b(20\d\d)(\d\d)(\d\d)\b/g, "$1.$2.$3")]]
-      .filter(function (p) { return p[1]; }).map(function (p) { return [h("h4", null, p[0]), P.lines(p[1])]; });
-    return h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, "자격 조건"), P.grade("original")),
-      !o.qualification && h("p", null, "원문에 추가 자격이 적혀 있지 않아요. 신청처 공고문에서 한 번 더 확인하세요."), parts);
+  // 물을 것. 만들어 둔 질문이 없으면 자격 원문에서 읽을 수 있는 조건만 마지막 질문으로 묻는다
+  function questions() {
+    const rules = window.ChajagaCheck, o = coach.original;
+    if (coach.questions && rules.any(coach.questions, me().age)) return coach.questions;
+    return rules.plain(window.ChajagaPlain.split([o.qualification, coach.incomeText].filter(Boolean).join("\n")));
   }
 
   // 받을 수 있는 혜택: 금액 · 기간. 금액이 없으면 한 줄 요약, 요약도 없으면 원문
   function benefit() {
     const c = coach.card;
     if (!c || !(c.amount || c.summary)) return P.original("지원 내용", coach.original.support);
-    return h("section", { class: "card hero" }, c.amount ? h("p", { class: "money" }, c.amount) : h("p", null, c.summary),
-      c.period && h("p", { class: "sub" }, "받는 기간: " + c.period));
+    return h("section", { class: "card hero" }, moneyBox(c, coach.title));
   }
 
   function benefitPart() {
@@ -834,11 +835,14 @@
 
   // 질문 → 묻지 못한 조건 → 결과. 한 번에 하나만 보인다
   function askScreen() {
-    const rules = window.ChajagaCheck, set = coach.questions, mine = me(), answers = readAnswers();
-    const run = function () { return rules.run(set, mine, answers, unsure()); };
+    const rules = window.ChajagaCheck, set = questions(), mine = me(), answers = readAnswers();
+    const extra = { more: unsure(), original: coach.original.qualification, ages: mine.age ? [coach.minAge, coach.maxAge].filter(Boolean) : [] };
+    const run = function () { return rules.run(set, mine, answers, extra); };
     const save = function () { remember(ANSWER_KEY + coach.policyId, JSON.stringify(answers)); };
     const answered = function (s) { return s.asked.map(rules.key).concat(s.last && s.last.answer ? [s.last.key] : []); };
-    let s = run(), keys = answered(s), before;
+    let s = run(), before;
+    if (rules.upgrade(s, answers)) { save(); s = run(); }
+    let keys = answered(s);
 
     // 주소의 n 이 답한 수보다 작으면 그 질문으로 돌아온 것이다. 그 뒤의 답은 앞의 답에 따라 달라지므로 함께 지운다
     const wanted = new URLSearchParams(location.hash.slice(1)).get("n");
@@ -872,32 +876,40 @@
           incomeTable(q.question + "\n" + q.evidence)] };
     }
     if (!s.result) {
-      const except = s.last.sentences.some(function (t) { return /제외|불가|제한|금지|중단|안 ?[됨돼되]/.test(t); });
-      return { title: "이 중 해당하지 않는 조건이 있나요?", lead: ONLY_HERE, only: true, meter: [s.asked.length + 1, s.asked.length + 1, "자격 확인, 마지막 질문"],
-        parts: [["묻지 못한 조건", false]], dock: choose(s.last.key, LAST_ANSWERS), body: [
-          P.lines(s.last.sentences.join("\n")),
-          except && h("p", { class: "sub" }, "'제외'나 '불가'처럼 받을 수 없는 경우에 내가 들어가면 '있어요'를 고르세요.")] };
+      return { title: "이 조건에\n모두 해당하나요?", lead: ONLY_HERE, only: true, meter: [s.asked.length + 1, s.asked.length + 1, "자격 확인, 마지막 질문"],
+        parts: [["마지막 질문의 조건", false]], dock: choose(s.last.key, ANSWERS), body: [
+          h("ul", { class: "choices" }, s.last.sentences.map(function (t) { return h("li", null, P.bold(t)); }))] };
     }
 
-    const again = keys.length > 0 && h("div", null, button("처음부터 다시 답하기", function () {
+    const again = keys.length > 0 && button("처음부터 다시 답하기", function () {
       askFrom = here + 1;
       go("p=" + coach.policyId + "&step=check&n=0");
-    }, "link quiet"));
+    }, "item");
+    const type = s.types.length > 0 && h("p", null, "해당하는 유형: " + s.types.join(", "));
     if (s.result === "OK") {
-      return { title: "신청할 수 있어 보여요", parts: [["판정", false], benefitPart()], dock: act("신청하러 가기", check("CLEAR")), body: [
-        s.types.length > 0 && h("p", null, "해당하는 유형: " + s.types.join(", ")), benefit(), again] };
+      return { title: "신청할 수 있어 보여요", lead: "최종 자격은 신청처가 확인해요", menu: again, parts: [["판정", false], benefitPart()],
+        dock: act("신청하러 가기", check("CLEAR")), body: [type, benefit()] };
+    }
+    // 걸리는 것은 없지만 보이지 못한 조건이 남았다. 물어본 것이 없으면 맞는다고 말하지 않는다
+    if (s.result === "NEAR") {
+      const some = keys.length > 0;
+      return { title: some ? "거의 다 맞아요" : "신청 자격을\n확인해 보세요", lead: (some ? "남은" : "신청") + " 조건은 공고문에서 확인하세요", menu: again,
+        parts: [["판정", false], benefitPart(), aiPart("exclusion", "받을 수 없는 경우"), aiPart("check_question", "확인 질문"), aiPart("conflict_hint", "함께 받을 수 없는 것")],
+        dock: [notice("btn line"), act("신청하러 가기", check("CLEAR"))], body: [type, benefit(), P.ai("이런 경우 받을 수 없어요", coach.ai.exclusion),
+          P.ai("스스로 확인해 보세요", coach.ai.check_question), P.ai("함께 받을 수 없는 것", coach.ai.conflict_hint)] };
     }
     const why = rules.explain(s, answers);
     if (s.result === "HARD") {
-      return { title: "지금은\n신청하기 어려워요", parts: [["판정", false], ["조건", false]], dock: [otherPolicy(), anyway()], body: [
-        reasons("이 답 때문이에요", why.items), again] };
+      return { title: "지금은\n신청하기 어려워요", menu: again, parts: [["판정", false], ["조건", false]], dock: [otherPolicy(), anyway()], body: [
+        reasons("이 답 때문이에요", why.items)] };
     }
     const n = why.items.length;
     const call = rules.phone((coach.ai.contact || []).map(function (c) { return c.value; }));
-    return { title: why.risky ? "신청이 안 될 수도 있어요" : n > 3 ? "확인할 것이\n" + n + "가지 있어요" : n > 1 ? n + "가지만 더\n확인하면 돼요" : "하나만 더\n확인하면 돼요",
+    return { menu: again, title: why.risky ? "신청이 안 될 수도 있어요" : n > 3 ? "확인할 것이\n" + n + "가지 있어요" : n > 1 ? n + "가지만 더\n확인하면 돼요" : "하나만 더\n확인하면 돼요",
       parts: [["판정", false], ["조건", false], call && ["전화번호", true]], dock: [askWhere(call), anyway()], body: [
         n > 0 ? reasons("이것을 확인해 보세요", why.items) : h("p", null, "원문만으로는 내 나이에 맞는 조건을 알 수 없어요."),
-        askWho(call), h("div", null, otherPolicy("link"), again && again.firstChild)] };
+        s.hidden > 0 && h("p", null, "남은 조건은 공고문에서 확인하세요. ", call && h("a", { href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기")),
+        askWho(call), h("div", null, otherPolicy("link"))] };
   }
 
   // 이유: 물어본 것은 질문과 내 답, 묻지 못한 조건은 원문
@@ -915,8 +927,11 @@
   }
 
   function askWhere(call) {
-    return call ? h("a", { class: "btn", href: "tel:" + call.number.replace(/\D/g, "") }, "전화로 물어보기")
-      : h("a", { class: "btn", href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기");
+    return call ? h("a", { class: "btn", href: "tel:" + call.number.replace(/\D/g, "") }, "전화로 물어보기") : notice("btn");
+  }
+
+  function notice(kind) {
+    return h("a", { class: kind, href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기");
   }
 
   function anyway() {
@@ -934,19 +949,16 @@
           dock: button(STEP_NO[now] < STEP_NO.result ? "신청하러 가기" : "이어서 하기", function () { open(now); }) };
       }
       if (stop) return { title: "지금은\n신청하기 어려워요", parts: [["판정", false]], body: stopped, dock: [otherPolicy(), anyway()] };
-      if (coach.questions && window.ChajagaCheck.any(coach.questions, me().age)) return askScreen();
-      return { title: "내 조건에 맞는지\n확인해 보세요", lead: "걸리는 조건이 없으면 신청하러 가세요.",
-        parts: [benefitPart(), ["자격 조건", false], aiPart("exclusion", "받을 수 없는 경우"), aiPart("check_question", "확인 질문"), aiPart("conflict_hint", "함께 받을 수 없는 것")],
-        body: [benefit(), P.ai("이런 경우 받을 수 없어요", coach.ai.exclusion), P.ai("스스로 확인해 보세요", coach.ai.check_question),
-          P.ai("함께 받을 수 없는 것", coach.ai.conflict_hint), conditions()],
-        dock: [act("신청하러 가기", check("CLEAR")), act("걸리는 게 있지만 신청하러 가기", check("WARNED"), "link quiet")] };
+      return askScreen();
     },
 
     docs: function (item) {
-      const listed = coach.documents.length > 0;
-      return { title: "이런 서류가 필요해요", parts: [["제출 서류", listed], aiPart("attach_caution", "첨부할 때 주의")], body: [
-        listed ? numbered(coach.documents.map(documentRow)) : P.original("제출 서류", coach.original.documents),
-        P.ai("첨부할 때 주의", coach.ai.attach_caution)
+      const listed = coach.documents.length > 0, found = listed ? null : window.ChajagaPlain.documents(coach.original.documents);
+      return { title: "이런 서류가 필요해요", parts: [["필요한 서류", listed], aiPart("attach_caution", "첨부할 때 주의")], body: [
+        listed ? numbered(coach.documents.map(documentRow)) : found ? numbered(found.items.map(paperRow))
+          : h("section", { class: "card" }, P.lines(coach.original.documents)),
+        P.ai("첨부할 때 주의", coach.ai.attach_caution),
+        found && found.more && h("p", { class: "sub" }, found.more === "ask" ? "심사할 때 서류를 더 요구할 수 있어요." : "이 밖에 더 내는 서류가 있을 수 있어요.")
       ], dock: act("다음", async function () {
         const result = item.state === "CHECKED" ? await journeys.move(coach.policyId, "PREPARED") : null;
         if (!result || result.ok) open("apply");
@@ -960,37 +972,40 @@
       const finish = finishing();
       const site1 = rules.siteName(site), using = route.done === "이용함", applySite = site && site.role === "APPLY";
       const place = site1 || (route.kind === "GUIDE" ? "기관 안내" : applySite ? "신청 사이트" : "기관 홈페이지");
-      const name = [h("h3", null, "정책 이름을 복사해요"), P.copy(coach.title), coach.org && h("p", { class: "sub" }, "담당: " + coach.org)];
       const path = rules.menuPath(method);   // 정책 원문의 메뉴가 사이트 공통 예시보다 먼저다
       const menu = path || (site && site.searchHint);
       const contact = (coach.ai.contact || []).map(function (c) { return c.value; }).join(", ");
-      // 원문은 번호 목록이 대신하지 못할 때만: 열 사이트가 없거나, 메뉴도 신청 방식 정리도 없을 때
-      const showMethod = method && (!route.url || (!path && !coach.ai.apply_mode));
-      const visit = !showMethod && rules.visitLine(method);
-      const mode = !visit && route.modes.indexOf("OFFLINE") >= 0 && coach.ai.apply_mode;
+      const away = window.ChajagaPlain.offline(method, route.modes);   // 방문 · 우편
+      const steps = route.url && !away.only;   // 사이트를 열어 신청하는 순서를 보이는가
       const verb = using ? "이용하세요" : "신청하세요";
-      const title = route.url ? place + "에서\n" + (applySite || using ? "이렇게 " + verb : "신청 방법을 확인하세요")
-        : !route.noRoute ? "이렇게 " + verb : route.modes.indexOf("NONE") >= 0 ? "직접 신청하는\n정책이 아니에요" : "담당 기관에\n물어보세요";
-      return { title: title, kicker: null,
-        parts: [["신청 링크", false], site && ["로그인 · 메뉴 안내", false], method && ["신청 방법", false], mode && ["신청 방식", true],
+      const title = away.only && !using ? { "방문": "방문해서", "우편": "우편으로" }[away.label] || "방문하거나\n우편으로" : null;
+      const siteRow = function () {
+        const row = P.row(place + " 열기", null, route.url, true);
+        row.rel = "noopener noreferrer nofollow";
+        if (canMove) row.addEventListener("click", finish.opened);
+        return row;
+      };
+      return { title: title ? title + (away.label.length > 2 ? " " : "\n") + "신청하세요" : steps ? place + "에서\n" + (applySite || using ? "이렇게 " + verb : "신청 방법을 확인하세요")
+          : !route.noRoute ? "이렇게 " + verb : route.modes.indexOf("NONE") >= 0 ? "직접 신청하는\n정책이 아니에요" : "담당 기관에\n물어보세요", kicker: steps ? null : undefined,
+        parts: [["신청 링크", false], site && ["로그인 · 메뉴 안내", false], method && ["신청 방법", false],
           aiPart("form_tip", "입력칸 설명"), aiPart("pre_submit", "내기 전에 확인"), contact && ["문의할 곳", true]],
-        dock: [route.url && h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: canMove ? finish.opened : null }, place + " 열기"),
-          applying && finish.done], body: [
-        !route.url ? h("section", { class: "stack" }, name) : numbered([name,
+        dock: [steps && h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: canMove ? finish.opened : null }, place + " 열기"), applying && finish.done(steps ? "link" : "btn")], body: [
+        steps && numbered([[h("h3", null, "정책 이름을 복사해요"), P.copy(coach.title)],
           [h("h3", null, "아래 버튼으로 " + rules.object(place) + " 열어요"),
             route.kind === "GUIDE" && h("p", { class: "sub" }, "신청 화면이 아니라 기관 안내로 연결돼요. 복사한 이름으로 찾아보세요.")],
-          site && site.loginHint && [h("h3", null, /로그인/.test(site.loginHint) ? "로그인해요" : "이런 곳이에요"), h("p", { class: "sub" }, site.loginHint)],
-          menu && [h("h3", null, applySite && !using ? "메뉴에서 신청해요" : "메뉴에서 찾아요"), h("p", path ? null : { class: "sub" }, menu), path && h("p", { class: "sub" }, "정책 원문에 적힌 메뉴예요.")]]),
-        route.url && site && (site.loginHint || site.searchHint) && h("p", { class: "sub" }, P.grade("person"), " " + site.name + " 안내예요. " + (site.commonCautions || "")),
+          site && site.loginHint && /로그인/.test(site.loginHint) && [h("h3", null, "로그인해요"), h("p", { class: "sub" }, site.loginHint)],
+          menu && [h("h3", null, applySite && !using ? "메뉴에서 신청해요" : "메뉴에서 찾아요"), h("p", path ? null : { class: "sub" }, menu)]]),
+        steps && site && site.commonCautions && h("p", { class: "sub" }, P.grade("person"), " " + site.commonCautions),
         route.noRoute && h("p", { class: "box" }, route.modes.indexOf("NONE") >= 0 ? NOT_MINE : "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
-        showMethod && P.original("신청 방법", method),
-        visit && h("p", { class: "box" }, "방문 · 우편: " + (visit.length <= 90 ? visit : "신청할 수 있어요. 자세한 방법은 아래 '정책 원문 전체'에서 확인하세요.")),
-        mode && h("p", { class: "box" }, "신청 방식: " + mode[0].value),
+        !steps && method && h("section", { class: "card" }, P.lines(method)),
         P.ai("입력칸 설명", coach.ai.form_tip),
         P.ai("내기 전에 확인", coach.ai.pre_submit),
-        contact && h("p", null, h("strong", null, "문의할 곳: "), contact),
-        !hasDocs() && h("p", { class: "sub" }, "원문에 서류 안내가 없어요. 신청처에서 확인하세요."),
-        (hasDocs() || applying) && h("div", { class: "rows" }, hasDocs() && P.row("필요한 서류 다시 보기", null, function () { open("docs"); }), applying && finish.blocked)
+        contact && h("p", null, h("strong", null, "문의할 곳: "), P.nums(contact)),
+        h("div", { class: "rows" }, [
+          steps && method && P.row((away.label ? away.label + " " : "") + "신청 방법 보기", null, function () { P.sheet("신청 방법", P.lines(method)); }),
+          hasDocs() ? P.row("필요한 서류 다시 보기", null, function () { open("docs"); }) : P.row("필요한 서류는 공고문에서 확인하세요", null, "/p/" + coach.policyId, true),
+          route.url && !steps && siteRow(),
+          applying && finish.blocked].filter(Boolean))
       ] };
     },
 
@@ -1015,7 +1030,7 @@
   function finishing() {
     const id = coach.policyId;
     let saving = null;   // 사이트를 열 때 뒤에서 하는 MOVED 저장
-    const done = act(coach.route.done === "이용함" ? "이용했어요" : "신청을 마쳤어요", async function () {
+    const done = function (kind) { return act(coach.route.done === "이용함" ? "이용했어요" : "신청을 마쳤어요", async function () {
       if (saving) await saving;
       const now = journeys.get(id);
       for (const to of now ? window.ChajagaApply.toSubmitted(now.state) : []) {
@@ -1024,7 +1039,7 @@
       }
       open("result");
       return null;
-    }, coach.route.url ? "link" : "btn");
+    }, kind); };
     // 화면을 다시 그리지 않는다 → 돌아왔을 때 보던 자리가 그대로다. 저장하지 못했으면 done 이 다시 저장한다
     const opened = function () {
       const now = journeys.get(id);
@@ -1052,6 +1067,13 @@
       NOT_ELIGIBLE: "안내받은 이유를 확인하세요. 이 신청은 그만두고 다른 정책을 볼 수 있어요.",
       OTHER: "담당 기관에 사업명을 말하고 물어보세요."
     }[reason];
+  }
+
+  // 원문에서 나눈 서류 이름. 발급 링크는 서류 사전에 같은 이름이 있을 때만 붙인다
+  function paperRow(name) {
+    const d = window.ChajagaPlain.sameDocument(name, coach.documentLinks || []);
+    const from = d && window.ChajagaApply.docSource(d);
+    return [h("h3", null, name), from && from.link && h("p", null, h("a", { href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, from.link))];
   }
 
   function documentRow(d) {

@@ -19,9 +19,6 @@ for (const text of ["사업참여 신청‧심사 → 협약/인턴약정 → �
   "○ 온라인 신청서 제출 → 내부심사 → 개별 통보", "○ 신청양식\n· 광주테크노파크 홈페이지(www.gjtp.or.kr) → [정보마당] → [지원사업공고]", "참여자 고용24 정보 등록 ▶ 프로그램 참여 및 이수",
   "2026-11-04 ~ 11-13 방문 접수", "<당근앱> 을 통한 신청", "", null]) assert.equal(A.menuPath(text), null, text);
 
-assert.equal(A.visitLine("온라인 신청\n- (우편 또는 방문) 의령군 의령읍 충익로 63"), "(우편 또는 방문) 의령군 의령읍 충익로 63");
-assert.equal(A.visitLine("온라인 신청만 가능(방문접수 불가)"), null);
-assert.equal(A.visitLine(null), null);
 
 const doc = (group, issuer, issueUrl = null) => A.docSource({ group, issuer, issueUrl });
 assert.deepEqual(doc("ISSUE", "정부24", "u"), { link: "정부24에서 발급하기", line: null });

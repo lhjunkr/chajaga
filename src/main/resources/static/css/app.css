@@ -111,10 +111,13 @@ button.link + button.link { margin-left: 16px; }
 /* 더보기 · 목록 줄 · 아래 창 */
 .more { position: relative; }
 .more-list { position: absolute; top: 48px; right: -8px; z-index: 5; width: max-content; min-width: 190px; max-width: 280px; padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
-.more-list > button { display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 8px 14px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); text-align: left; cursor: pointer; }
-.more-list > button:active { background: var(--fill); }
+.more-list > a { text-decoration: none; }
+.more-list > p { padding: 8px 14px; }
+.more-list > :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 8px 14px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); text-align: left; cursor: pointer; }
+.more-list > :is(a, button):active { background: var(--fill); }
 .rows { padding: 4px 24px; border-radius: var(--r-card); background: var(--paper); }
 .rows > * + * { border-top: 1px solid var(--line); }
+.rows > .row-go + .row-go { border-top: 1px solid var(--line); }
 body:not(.gray) .app .rows { padding: 0; }
 .row-go { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 18px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .row-go svg { flex: none; margin-right: -4px; color: var(--edge); }
@@ -135,6 +138,7 @@ body:not(.gray) .app .rows { padding: 0; }
 .money { color: var(--accent); font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; }
 .money.mid { font-size: 30px; }
 .money.long { font-size: 22px; line-height: 1.4; letter-spacing: -.01em; }
+.nb { white-space: nowrap; }
 .best .money { margin-top: 4px; }
 .wait { display: grid; gap: 12px; }
 .wait span { height: 92px; border-radius: var(--r-card); background: var(--line); }

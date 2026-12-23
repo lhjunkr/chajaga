@@ -172,11 +172,16 @@
   }
 
   const MARK = /^[\s"“”']*(?:([□■◆▣▶])|([ㅇ○◦●∘ο])|([-–·•∙‧⁃])|([*※☞]+)|([①-⑳]|\(?\d{1,2}[.)](?!\d)|[가-하][.)]))\s*/;
-  const NUMBER = /(\d[\d,.]*\s?(?:[~∼-]\s?\d[\d,.]*\s?)?(?:%p?|퍼센트|천만\s?원|백만\s?원|만\s?원|억\s?원?|원|만|세|개월|주|년|일|시간|분|회|명|점|㎡|호|순위|배)?)/;
+  const NUMBER = /((?:\d+\s?[억천]\s?(?=\d))?\d[\d,.]*\s?(?:[~∼-]\s?\d[\d,.]*\s?)?(?:%p?|퍼센트|천만\s?원|백만\s?원|만\s?원|천\s?원|억\s?원?|원|만|세|개월|주|년|일|시간|분|회|명|점|㎡|호|순위|배)?)/;
 
-  // 숫자를 굵게
+  // 숫자를 굵게. 숫자와 단위("4,500만원")는 줄이 바뀌어도 떨어지지 않는다
   function bold(text) {
-    return text.split(new RegExp(NUMBER.source, "g")).map(function (part, i) { return i % 2 ? h("strong", null, part) : part; });
+    return text.split(new RegExp(NUMBER.source, "g")).map(function (part, i) { return i % 2 ? h("strong", { class: "nb" }, part) : part; });
+  }
+
+  // 굵게 하지 않고 숫자와 단위만 붙여 둔다
+  function nums(text) {
+    return text.split(new RegExp(NUMBER.source, "g")).map(function (part, i) { return i % 2 ? h("span", { class: "nb" }, part) : part; });
   }
 
   // 원문을 문장마다 한 줄로. 글머리표(ㅇ · - · * · □)는 들여쓰기로 바꾸고, 글자는 고치지 않는다
@@ -214,5 +219,5 @@
     })));
   }
 
-  global.Parts = { h: h, button: button, grade: grade, icon: icon, tabs: tabs, answers: answers, copy: copy, report: report, reportForm: reportForm, sheet: sheet, more: more, row: row, original: original, lines: lines, bold: bold, ai: ai, field: field, chips: chips };
+  global.Parts = { h: h, button: button, grade: grade, icon: icon, tabs: tabs, answers: answers, copy: copy, report: report, reportForm: reportForm, sheet: sheet, more: more, row: row, original: original, lines: lines, bold: bold, nums: nums, ai: ai, field: field, chips: chips };
 })(window);

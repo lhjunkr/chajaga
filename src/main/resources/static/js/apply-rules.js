@@ -1,7 +1,6 @@
 // 신청 순서 화면이 원문에서 뽑아 쓰는 글. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-060 · D-063 · D-067
 //
 //   ChajagaApply.menuPath(method)  원문에 적힌 메뉴 경로 "복지로 로그인 > 서비스 신청 > …". 확실하지 않으면 null
-//   ChajagaApply.visitLine(method) 방문 · 우편 신청이 적힌 원문 한 줄. 없으면 null
 //   ChajagaApply.docSource(doc)    서류를 어디서 받는가 → { link: 링크 글 | null, line: 한 줄 | null }
 //   ChajagaApply.siteName(site)    화면에 부를 사이트 이름. 묶음 이름이면 null
 //   ChajagaApply.object(name)      이름 뒤에 을 · 를을 붙인다
@@ -71,11 +70,6 @@
     return null;
   }
 
-  function visitLine(method) {
-    const row = (method || "").split("\n").find(function (r) { return /방\s*문|우편/.test(r) && !/방문\s?(?:신청|접수)?\s?(?:은|는)?\s?불가/.test(r); });
-    return row ? row.replace(BULLET, "").replace(/\s+/g, " ").trim() : null;
-  }
-
   // 사전의 발급처 글을 이용자가 읽을 말로. "정부24(…에서도 발급)" · "정부24 · 복지로" · "공고 첨부 서식" 같은 모양이고, "(확인 필요)"는 우리끼리 적어 둔 말이다
   function docSource(doc) {
     const text = doc.issuer || "";
@@ -114,5 +108,5 @@
     return { PREPARED: ["MOVED", "SUBMITTED"], MOVED: ["SUBMITTED"] }[state] || [];
   }
 
-  global.ChajagaApply = { menuPath: menuPath, visitLine: visitLine, docSource: docSource, siteName: siteName, object: object, toSubmitted: toSubmitted };
+  global.ChajagaApply = { menuPath: menuPath, docSource: docSource, siteName: siteName, object: object, toSubmitted: toSubmitted };
 })(typeof window === "undefined" ? globalThis : window);
