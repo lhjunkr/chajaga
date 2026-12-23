@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          조건 입력
@@ -550,6 +550,7 @@
 
   const ANSWER_KEY = "chajaga.answers.";
   const ANSWERS = [["yes", "네"], ["no", "아니요"], ["unknown", "모르겠어요"]];
+  const BULLET = /^[\sㅇ○◦□·∙•*-]+/;
   const LAST_ANSWERS = [["none", "없어요"], ["some", "있어요"], ["unknown", "모르겠어요"]];
 
   // 넣은 조건 { age, sido, job }. 모르면 null
@@ -621,7 +622,7 @@
   }
 
   function otherPolicy(kind) {
-    return button("다른 정책 고르기", function () { go(recall(PICK_KEY) || ""); }, kind);
+    return button("다른 정책 보기", function () { go(recall(PICK_KEY) || ""); }, kind);
   }
 
   // 질문 → 묻지 못한 조건 → 결과. 한 번에 하나만 보인다
@@ -654,7 +655,7 @@
         h("p", { class: "sub" }, "질문 " + (s.asked.length + 1)),
         h("h2", { tabindex: "-1" }, q.question),
         !mine.age && (q.minAge || q.maxAge) && h("p", { class: "sub" }, "만 " + (q.minAge || "") + " ~ " + (q.maxAge || "") + "세에게만 해당하는 질문이에요."),
-        q.choices.length > 0 && h("ul", { class: "choices" }, q.choices.map(function (c) { return h("li", null, P.bold(c.replace(/^[\sㅇ○◦□·∙•*-]+/, ""))); })),
+        q.choices.length > 0 && h("ul", { class: "choices" }, q.choices.map(function (c) { return h("li", null, P.bold(c.replace(BULLET, ""))); })),
         incomeTable(q.question + "\n" + q.evidence),
         choose(rules.key(q), ANSWERS),
         s.asked.length === 0 && h("p", { class: "sub" }, "답은 이 브라우저에만 두고 서버로 보내지 않아요."),
@@ -679,27 +680,43 @@
       return { title: coach.title, lead: "자격 확인 결과예요", parts: [["판정", false], benefitPart()], body: [
         verdict("신청할 수 있어 보여요", types), benefit(), h("div", null, act("신청하러 가기", check("CLEAR"))), back] };
     }
-    const r = s.reasons[0];
-    const reason = r ? "'" + r.question + "'에 '" + ANSWERS.find(function (a) { return a[0] === answers[rules.key(r)]; })[1] + "'라고 답했어요."
-      : answeredLast === "some" ? "해당하지 않는 조건이 있다고 답했어요."
-      : answeredLast === "unknown" ? "해당하는지 모르는 조건이 있다고 답했어요."
-      : "원문만으로는 내 나이에 맞는 조건을 알 수 없어요.";
+    const why = rules.explain(s, answers);
     if (s.result === "HARD") {
-      return { title: coach.title, lead: "자격 확인 결과예요", parts: [["판정", false]], body: [
-        verdict("지금은 신청하기 어려워요", h("p", null, reason)),
-        h("div", null, otherPolicy(), act("그래도 신청하러 가기", check("WARNED"), "link quiet")), back] };
+      return { title: coach.title, lead: "자격 확인 결과예요", parts: [["판정", false], ["조건", false]], body: [
+        verdict("지금은 신청하기 어려워요", reasons("이 조건 때문이에요", why.items)),
+        h("div", null, otherPolicy()), h("div", null, anyway()), back] };
     }
-    const contact = (coach.ai.contact || []).map(function (c) { return c.value; });
-    return { title: coach.title, lead: "자격 확인 결과예요", parts: [["판정", false], aiPart("contact", "문의처")], body: [
-      verdict("신청 전에 물어보세요", [h("p", null, reason),
-        h("p", null, h("strong", null, "문의처: "), contact.length > 0 ? contact.join(", ") : (coach.org || "신청처") + " (전화번호는 신청처 공고문에서 확인하세요)")]),
-      h("div", null, act("신청하러 가기", check("WARNED"))), back] };
+    const n = why.items.length;
+    const title = why.risky ? "신청이 안 될 수도 있어요" : n > 1 ? n + "가지만 더 확인하면 돼요" : "하나만 더 확인하면 돼요";
+    const call = rules.phone((coach.ai.contact || []).map(function (c) { return c.value; }));
+    return { title: coach.title, lead: "자격 확인 결과예요", parts: [["판정", false], ["조건", false], call && ["전화번호", true]], body: [
+      verdict(title, n > 0 ? reasons("이 조건을 확인해 보세요", why.items) : h("p", null, "원문만으로는 내 나이에 맞는 조건을 알 수 없어요.")),
+      askWhere(call), h("div", null, otherPolicy("link"), " ", anyway()), back] };
+  }
+
+  // 걸린 조건을 원문 그대로. 첫 줄은 크게, 덧붙은 줄은 작게
+  function reasons(title, items) {
+    return items.length > 0 && [h("p", { class: "sub" }, h("strong", null, title)), h("ul", { class: "lines" }, items.map(function (rows) {
+      return h("li", null, P.bold(rows[0].replace(BULLET, "")), rows.slice(1).map(function (r) { return h("p", { class: "sub" }, r.replace(BULLET, "")); }));
+    }))];
+  }
+
+  // 할 일: 전화번호가 있으면 전화, 없으면 공고문
+  function askWhere(call) {
+    const org = (call && call.name) || coach.org;
+    return h("div", { class: "stack" }, h("p", null, org && [h("strong", null, org), call && " "], call && call.number),
+      call ? h("a", { class: "btn", href: "tel:" + call.number.replace(/\D/g, "") }, "전화로 물어보기")
+        : h("a", { class: "btn", href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기"));
+  }
+
+  function anyway() {
+    return act("그래도 신청하러 가기", check("WARNED"), "link quiet");
   }
 
   const VIEWS = {
     check: function (item) {
       const stop = stops()[0];
-      const stopBox = stop && h("div", { class: "box stop" }, h("strong", null, "지금은 신청하기 어려워요"), h("p", null, stop));
+      const stopBox = stop && h("div", { class: "box stop" }, h("strong", null, "지금은 신청하기 어려워요"), h("p", { class: "sub" }, h("strong", null, "이 조건 때문이에요")), h("p", null, stop));
       if (item.state !== "SELECTED") {
         const going = STEP_NO[STATES[item.state][0]] < STEP_NO.result;
         return { title: coach.title, lead: "자격 확인 결과예요", parts: [benefitPart()], body: [
@@ -709,7 +726,7 @@
       }
       if (stop) {
         return { title: coach.title, lead: "자격 확인 결과예요", parts: [["판정", false]], body: [stopBox,
-          h("div", null, otherPolicy(), act("그래도 신청하러 가기", check("WARNED"), "link quiet"))] };
+          h("div", null, otherPolicy()), h("div", null, anyway())] };
       }
       if (coach.questions && window.ChajagaCheck.any(coach.questions, me().age)) return askScreen();
       return { title: coach.title, lead: "원문의 조건을 보고 직접 확인해요",

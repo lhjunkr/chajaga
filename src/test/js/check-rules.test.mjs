@@ -89,4 +89,24 @@ assert.equal(C.run(known, me(40, "0013003"), {}).next.question, "만 34세 이�
 
 assert.equal(C.any({ questions: [q("보호자 동의를 받았나요?", { maxAge: 18 })] }, 25), false);
 assert.deepEqual(C.percents("중위소득 60 초과 ~ 120% 이하"), [60, 120]);
+
+// 결과의 이유: 걸리는 답과 모르는 답을 나누고, 원문의 조건만 보인다
+const plain = { types: [], direct: [], questions: [q("소득 조건인가요?", { no: "ASK", evidence: "중위소득 60% 이하\nⅠ유형 중위소득60%이하" }), q("나이 조건인가요?", { evidence: "만 34세 이하" })] };
+const why = (set, reply, last) => { const answers = {}; let s; for (let i = 0; i < 20; i++) { s = C.run(set, me(25), answers, []); if (s.next) answers[C.key(s.next)] = reply(s.next.question); else if (s.last && !s.last.answer) answers[s.last.key] = last; else break; } return { result: s.result, ...C.explain(s, answers) }; };
+assert.deepEqual(why(plain, byText({ 소득: "no" })), { result: "ASK", risky: true, items: [["Ⅰ유형 중위소득60%이하"]] }, "걸리는 답");
+assert.deepEqual(why(plain, () => "unknown"), { result: "ASK", risky: false, items: [["Ⅰ유형 중위소득60%이하"], ["만 34세 이하"]] }, "모르는 것만 2가지");
+assert.equal(why(plain, byText({ 소득: "no", 나이: "unknown" })).risky, true, "두 경우가 함께 있으면 걸리는 쪽");
+assert.deepEqual(why(plain, byText({ 나이: "no" })), { result: "HARD", risky: true, items: [["만 34세 이하"]] });
+const rest = { types: [], direct: [{ sentence: "무주택자", types: [] }, { sentence: "세대주", types: [] }], questions: [q("나이 조건인가요?")] };
+assert.deepEqual(why(rest, yes, "unknown"), { result: "ASK", risky: false, items: [["무주택자"], ["세대주"]] });
+assert.equal(why(rest, yes, "some").risky, true);
+assert.deepEqual(why(rest, yes, "none").result, "OK");
+
+assert.deepEqual(C.phone(["K-패스 고객센터 031-427-4415"]), { name: "K-패스 고객센터", number: "031-427-4415" });
+assert.deepEqual(C.phone(["고용노동부 고객상담센터(국번없이 1350)"]), { name: "고용노동부 고객상담센터", number: "1350" });
+assert.deepEqual(C.phone(["1350"]), { name: null, number: "1350" });
+assert.deepEqual(C.phone(["문의: 1577-0606"]), { name: null, number: "1577-0606" });
+assert.deepEqual(C.phone(["팩스 02-123-4567, 전화 02-765-4321"]).number, "02-765-4321", "팩스 번호로 전화하게 하지 않는다");
+assert.equal(C.phone(["청년센터 방문", "선착순 100명", "2026-12-31까지", "서울시 종로구 110"]), null);
+assert.equal(C.phone([]), null);
 console.log("check-rules OK");
