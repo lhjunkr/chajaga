@@ -246,12 +246,17 @@
     const v = values(), step = Conditions.open(want, v), first = !new URLSearchParams(location.hash.slice(1)).has("q");
     const forward = function (value) { put(step, value); go("q=" + Conditions.next(step)); };
     const screen = CONDITIONS[step](v, forward);
-    show(screen.title, screen.lead, 0, [message && errorBox(message), screen.body], {
+    show(screen.title, screen.lead, 0, [message && errorBox(message), screen.body, first && notGov()], {
       kicker: first && step === "age" && "받을 수 있는 정책, 신청 끝까지 같이 가요",
       meter: [Conditions.STEPS.indexOf(step) + 1, Conditions.STEPS.length,
         Conditions.STEPS.length + "단계 중 " + (Conditions.STEPS.indexOf(step) + 1) + "단계, " + screen.name],
       dock: screen.dock, tab: first ? "find" : null, back: !first
     });
+  }
+
+  // 처음 여는 화면에서 아래로 내리지 않아도 보이는 안내
+  function notGov() {
+    return h("p", { class: "sub" }, "찾아가는 정부 기관이 아니에요. 온통청년 등 ", h("a", { href: "/all.html#sources" }, "공공 자료"), "에서 정책을 가져와요.");
   }
 
   // 숫자 하나를 적는 화면. Enter 와 [다음]이 같다
@@ -351,7 +356,8 @@
       running.length > 0 && h("div", { class: "rows" }, running.map(journeyRow)),
       done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), h("div", { class: "rows" }, done.map(journeyRow))),
       !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다."
-        + (loginButton.hidden ? "" : " 로그인하면 다른 기기에서도 이어서 할 수 있습니다."))
+        + (loginButton.hidden ? "" : " 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")),
+      notGov()
     ], { dock: running.length === 0 && button("신청할 정책 찾기", function () { go(""); }) });
   }
 

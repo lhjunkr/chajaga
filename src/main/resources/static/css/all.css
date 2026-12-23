@@ -46,3 +46,7 @@
 .fav-item > * + * { margin-top: 6px; }
 .fav-title { font-weight: 700; color: var(--ink); }
 .fav-meta { font-size: 14px; color: var(--ink-soft); }
+
+/* 버튼 글자와 옆 숫자 · 설명 */
+#fav-open { gap: 4px; }
+.subscribe-row .sub { display: block; margin: 0; }
