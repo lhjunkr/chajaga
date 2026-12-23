@@ -33,4 +33,8 @@ assert.deepEqual(doc("WRITE", "정책마다 다름(공고 첨부 서식)"), { li
 assert.deepEqual(doc("WRITE", "정책마다 다름"), { link: null, line: null });
 assert.deepEqual(doc("KEEP", "본인 보관"), { link: null, line: "내가 가지고 있는 서류예요." });
 assert.deepEqual(doc(null, null), { link: null, line: null }, "발급처를 모르면 이름만");
+
+assert.deepEqual(A.toSubmitted("PREPARED"), ["MOVED", "SUBMITTED"], "사이트를 열지 않았어도 MOVED 를 거친다");
+assert.deepEqual(A.toSubmitted("MOVED"), ["SUBMITTED"]);
+["SELECTED", "CHECKED", "SUBMITTED", "APPROVED", "REJECTED", "STOPPED"].forEach((s) => assert.deepEqual(A.toSubmitted(s), [], s));
 console.log("apply-rules OK");

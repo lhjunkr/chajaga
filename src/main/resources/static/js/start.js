@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          조건 입력
@@ -25,14 +25,14 @@
   const RELATIONS = { EXCLUSIVE: "와(과) 함께 받을 수 없어요.", DEDUCT: "을(를) 받으면 금액이 줄어요.", REQUIRES: "을(를) 먼저 받아야 해요." };
   const BLOCKS = [["PAGE_NOT_FOUND", "신청 화면을 못 찾겠어요"], ["LOGIN", "로그인 · 인증이 안 돼요"], ["DOCUMENT", "서류가 부족해요"],
     ["FORM", "무엇을 적을지 모르겠어요"], ["CLOSED", "마감됐어요"], ["NOT_ELIGIBLE", "자격이 안 된대요"], ["OTHER", "다른 이유"]];
-  // 상태 → 이어서 할 화면 · 단계 번호 · 목록에 보일 말. 신청 단계에는 화면이 셋 있다(서류 안내 · 신청 순서 · 돌아왔을 때)
+  // 상태 → 이어서 할 화면 · 단계 번호 · 목록에 보일 말. 신청 단계에는 화면이 둘 있다(서류 안내 · 신청 순서)
   const STATES = {
     SELECTED: ["check", 2, "자격 확인할 차례"], CHECKED: ["docs", 3, "신청할 차례"], PREPARED: ["apply", 3, "신청할 차례"],
-    MOVED: ["back", 3, "제출했는지 알려 주세요"], SUBMITTED: ["result", 4, "결과 기다리는 중"],
+    MOVED: ["apply", 3, "신청하는 중"], SUBMITTED: ["result", 4, "결과 기다리는 중"],
     APPROVED: ["result", 4, "선정됨"], REJECTED: ["result", 4, "선정되지 않음"], STOPPED: ["stopped", 2, "그만둠"]
   };
-  const STEP_NO = { check: 2, docs: 3, apply: 3, back: 3, result: 4, stopped: 2 };
-  const ORDER = ["check", "docs", "apply", "back", "result"];
+  const STEP_NO = { check: 2, docs: 3, apply: 3, result: 4, stopped: 2 };
+  const ORDER = ["check", "docs", "apply", "result"];
   const NOT_MINE = "이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.";
   const DONE = ["APPROVED", "REJECTED", "STOPPED"];
   const PICK_KEY = "chajaga.lastPick";
@@ -471,6 +471,7 @@
       }
       item = moved.item;
     }
+    if (step === "back") step = "apply";   // 전에 있던 '신청을 마쳤나요?' 화면의 주소
     const current = STATES[item.state][0];
     // 아직 오지 않은 화면은 열지 않는다
     const allowed = step && VIEWS[step] && ORDER.indexOf(step) <= ORDER.indexOf(current) && (step !== "docs" || hasDocs());
@@ -731,10 +732,8 @@
 
     apply: function (item) {
       const route = coach.route, site = route.site, method = coach.original.method, rules = window.ChajagaApply;
-      const canMove = journeys.NEXT[item.state].indexOf("MOVED") >= 0 && item.state !== "SUBMITTED";
-      const leave = canMove ? function () {
-        move("MOVED").then(function (r) { if (!r.ok) view.prepend(errorBox(r.message)); });
-      } : null;
+      const applying = item.state === "PREPARED" || item.state === "MOVED", canMove = item.state === "PREPARED";
+      const finish = finishing();
       const name = [h("h3", null, "이름 복사"), P.copy(coach.title), coach.org && h("p", { class: "sub" }, "담당: " + coach.org)];
       const path = rules.menuPath(method);   // 정책 원문의 메뉴가 사이트 공통 예시보다 먼저다
       const menu = path || (site && site.searchHint);
@@ -749,37 +748,21 @@
         !route.url ? h("section", { class: "card" }, name) : numbered([name,
           [h("h3", null, "사이트 열기"),
             route.kind === "GUIDE" && h("p", null, "신청 화면이 아니라 기관 안내로 연결돼요. 복사한 이름으로 찾아보세요."),
-            h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: leave }, route.buttonLabel)],
+            h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: canMove ? finish.opened : null }, route.buttonLabel)],
           site && site.loginHint && [h("h3", null, "로그인"), h("p", null, site.loginHint)],
           menu && [h("h3", null, "메뉴 찾기"), path && h("p", { class: "sub" }, "정책 원문에 적힌 메뉴예요."), h("p", null, menu)]]),
+        route.url && applying && finish.box,
         route.url && site && (site.loginHint || site.searchHint) && h("p", { class: "sub" }, P.grade("person"), " " + site.name + " 안내예요. " + (site.commonCautions || "")),
         route.noRoute && h("p", { class: "box" }, route.modes.indexOf("NONE") >= 0 ? NOT_MINE : "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
         showMethod && P.original("신청 방법", method),
         visit && h("p", { class: "box" }, "방문 · 우편: " + (visit.length <= 90 ? visit : "신청할 수 있어요. 자세한 방법은 아래 '정책 원문 전체'에서 확인하세요.")),
         mode && h("p", { class: "box" }, "신청 방식: " + mode[0].value),
+        !route.url && applying && finish.box,
         P.ai("입력칸 설명", coach.ai.form_tip),
         P.ai("내기 전에 확인", coach.ai.pre_submit),
         contact && h("p", null, h("strong", null, "문의할 곳: "), contact),
         !hasDocs() && h("p", { class: "sub" }, "원문에 서류 안내가 없어요. 신청처에서 확인하세요."),
-        h("div", null,
-          !route.url && canMove && act(route.noRoute ? "문의하고 신청할게요" : "이 방법으로 신청할게요", function () { return move("MOVED"); }),
-          hasDocs() && next("필요한 서류 다시 보기", "docs"),
-          item.state === "MOVED" && next("신청하고 돌아왔어요", "back"))
-      ] };
-    },
-
-    back: function () {
-      const done = coach.route.done;
-      const blocked = h("fieldset", null, h("legend", null, "어디서 막혔나요?"), h("div", { class: "chips" }, BLOCKS.map(function (b) {
-        return h("label", { class: "chip" }, h("input", { type: "radio", name: "block", value: b[0], onchange: function () {
-          journeys.block(coach.policyId, b[0]);
-          help.replaceChildren(h("p", { role: "status" }, blockHelp(b[0])), next("신청 순서 다시 보기", "apply"));
-        } }), h("span", null, b[1]));
-      })));
-      const help = h("div");
-      return { title: done === "이용함" ? "이용했나요?" : "신청을 마쳤나요?", parts: [], body: [
-        h("div", null, act(done, function () { return move("SUBMITTED"); }), next("아직이에요, 신청 순서 다시 보기", "apply")),
-        h("section", { class: "card" }, blocked, help)
+        hasDocs() && h("div", null, next("필요한 서류 다시 보기", "docs"))
       ] };
     },
 
@@ -804,6 +787,37 @@
       ] };
     }
   };
+
+  // 신청 순서 아래의 [신청을 마쳤어요]와 [신청하다 막혔어요]. 이 버튼을 눌러야만 SUBMITTED 로 넘어간다
+  function finishing() {
+    const id = coach.policyId;
+    let saving = null;   // 사이트를 열 때 뒤에서 하는 MOVED 저장
+    const done = act(coach.route.done === "이용함" ? "이용했어요" : "신청을 마쳤어요", async function () {
+      if (saving) await saving;
+      const now = journeys.get(id);
+      for (const to of now ? window.ChajagaApply.toSubmitted(now.state) : []) {
+        const result = await journeys.move(id, to);
+        if (!result.ok) return result;
+      }
+      go("p=" + id);
+      return null;
+    }, coach.route.url ? "btn line" : "btn");
+    // 화면을 다시 그리지 않는다 → 돌아왔을 때 보던 자리가 그대로다. 저장하지 못했으면 done 이 다시 저장한다
+    const opened = function () {
+      const now = journeys.get(id);
+      if (saving || !now || now.state !== "PREPARED") return;
+      saving = journeys.move(id, "MOVED").then(function () { saving = null; });
+    };
+    const help = h("div");
+    const blocked = h("details", null, h("summary", null, "신청하다 막혔어요"), h("section", { class: "card" },
+      h("fieldset", null, h("legend", null, "어디서 막혔나요?"), h("div", { class: "chips" }, BLOCKS.map(function (b) {
+        return h("label", { class: "chip" }, h("input", { type: "radio", name: "block", value: b[0], onchange: function () {
+          journeys.block(id, b[0]);
+          help.replaceChildren(h("p", { role: "status" }, blockHelp(b[0])));
+        } }), h("span", null, b[1]));
+      }))), help));
+    return { opened: opened, box: h("div", { class: "stack" }, h("div", null, done), blocked) };
+  }
 
   function blockHelp(reason) {
     return {
