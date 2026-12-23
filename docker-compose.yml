@@ -1,3 +1,7 @@
+# 프로젝트 이름을 고정한다. 없으면 폴더 이름이 볼륨 이름(<프로젝트>_mysql-data)이 되어, 폴더 이름을 바꾸는 순간 빈 DB 로 시작한다.
+# 값이 리포의 옛 이름인 이유: 기존 로컬 볼륨 public-data-site_mysql-data 를 그대로 쓰기 위해서다.
+name: public-data-site
+
 services:
   mysql:
     image: mysql:8.4
