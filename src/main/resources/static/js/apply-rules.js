@@ -1,8 +1,10 @@
-// 신청 순서 화면이 원문에서 뽑아 쓰는 글. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-060 · D-063
+// 신청 순서 화면이 원문에서 뽑아 쓰는 글. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-060 · D-063 · D-067
 //
 //   ChajagaApply.menuPath(method)  원문에 적힌 메뉴 경로 "복지로 로그인 > 서비스 신청 > …". 확실하지 않으면 null
 //   ChajagaApply.visitLine(method) 방문 · 우편 신청이 적힌 원문 한 줄. 없으면 null
 //   ChajagaApply.docSource(doc)    서류를 어디서 받는가 → { link: 링크 글 | null, line: 한 줄 | null }
+//   ChajagaApply.siteName(site)    화면에 부를 사이트 이름. 묶음 이름이면 null
+//   ChajagaApply.object(name)      이름 뒤에 을 · 를을 붙인다
 //   ChajagaApply.toSubmitted(state) '신청을 마쳤어요'를 눌렀을 때 차례로 옮길 상태. 옮길 수 없으면 []
 //
 // 원문의 화살표는 메뉴보다 "신청 → 심사 → 지급" 같은 절차에 더 자주 쓰인다. 잘못 고르면 없는 메뉴를 찾게 하므로 애매하면 버린다.
@@ -93,10 +95,24 @@
     return { link: names[0] + "에서 발급하기", line: others ? others + "에서도 받을 수 있어요." : null };
   }
 
+  // 화면에 부를 사이트 이름. "잡알리오(공공기관 채용정보)" → "잡알리오". 여러 사이트를 묶어 부르는 이름은 쓰지 않는다
+  function siteName(site) {
+    if (!site || ["local_gov", "forms", "youth_portal"].indexOf(site.code) >= 0) return null;
+    return site.name.replace(/\([^)]*\)/g, "").trim() || null;
+  }
+
+  // "고용24" → "고용24를", "정부24" → "정부24를", "마이홈" → "마이홈을". 받침을 알 수 없는 영어 이름은 "을(를)"
+  function object(name) {
+    if (name === "K-Startup") return name + "을";
+    const c = name.charCodeAt(name.length - 1);
+    if (c >= 0xac00 && c <= 0xd7a3) return name + ((c - 0xac00) % 28 ? "을" : "를");
+    return /\d$/.test(name) ? name + (/[013678]$/.test(name) ? "을" : "를") : name + "을(를)";
+  }
+
   // 사이트를 열지 않고 신청한 사람도 MOVED 를 거친다. MOVED 까지만 저장됐으면 다시 눌렀을 때 남은 것만 옮긴다
   function toSubmitted(state) {
     return { PREPARED: ["MOVED", "SUBMITTED"], MOVED: ["SUBMITTED"] }[state] || [];
   }
 
-  global.ChajagaApply = { menuPath: menuPath, visitLine: visitLine, docSource: docSource, toSubmitted: toSubmitted };
+  global.ChajagaApply = { menuPath: menuPath, visitLine: visitLine, docSource: docSource, siteName: siteName, object: object, toSubmitted: toSubmitted };
 })(typeof window === "undefined" ? globalThis : window);

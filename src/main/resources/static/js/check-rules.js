@@ -175,25 +175,18 @@
     return out.slice(0, 3);
   }
 
-  // 다른 줄에 그대로 들어 있는 줄은 뺀다
-  function distinct(rows) {
-    const all = rows.map(function (r) { return r.trim(); }).filter(squash);
-    return all.filter(function (r, i) {
-      return !all.some(function (o, j) { return i !== j && squash(o).includes(squash(r)) && (squash(o) !== squash(r) || j < i); });
-    });
-  }
-
+  // 결과의 이유. 물어본 것은 그 질문과 답, 묻지 못한 조건은 원문 문장
   function explain(s, answers) {
     const last = s.last && s.last.answer;
-    const items = s.reasons.map(function (q) { return distinct(q.evidence.split("\n")); });
+    const items = s.reasons.map(function (q) { return { question: q.question, answer: answers[key(q)] }; });
     if (s.result === "ASK" && (last === "some" || last === "unknown")) {
-      s.last.sentences.forEach(function (t) { items.push([t.replace(/ \(해당하면 '있어요'\)$/, "")]); });
+      s.last.sentences.forEach(function (t) { items.push({ sentence: t.replace(/ \(해당하면 '있어요'\)$/, "") }); });
     }
     const seen = new Set();
     return {
       risky: last === "some" || s.reasons.some(function (q) { return answers[key(q)] !== "unknown"; }),
-      items: items.filter(function (rows) {
-        const id = squash(rows.join(""));
+      items: items.filter(function (item) {
+        const id = squash(item.question || item.sentence);
         if (!id || seen.has(id)) return false;
         seen.add(id);
         return true;
@@ -218,5 +211,5 @@
     return null;
   }
 
-  global.ChajagaCheck = { run: run, explain: explain, phone: phone, key: key, any: any, percents: percents, TOPICS: TOPICS };
+  global.ChajagaCheck = { run: run, explain: explain, phone: phone, key: key, any: any, percents: percents, TOPICS: TOPICS, MAX: MAX };
 })(typeof window === "undefined" ? globalThis : window);

@@ -90,15 +90,15 @@ assert.equal(C.run(known, me(40, "0013003"), {}).next.question, "만 34세 이�
 assert.equal(C.any({ questions: [q("보호자 동의를 받았나요?", { maxAge: 18 })] }, 25), false);
 assert.deepEqual(C.percents("중위소득 60 초과 ~ 120% 이하"), [60, 120]);
 
-// 결과의 이유: 걸리는 답과 모르는 답을 나누고, 원문의 조건만 보인다
+// 결과의 이유: 걸리는 답과 모르는 답을 나누고, 물어본 것은 질문으로, 묻지 못한 것은 원문으로 보인다
 const plain = { types: [], direct: [], questions: [q("소득 조건인가요?", { no: "ASK", evidence: "중위소득 60% 이하\nⅠ유형 중위소득60%이하" }), q("나이 조건인가요?", { evidence: "만 34세 이하" })] };
 const why = (set, reply, last) => { const answers = {}; let s; for (let i = 0; i < 20; i++) { s = C.run(set, me(25), answers, []); if (s.next) answers[C.key(s.next)] = reply(s.next.question); else if (s.last && !s.last.answer) answers[s.last.key] = last; else break; } return { result: s.result, ...C.explain(s, answers) }; };
-assert.deepEqual(why(plain, byText({ 소득: "no" })), { result: "ASK", risky: true, items: [["Ⅰ유형 중위소득60%이하"]] }, "걸리는 답");
-assert.deepEqual(why(plain, () => "unknown"), { result: "ASK", risky: false, items: [["Ⅰ유형 중위소득60%이하"], ["만 34세 이하"]] }, "모르는 것만 2가지");
+assert.deepEqual(why(plain, byText({ 소득: "no" })), { result: "ASK", risky: true, items: [{ question: "소득 조건인가요?", answer: "no" }] }, "걸리는 답");
+assert.deepEqual(why(plain, () => "unknown"), { result: "ASK", risky: false, items: [{ question: "소득 조건인가요?", answer: "unknown" }, { question: "나이 조건인가요?", answer: "unknown" }] }, "모르는 것만 2가지");
 assert.equal(why(plain, byText({ 소득: "no", 나이: "unknown" })).risky, true, "두 경우가 함께 있으면 걸리는 쪽");
-assert.deepEqual(why(plain, byText({ 나이: "no" })), { result: "HARD", risky: true, items: [["만 34세 이하"]] });
+assert.deepEqual(why(plain, byText({ 나이: "no" })), { result: "HARD", risky: true, items: [{ question: "나이 조건인가요?", answer: "no" }] });
 const rest = { types: [], direct: [{ sentence: "무주택자", types: [] }, { sentence: "세대주", types: [] }], questions: [q("나이 조건인가요?")] };
-assert.deepEqual(why(rest, yes, "unknown"), { result: "ASK", risky: false, items: [["무주택자"], ["세대주"]] });
+assert.deepEqual(why(rest, yes, "unknown"), { result: "ASK", risky: false, items: [{ sentence: "무주택자" }, { sentence: "세대주" }] });
 assert.equal(why(rest, yes, "some").risky, true);
 assert.deepEqual(why(rest, yes, "none").result, "OK");
 
