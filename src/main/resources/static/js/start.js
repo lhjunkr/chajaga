@@ -1,7 +1,8 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
-//   (없음)                          조건 입력
+//   (없음)                          처음 화면. 전에 넣은 조건이 있으면 마지막 질문부터
+//   #q=age · sido · job · income · need   조건을 한 화면에 하나씩. 답은 주소에 넣지 않고 이 탭의 sessionStorage 에 둔다
 //   #my                             진행 중인 신청 · 끝난 신청
 //   #age=25&sido=11                 추천 3개 (열쇠 이름은 전체 보기 화면과 같다. 옛 주소의 &tab=housing 도 읽는다)
 //   #age=25&sido=11&ask=1           문장으로 찾기 결과. 문장은 주소 · 저장소에 넣지 않고 이 화면의 변수에만 둔다
@@ -17,7 +18,16 @@
   const loginButton = document.getElementById("login");
   const logoutButton = document.getElementById("logout");
   const withdrawButton = document.getElementById("withdraw");
-  const progressLink = document.getElementById("progress");
+  const app = document.getElementById("app");
+  const kicker = document.getElementById("kicker");
+  const stage = document.getElementById("stage");
+  const meter = document.getElementById("meter");
+  const dock = document.getElementById("dock");
+  const tabs = document.getElementById("tabs");
+  const account = document.getElementById("account");
+  const backButton = document.getElementById("back");
+  const logo = document.getElementById("logo");
+  const Conditions = window.ChajagaConditions;
 
   const PURPOSES = [["housing", "집 · 월세"], ["welfare", "생활비 · 돈 모으기"], ["jobs", "일자리"], ["education", "배우기"]];
   const SOURCES = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "클린아이 잡플러스" };
@@ -36,6 +46,7 @@
   const NOT_MINE = "이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.";
   const DONE = ["APPROVED", "REJECTED", "STOPPED"];
   const PICK_KEY = "chajaga.lastPick";
+  const DRAFT_KEY = "chajaga.draft";   // 추천을 보기 전까지 답한 조건
 
   // 로그인이 끝나면 서버는 항상 이 화면(/)으로 보낸다. 전체 보기에서 로그인하러 갔으면 그 화면으로 돌려보낸다(주소는 정해진 하나만).
   // 전체 보기가 첫 화면이던 때의 공유 링크(/#age=…&tab=recruit&sort=deadline)도 그 화면이 연다.
@@ -61,7 +72,8 @@
   let seq = 0;                 // 늦게 온 응답이 새 화면을 덮지 않게
   let sentence = "";           // 문장으로 찾기의 문장(가린 뒤). 새로고침하면 사라진다
   let lastAsk = null;          // 같은 조건 · 같은 문장이면 다시 묻지 않는다 { key, data }
-  let focusOn = null;          // 조건 화면을 열 때 커서를 둘 곳: "ask" · "age"
+  let here = -1;               // 이 사이트 안에서 몇 번째 화면인가. 0 이면 돌아갈 화면이 없다
+  let nowTab = null;           // 하단 메뉴에서 지금 칸
 
   // ---- 공통 ------------------------------------------------------------------
 
@@ -85,12 +97,26 @@
     return data;
   }
 
-  function show(title, text, step, children) {
+  // step: 0 조건 · 1 추천 · 2 ~ 4 고른 정책 · null 진행 중인 신청
+  // more: { kicker 제목 위 작은 글, dock 아래 고정 버튼, meter [지금, 전체, 이름], white 흰 바탕, tab 하단 메뉴 칸, back 화살표 }
+  function show(title, text, step, children, more) {
+    const o = Object.assign({ white: step === 0, tab: step === null ? "mine" : null, back: step !== null }, more);
     heading.textContent = title;
     lead.textContent = text || "";
     lead.hidden = !text;
+    kicker.textContent = o.kicker || "";
+    kicker.hidden = !o.kicker;
     document.title = title + " · 찾아가";
-    drawPath(step);
+    document.body.classList.toggle("gray", !o.white);
+    meter.hidden = !o.meter;
+    stage.textContent = o.meter ? o.meter[1] + "단계 중 " + o.meter[0] + "단계, " + o.meter[2] : "";
+    if (o.meter) meter.firstElementChild.style.width = Math.round(o.meter[0] / (o.meter[1] + 1) * 100) + "%";
+    backButton.hidden = !o.back;
+    logo.hidden = o.back;
+    account.hidden = step !== null;
+    nowTab = o.tab;
+    drawTabs();
+    dock.replaceChildren.apply(dock, [o.dock].flat(Infinity).filter(Boolean));
     view.replaceChildren.apply(view, [children].flat(Infinity).filter(Boolean));
   }
 
@@ -100,23 +126,32 @@
     heading.focus({ preventScroll: true });
   }
 
-  // now 가 null 이면 단계가 없는 화면(진행 중인 신청)
-  function drawPath(now) {
-    document.getElementById("path").hidden = now === null;
-    if (now === null) progressLink.setAttribute("aria-current", "page");
-    else progressLink.removeAttribute("aria-current");
-    const pick = recall(PICK_KEY);
-    const item = coach && now >= 2 ? journeys.get(coach.policyId) : null;
-    const reached = item ? STATES[item.state][1] : now;
-    const step = function (name) { return function () { go("p=" + coach.policyId + "&step=" + name); }; };
-    const steps = [
-      { name: "조건", go: function () { go(""); } },
-      { name: "추천", go: pick && now >= 2 ? function () { go(pick); } : null },
-      { name: "자격", go: item && item.state !== "STOPPED" ? step("check") : null },
-      { name: "신청", go: item && reached >= 3 ? step(item.state === "CHECKED" ? "docs" : "apply") : null },
-      { name: "결과", go: item && reached >= 4 ? step("result") : null }
-    ];
-    document.getElementById("path").replaceChildren.apply(document.getElementById("path"), P.path(steps, now));
+  // 화면마다 순서를 적어 둔다. 화살표는 휴대폰의 뒤로 가기와 같고, 돌아갈 화면이 없을 때만 처음으로 간다
+  function mark() {
+    if (!history.state || typeof history.state.n !== "number") history.replaceState({ n: here + 1 }, "");
+    here = history.state.n;
+  }
+
+  backButton.append(P.icon("back"));
+  backButton.addEventListener("click", function () {
+    if (here > 0) history.back();
+    else go(/^#p=/.test(location.hash) ? recall(PICK_KEY) || "" : "");
+  });
+
+  function drawTabs() {
+    tabs.hidden = !nowTab;
+    app.classList.toggle("with-tabs", !!nowTab);
+    tabs.replaceChildren.apply(tabs, P.tabs(nowTab, journeys.list().filter(function (i) { return !isDone(i); }).length));
+  }
+
+  // 아이폰은 키보드가 열려도 화면 높이가 그대로라, 가려진 만큼 아래 고정 버튼을 올린다
+  if (window.visualViewport) {
+    const lift = function () {
+      const hidden = window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop;
+      document.documentElement.style.setProperty("--keyboard", (window.visualViewport.scale > 1.01 || hidden < 80 ? 0 : Math.round(hidden)) + "px");
+    };
+    window.visualViewport.addEventListener("resize", lift);
+    window.visualViewport.addEventListener("scroll", lift);
   }
 
   function go(hash) {
@@ -171,60 +206,116 @@
     return out;
   }
 
-  function options(list, first, selected) {
-    return [h("option", { value: "" }, first)].concat(list.map(function (o) {
-      return h("option", { value: o.code, selected: o.code === selected }, o.name);
-    }));
+  // 지금까지 넣은 조건 { age, sido, job, income }. 이 탭에서 답한 것 → 마지막 추천 → 서버에 저장한 것
+  function values() {
+    const from = [recall(DRAFT_KEY), recall(PICK_KEY)].find(Boolean);
+    const q = new URLSearchParams(from || ""), old = from ? {} : profile || {}, out = {};
+    ["age", "sido", "job", "income"].forEach(function (key) {
+      const v = q.get(key) || (old[key] === null || old[key] === undefined ? "" : String(old[key]));
+      const known = key === "sido" ? nameOf(sidoList, v) : key === "job" ? nameOf(jobList, v) : !Conditions[key](v).error;
+      out[key] = v && known ? v : "";
+    });
+    return out;
+  }
+
+  function put(key, value) {
+    const v = values();
+    v[key] = value;
+    const q = new URLSearchParams();
+    Object.keys(v).forEach(function (k) { if (v[k] !== "") q.set(k, v[k]); });
+    remember(DRAFT_KEY, q.toString());
   }
 
   function home(message) {
     coach = null;
-    const last = new URLSearchParams(recall(PICK_KEY) || "");
-    const old = profile || {};
-    const value = function (key) { return last.get(key) || (old[key] === null || old[key] === undefined ? "" : String(old[key])); };
+    condition(message ? "age" : Conditions.first(values()), message);
+  }
 
-    const age = h("input", { type: "number", inputmode: "numeric", min: 18, max: 120, required: true, placeholder: "예: 25", value: value("age") });
-    const sido = h("select", { required: true }, options(sidoList, "고르세요", value("sido")));
-    const job = h("select", { required: true }, options(jobList, "고르세요", value("job")));
-    const income = h("input", { type: "number", inputmode: "numeric", min: 0, placeholder: "만원 단위", value: value("income") });
-    const ask = h("textarea", { rows: 2, maxlength: 200, placeholder: "예: 월세, 자격증, 생활비, 일자리", "aria-describedby": "ask-note" });
-    ask.value = sentence;
-    const need = h("div", null, P.field("무엇이 필요하세요?", ask),
-      h("p", { id: "ask-note", class: "sub" }, "적은 내용은 저장하지 않고 정책을 고르는 데만 AI(Google, 미국)로 보내요. 이름 · 연락처는 적지 마세요. ",
-        h("a", { href: "/privacy.html#ai" }, "처리방침")));
+  // 조건 질문 하나. 앞의 답이 비어 있으면 그 질문부터 묻는다
+  function condition(want, message) {
+    coach = null;
+    const v = values(), step = Conditions.open(want, v), first = !new URLSearchParams(location.hash.slice(1)).has("q");
+    const forward = function (value) { put(step, value); go("q=" + Conditions.next(step)); };
+    const screen = CONDITIONS[step](v, forward);
+    show(screen.title, screen.lead, 0, [message && errorBox(message), screen.body], {
+      kicker: first && step === "age" && "받을 수 있는 정책, 신청 끝까지 같이 가요",
+      meter: [Conditions.STEPS.indexOf(step) + 1, Conditions.STEPS.length, screen.name],
+      dock: screen.dock, tab: first ? "find" : null, back: !first
+    });
+  }
 
-    const query = function () {
-      const q = new URLSearchParams({ age: age.value, sido: sido.value });
-      if (income.value) q.set("income", income.value);
-      if (job.value) q.set("job", job.value);
-      sentence = mask(ask.value.replace(/\s+/g, " ").trim());
-      if (sentence) q.set("ask", "1");
-      return q;
-    };
-    const form = h("form", { class: "card", onsubmit: function (event) { event.preventDefault(); go(query().toString()); } },
-      h("div", { class: "two" }, P.field("만 나이", age), P.field("사는 곳", sido)),
-      h("div", { class: "two" }, P.field("취업 상태", job), P.field("연소득 (선택)", income)),
-      need,
-      h("button", { type: "submit", class: "btn" }, "추천 3개 보기"),
-      session && profileButtons(function () {
-        if (!form.reportValidity()) return null;
-        const q = query();
-        q.delete("ask");
+  // 숫자 하나를 적는 화면. Enter 와 [다음]이 같다
+  function numberScreen(key, unit, example, value, forward) {
+    const id = "number-" + key;
+    const input = h("input", { id: id, type: "text", inputmode: "numeric", autocomplete: "off", maxlength: 11, placeholder: example, "aria-labelledby": "heading", value: value });
+    const error = h("p", { class: "msg error", role: "alert", id: id + "-error" });
+    error.hidden = true;
+    const form = h("form", { id: id + "-form", novalidate: true, onsubmit: function (event) {
+      event.preventDefault();
+      const read = Conditions[key](input.value);
+      if (!read.error) { forward(read.value); return; }
+      error.textContent = read.error;
+      error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", error.id);
+      input.focus();
+    } }, h("label", { class: "number" }, input, h("span", null, unit)));
+    return { body: [form, error], next: h("button", { type: "submit", class: "btn", form: form.id }, "다음") };
+  }
+
+  const CONDITIONS = {
+    age: function (v, forward) {
+      const n = numberScreen("age", "세", "예: 25", v.age, forward);
+      return { name: "나이", title: "만 나이가 어떻게 되세요?", body: n.body, dock: n.next };
+    },
+    sido: function (v, forward) {
+      return { name: "사는 곳", title: "어디에 사세요?", lead: "지역마다 받을 수 있는 정책이 달라요.",
+        body: P.answers(sidoList.map(function (s) { return [s.code, s.name]; }), v.sido, forward, "grid") };
+    },
+    job: function (v, forward) {
+      return { name: "취업 상태", title: "지금 어떤 상태세요?", lead: "가장 가까운 것 하나를 골라 주세요.",
+        body: P.answers(jobList.map(function (j) { return [j.code, j.name]; }), v.job, forward) };
+    },
+    income: function (v, forward) {
+      const n = numberScreen("income", "만원", "예: 2400", v.income, forward);
+      return { name: "연소득", title: "1년에 얼마를 버세요?", lead: "소득 기준이 있는 정책을 맞춰 볼 때만 써요. 몰라도 괜찮아요.", body: n.body,
+        dock: [n.next, button("건너뛰기", function () { forward(""); }, "link quiet")] };
+    },
+    need: function (v) {
+      const ask = h("textarea", { class: "need", rows: 3, maxlength: 200, placeholder: "예: 취준 중인데 생활비가 부족해요", "aria-labelledby": "heading", "aria-describedby": "ask-note" });
+      ask.value = sentence;
+      const query = function () {
+        const q = new URLSearchParams({ age: v.age, sido: v.sido });
+        if (v.income) q.set("income", v.income);
+        if (v.job) q.set("job", v.job);
         return q;
-      }));
-
-    show("받을 수 있는 정책, 신청 끝까지 같이 가요",
-      "조건을 넣으면 먼저 신청할 정책 3개를 골라 드려요. 신청은 직접 하고, 다음에 할 일은 여기서 알려 드려요.", 0, [
-        message && errorBox(message),
-        old.updatedOn && old.updatedOn.slice(0, 4) !== todayKst().slice(0, 4)
-          && h("p", { class: "msg" }, "지난해에 저장한 나이입니다. 생일이 지났으면 고쳐 주세요."),
-        form
-      ]);
-    if (focusOn) {
-      const target = focusOn === "ask" ? ask : age;
-      focusOn = null;
-      setTimeout(function () { target.focus(); if (target === ask) ask.select(); }, 0);
+      };
+      const find = function () {
+        const q = query();
+        sentence = mask(ask.value.replace(/\s+/g, " ").trim());
+        if (sentence.length === 1) sentence = "";
+        if (sentence) q.set("ask", "1");
+        go(q.toString());
+      };
+      const old = profile && profile.updatedOn && profile.updatedOn.slice(0, 4) !== todayKst().slice(0, 4);
+      return { name: "필요한 도움", title: "어떤 도움이 필요하세요?", lead: "편하게 한 문장으로 적어 주세요. 비워 두면 조건만으로 골라요.", body: [
+        h("button", { type: "button", class: "mine", onclick: function () { go("q=age"); } },
+          h("span", null, Conditions.summary(v, function (kind, code) { return nameOf(kind === "sido" ? sidoList : jobList, code); })), h("b", null, "수정")),
+        old && h("p", { class: "msg" }, "지난해에 저장한 나이입니다. 생일이 지났으면 고쳐 주세요."),
+        ask,
+        h("div", { class: "examples", role: "group", "aria-label": "예시. 누르면 위에 적혀요" }, ["생활비", "월세", "자격증", "일자리"].map(function (t) {
+          return button(t, function () { ask.value = t; ask.focus(); }, "example");
+        })),
+        session && profileButtons(query)
+      ], dock: [h("p", { id: "ask-note", class: "sub" }, "적은 문장은 저장하지 않아요. 정책을 고를 때만 AI(Google, 미국)로 보내요. 이름 · 연락처는 적지 마세요. ",
+        h("a", { href: "/privacy.html#ai" }, "처리방침")), button("정책 찾기", find)] };
     }
+  };
+
+  // 추천을 본 조건을 적어 둔다. 고치던 답(draft)도 같은 값으로 맞춘다
+  function keep(query) {
+    remember(PICK_KEY, query.toString());
+    remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString());
   }
 
   // 서버의 SentencePrivacy 와 같은 규칙. 보내기 전에 브라우저에서 먼저 가린다
@@ -253,12 +344,6 @@
       !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다."
         + (loginButton.hidden ? "" : " 로그인하면 다른 기기에서도 이어서 할 수 있습니다."))
     ]);
-  }
-
-  // 상단 메뉴의 숫자. 0건이면 숫자를 숨긴다
-  function drawCount() {
-    const n = journeys.list().filter(function (i) { return !isDone(i); }).length;
-    progressLink.textContent = "진행 중" + (n > 0 ? " " + n : "");
   }
 
   function journeyCard(item) {
@@ -311,7 +396,7 @@
   async function recommend(query) {
     coach = null;
     const mine = ++seq;
-    remember(PICK_KEY, query.toString());
+    keep(query);
     show("먼저 신청할 정책", "고르는 중입니다.", 1, []);
     const params = new URLSearchParams(query);
     params.delete("tab");
@@ -327,7 +412,7 @@
     const all = h("a", { class: "btn line", href: "/all.html#" + query }, "조건에 맞는 정책 전체 보기");
     if (data.items.length === 0) {
       show("조건에 맞는 정책이 없어요", "필요한 것을 '모두'로 바꾸면 더 넓게 찾습니다.", 1,
-        [button("조건 바꾸기", function () { go(""); }), all]);
+        [button("조건 바꾸기", function () { go("q=age"); }), all]);
       return;
     }
     show("먼저 신청할 정책 " + data.items.length + "개", "맞는 정책 " + data.candidates
@@ -340,7 +425,7 @@
   async function findBySentence(query) {
     coach = null;
     const mine = ++seq;
-    remember(PICK_KEY, query.toString());
+    keep(query);
     const all = h("a", { class: "btn line", href: "/all.html#" + new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask"; })) },
       "조건에 맞는 정책 전체 보기");
     const key = query.toString() + "\n" + sentence;
@@ -359,7 +444,7 @@
       } catch (e) {
         if (mine === seq) {
           show("찾지 못했어요", null, 1, [errorBox(e instanceof TypeError ? "서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요." : e.message),
-            button("다시 시도", function () { findBySentence(query); }), button("조건 바꾸기", function () { focusOn = "ask"; go(""); }, "btn line")]);
+            button("다시 시도", function () { findBySentence(query); }), button("조건 바꾸기", function () { go("q=need"); }, "btn line")]);
         }
         return;
       }
@@ -374,8 +459,8 @@
     ];
     if (data.items.length === 0) {
       show("못 찾았어요", "적어 주신 문장에 맞는 정책을 넣은 조건 안에서 찾지 못했어요.", 1, [asked, notes,
-        button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }),
-        button("조건 바꾸기", function () { focusOn = "age"; go(""); }, "btn line"), excludedBox(data.excluded), all]);
+        button("다르게 적어 보기", function () { go("q=need"); }),
+        button("조건 바꾸기", function () { go("q=age"); }, "btn line"), excludedBox(data.excluded), all]);
       return;
     }
     show((data.near ? "가장 가까운 정책 " : "먼저 신청할 정책 ") + data.items.length + "개",
@@ -383,7 +468,7 @@
         : (data.mode === "AI" ? "적어 주신 필요를 바로 해결하는 정책을 AI가 골랐어요. " : "적어 주신 문장에 맞는 정책을 골랐어요. ")
           + "자격은 다음 화면에서 확인해요.", 1,
       [asked, notes, data.items.map(function (p) { return pickCard(p.policy, p.reason); }), excludedBox(data.excluded),
-        button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }, "link"), all, pickFoot(data.items.map(function (p) { return p.policy; }), data.mode === "AI")]);
+        button("다르게 적어 보기", function () { go("q=need"); }, "link"), all, pickFoot(data.items.map(function (p) { return p.policy; }), data.mode === "AI")]);
   }
 
   // 받는 것 · 대상. 대상을 아직 확인하지 못한 정책은 숨기지 않고 그렇다고 알린다
@@ -865,6 +950,7 @@
     const q = new URLSearchParams(location.hash.slice(1));
     const id = Number(q.get("p"));
     let shown;
+    mark();
     if (Number.isSafeInteger(id) && id > 0) {
       shown = journey(id, q.get("step"));
     } else if (q.has("my")) {
@@ -874,12 +960,17 @@
       const query = readQuery();
       if (query && query.has("ask")) {
         if (sentence) shown = findBySentence(query);
-        else { seq++; focusOn = "ask"; home("새로고침하면 적은 문장은 지워집니다(저장하지 않아요). 다시 적어 주세요."); }
+        else {
+          seq++;
+          remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString());
+          condition("need", "새로고침하면 적은 문장은 지워집니다(저장하지 않아요). 다시 적어 주세요.");
+        }
       } else if (query) shown = recommend(query);
       else { seq++; home("주소에 담긴 조건을 읽을 수 없습니다. 나이와 사는 곳을 다시 골라 주세요."); }
     } else {
       seq++;
-      home();
+      if (q.has("q")) condition(q.get("q"));
+      else home();
     }
     return shown;
   }
@@ -914,7 +1005,7 @@
     journeys.clear();
     if (window.ChajagaFavorites) window.ChajagaFavorites.disconnect(true);
     try {
-      Object.keys(sessionStorage).filter(function (k) { return k === PICK_KEY || k.indexOf(ANSWER_KEY) === 0; })
+      Object.keys(sessionStorage).filter(function (k) { return k === PICK_KEY || k === DRAFT_KEY || k.indexOf(ANSWER_KEY) === 0; })
         .forEach(function (k) { sessionStorage.removeItem(k); });
     } catch (e) { /* 무시 */ }
   }
@@ -964,13 +1055,12 @@
     ]);
   }
 
-  journeys.onChange(drawCount);
-  drawCount();
+  journeys.onChange(drawTabs);
 
   async function init() {
     await Promise.all([
       getJson("/api/v1/regions/sido").then(function (list) { sidoList = list; }),
-      getJson("/api/v1/job-statuses").then(function (list) { jobList = list; }, function () {}),
+      getJson("/api/v1/job-statuses").then(function (list) { jobList = list; }),
       login()
     ]).then(async function () {
       await route();

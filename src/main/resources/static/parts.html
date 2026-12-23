@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>부품 모음 · 찾아가</title>
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=5">
 </head>
 <body>
 <div class="page">
@@ -13,22 +13,25 @@
   <div class="sign"><h1>부품 모음</h1><p>신청 화면이 쓰는 실제 부품입니다. 여기서 모양을 확인하고 고칩니다.</p></div>
   <main class="view" id="view"></main>
 </div>
-<script src="/js/parts.js?v=4"></script>
+<script src="/js/parts.js?v=5"></script>
 <script>
 (function () {
   "use strict";
   const P = window.Parts, h = P.h, view = document.getElementById("view");
   const none = function () {};
-  const names = ["조건", "추천", "자격", "신청", "결과"].map(function (n) { return { name: n, go: none }; });
   view.append(
-    h("h2", null, "단계 표시"),
-    h("ol", { class: "path" }, P.path(names.map(function (s) { return { name: s.name }; }), 0)),
-    h("ol", { class: "path" }, P.path(names.map(function (s, i) { return i < 3 ? s : { name: s.name }; }), 3)),
+    h("h2", null, "진행 막대 · 화살표"),
+    h("div", { class: "card" }, h("div", { class: "meter" }, h("span", { style: "width:40%" })), h("button", { type: "button", class: "back", "aria-label": "이전" }, P.icon("back"))),
     h("h2", null, "버튼"),
-    h("div", null, P.button("이 정책으로 시작", none), P.button("전체 보기", none, "btn line"), P.button("이 신청 그만두기", none, "link quiet")),
+    h("div", null, P.button("정책 찾기", none), P.button("다른 정책 보기", none, "btn line"), P.button("건너뛰기", none, "link quiet")),
+    h("h2", null, "고르는 답"),
+    h("div", { class: "card" }, P.answers([["no", "아니요"], ["yes", "네"]], "yes", none), P.answers([["11", "서울"], ["12", "전남광주"], ["26", "부산"]], "26", none, "grid")),
     h("h2", null, "입력"),
-    h("div", { class: "card" }, h("div", { class: "two" }, P.field("만 나이", h("input", { value: "25" })), P.field("사는 곳", h("select", null, h("option", null, "서울특별시")))),
-      P.chips("demo", "무엇이 필요하세요?", [["a", "집 · 월세"], ["b", "생활비 · 돈 모으기"], ["c", "일자리"]], "a")),
+    h("div", { class: "card" }, h("label", { class: "number" }, h("input", { value: "25", inputmode: "numeric", "aria-label": "만 나이" }), h("span", null, "세")),
+      h("textarea", { class: "need", rows: 3, "aria-label": "필요한 도움", placeholder: "예: 취준 중인데 생활비가 부족해요" }),
+      P.chips("demo", "어디서 막혔나요?", [["a", "로그인이 안 돼요"], ["b", "서류가 부족해요"]], "a")),
+    h("h2", null, "하단 메뉴"),
+    h("nav", { class: "tabs", style: "position:static", "aria-label": "주요 메뉴" }, P.tabs("find", 2)),
     h("h2", null, "추천 카드"),
     h("section", { class: "card ranked" }, h("span", { class: "rank" }, "1"), h("div", null, h("h2", null, "청년 월세 지원"), h("p", { class: "sub" }, "국토교통부, 출처 온통청년"),
       h("p", { class: "due soon" }, "5일 뒤 마감 (12월 26일)"), h("p", null, "직접 확인할 것: 소득 기준"), P.button("이 정책으로 시작", none))),
