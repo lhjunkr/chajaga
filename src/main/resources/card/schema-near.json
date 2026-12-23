@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "reasons": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "reason": {"type": "string"}
+        },
+        "required": ["id", "reason"]
+      }
+    }
+  },
+  "required": ["reasons"]
+}

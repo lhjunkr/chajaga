@@ -71,7 +71,7 @@ def main():
         t = dict(t, shown=[i["policyId"] for i in items])
         must = [{"label": g["label"], "stage": stage(g, t, ref)} for g in s["must"]]
         results.append({"no": s["no"], "sentence": s["sentence"], "need": s["need"], "expectEmpty": s.get("expect_empty", False),
-                        "mode": r["mode"], "route": r["route"], "wants": r["tags"], "ms": ms, "eligible": len(t["eligible"]),
+                        "mode": r["mode"], "near": r.get("near", False), "route": r["route"], "wants": r["tags"], "ms": ms, "eligible": len(t["eligible"]),
                         "candidates": len(t["candidates"]), "sent": len(t["sent"]), "excluded": (r.get("excluded") or {}).get("count", 0),
                         "scores": t.get("scores"), "situations": t.get("situations"), "mentioned": t.get("mentioned"), "items": items, "must": must})
         if not quiet:
@@ -90,6 +90,10 @@ def summary(results):
     total = len(stages)
     print("\n꼭 나와야 할 정책 %d묶음:" % total, " · ".join(f"{k} {stages.count(k)}" for k in
           ("나옴", "자격에서 빠짐", "대상으로 빠짐", "후보에서 빠짐", "보내기 전에 잘림", "고르기에서 빠짐")))
+    near = [r for r in results if r["near"]]
+    print("딱 맞는 추천 %d문장 %d건 · 가까운 정책 %d문장 %d건 · 0건 %d문장" % (
+          sum(bool(r["items"]) and not r["near"] for r in results), sum(len(r["items"]) for r in results if not r["near"]),
+          len(near), sum(len(r["items"]) for r in near), sum(not r["items"] for r in results)))
     ms = sorted(r["ms"] for r in results)
     print("추천 %d건 · 지연 중앙값 %dms · 최대 %dms · AI 대체 %d건" % (sum(len(r["items"]) for r in results), statistics.median(ms),
           ms[-1], sum(r["mode"] != "AI" for r in results)))

@@ -19,13 +19,14 @@ import org.springframework.stereotype.Component;
  *  - card  배치: 정책 원문 → 카드
  *  - parse 요청 ①: 문장 → 원하는 것(필요 태그) · 상황
  *  - pick  요청 ③: 문장 + 후보 카드 → 0~3점
+ *  - near  3점이 없을 때만: 문장 + 가까운 정책 → 도움이 되는 이유
  *
  * 배경: docs/decisions.md D-054
  */
 @Component
 public class CardPrompts {
 
-    /** 배치 프롬프트 판 번호. card 프롬프트 · 스키마 · 목록을 고치면 올린다(배치가 다시 만든다). parse · pick 과는 무관하다. */
+    /** 배치 프롬프트 판 번호. card 프롬프트 · 스키마 · 목록을 고치면 올린다(배치가 다시 만든다). parse · pick · near 와는 무관하다. */
     public static final String VERSION = "card-1";
     static final String NO_RESIDENCE = "NONE";
 
@@ -37,6 +38,8 @@ public class CardPrompts {
     private final String parseSchema;
     private final String pick;
     private final String pickSchema;
+    private final String near;
+    private final String nearSchema;
 
     public CardPrompts(SidoNames sido) {
         this.card = read("prompt-card.md")
@@ -55,6 +58,8 @@ public class CardPrompts {
                 .replace("{{SITUATION_ENUM}}", enumJson(names(Situation.values())));
         this.pick = read("prompt-pick.md").strip();
         this.pickSchema = read("schema-pick.json");
+        this.near = read("prompt-near.md").strip();
+        this.nearSchema = read("schema-near.json");
     }
 
     public String card() {
@@ -79,6 +84,14 @@ public class CardPrompts {
 
     public String pickSchema() {
         return pickSchema;
+    }
+
+    public String near() {
+        return near;
+    }
+
+    public String nearSchema() {
+        return nearSchema;
     }
 
     private static <T> String list(T[] values, Function<T, String> line) {

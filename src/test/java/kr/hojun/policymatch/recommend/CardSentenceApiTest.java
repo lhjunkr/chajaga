@@ -3,6 +3,7 @@ package kr.hojun.policymatch.recommend;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -66,10 +67,14 @@ class CardSentenceApiTest {
         final List<GeminiRequest> requests = new CopyOnWriteArrayList<>();
         volatile String parse;
         volatile String pick;
+        volatile String near;
 
         @Override
         public GeminiResult generate(GeminiRequest request) {
             requests.add(request);
+            if (request.responseSchemaJson().contains("reasons")) {
+                return new GeminiResult(near, "STOP", 100, 10, 0, 110, "fake", 1);
+            }
             boolean isPick = request.responseSchemaJson().contains("scores");
             if (isPick && pick == null) {
                 try {
@@ -92,6 +97,7 @@ class CardSentenceApiTest {
         model.requests.clear();
         model.parse = "{\"wants\":[\"CASH\"],\"situations\":[\"JOB_SEEKING\"]}";
         model.pick = "{\"scores\":[]}";
+        model.near = "{\"reasons\":[]}";
         jdbc.update("INSERT INTO region (code, sido, name) VALUES ('99001','99','시험구1')");
     }
 
@@ -191,14 +197,73 @@ class CardSentenceApiTest {
     }
 
     @Test
-    void 점수가_3점인_것만_추천하고_없으면_빈_결과다() throws Exception {
+    void 점수가_3점이_있으면_3점만_추천한다() throws Exception {
         long a = card(policy("수당 가", null, "CASH"), "CASH", "ANYONE", null, true, null);
         long b = card(policy("수당 나", TODAY.plusDays(2), "CASH"), "CASH", "ANYONE", null, true, null);
         model.pick = scores(a, 3, b, 2);
-        ask("생활비가 부족해").andExpect(jsonPath("$.items[*].policy.policyId", contains((int) a)));
+        ask("생활비가 부족해").andExpect(jsonPath("$.near").value(false))
+                .andExpect(jsonPath("$.items[*].policy.policyId", contains((int) a)));
+    }
 
-        model.pick = scores(a, 2, b, 1);
-        ask("생활비가 부족해요").andExpect(jsonPath("$.mode").value("AI")).andExpect(jsonPath("$.items", hasSize(0)));
+    @Test
+    void 점수가_3점이_없으면_2점을_추천_순서대로_최대_3개_이유와_함께_보인다() throws Exception {
+        long late = card(policy("학생 수당", TODAY.plusDays(60), "CASH"), "CASH", "STUDENT", "대학생", true, null);
+        long soon = card(policy("마감 수당", TODAY.plusDays(2), "CASH"), "CASH", "ANYONE", null, true, null);
+        long mid = card(policy("중간 수당", TODAY.plusDays(20), "CASH"), "CASH", "ANYONE", null, true, null);
+        long open = card(policy("상시 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
+        model.parse = "{\"wants\":[\"CASH\"],\"situations\":[\"STUDENT\"]}";
+        model.pick = scores(open, 2, late, 2, mid, 2, soon, 2);
+        model.near = "{\"reasons\":[{\"id\":" + soon + ",\"reason\":\"생활비에 도움이 될 수 있어요\"},{\"id\":" + open + ",\"reason\":\"보이지 않는 정책\"}]}";
+
+        ask("대학교 다니는데 생활비가 부족해").andExpect(jsonPath("$.mode").value("AI")).andExpect(jsonPath("$.near").value(true))
+                .andExpect(jsonPath("$.items[*].policy.policyId", contains((int) soon, (int) mid, (int) late)))
+                .andExpect(jsonPath("$.items[0].reason").value("생활비에 도움이 될 수 있어요"))
+                .andExpect(jsonPath("$.items[1].reason").value(nullValue()));
+    }
+
+    @Test
+    void 가까운_정책에는_신청_대상이_다른_정책을_넣지_않는다() throws Exception {
+        long artist = card(policy("예술인 수당", TODAY.plusDays(1), "CASH"), "CASH", "ARTIST", "예술인", true, null);
+        card(policy("장애 수당", TODAY.plusDays(1), "CASH"), "CASH", "DISABLED", "장애인", true, null);
+        model.pick = scores(artist, 2);
+
+        ask("취업 준비하는데 생활비가 부족해").andExpect(jsonPath("$.near").value(false)).andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    @Test
+    void 도움이_되는_점수가_없으면_주는_것이_맞는_후보만_관련도_순으로_보인다() throws Exception {
+        long cash = card(policy("구직 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
+        long closer = card(policy("생활비 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
+        card(policy("구직 상담", null, "CASH"), "COUNSEL", "ANYONE", null, true, null);
+        card(policy("상담 수당", null, "CASH"), "CASH,COUNSEL", "ANYONE", null, true, null);
+        card(policy("중독 수당", null, "CASH"), "CASH", "ANYONE", "중독 문제가 있는 청년", true, null);
+        model.pick = scores(cash, 1);
+
+        ask("생활비가 부족해").andExpect(jsonPath("$.near").value(true))
+                .andExpect(jsonPath("$.items[*].policy.policyId", contains((int) closer, (int) cash)));
+    }
+
+    @Test
+    void 원하는_것을_읽지_못하면_가까운_정책을_보이지_않는다() throws Exception {
+        long cash = card(policy("자립준비청년 수당", null, "CASH"), "CASH", "CARE_LEAVER", "자립준비청년", true, null);
+        model.parse = "{\"wants\":[],\"situations\":[]}";
+        model.pick = scores(cash, 2);
+
+        ask("보육원에서 나왔어요").andExpect(jsonPath("$.mode").value("AI"))
+                .andExpect(jsonPath("$.near").value(false)).andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    @Test
+    void 대학생이_적은_문장에는_대학원생_전용_정책을_뺀다() throws Exception {
+        long grad = card(policy("대학원 수당", null, "CASH"), "CASH", "STUDENT", "이공계 대학원생", true, null);
+        long both = card(policy("학생 수당", null, "CASH"), "CASH", "STUDENT", "이공계 대학(원)생", true, null);
+        model.parse = "{\"wants\":[\"CASH\"],\"situations\":[\"STUDENT\"]}";
+        model.pick = scores(grad, 3, both, 3);
+
+        ask("대학교 4학년이고 생활비가 부족해")
+                .andExpect(jsonPath("$.items[*].policy.policyId", contains((int) both)))
+                .andExpect(jsonPath("$.excluded.items[0].target").value("대학원생"));
+        ask("대학교 졸업하고 대학원 다니는데 생활비가 부족해").andExpect(jsonPath("$.items", hasSize(2)));
     }
 
     @Test
