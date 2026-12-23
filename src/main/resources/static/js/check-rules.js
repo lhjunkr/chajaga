@@ -1,4 +1,4 @@
-// 자격 질문의 다음 질문과 결과를 정한다. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-055 · D-059
+// 자격 질문의 다음 질문과 결과를 정한다. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-055 · D-059 · D-064
 //
 //   ChajagaCheck.run(set, me, answers, more) → { asked, next, last, result, types, reasons }
 //     set      서버가 준 질문 { types, questions, direct }
@@ -9,6 +9,10 @@
 //     last     질문으로 묻지 못한 조건 { key, sentences, answer }. 없거나 볼 필요가 없으면 null
 //     result   물을 것이 없을 때 "OK" · "HARD" · "ASK". last 에 아직 답하지 않았으면 null
 //     reasons  결과를 만든 질문들
+//   ChajagaCheck.explain(run 의 결과, answers) → { risky, items }
+//     risky    걸리는 답을 했는가. 모르는 것만 남았으면 false
+//     items    확인할 조건마다 원문의 줄들 [[줄, …]]. 원문에 보여 줄 조건이 없으면 []
+//   ChajagaCheck.phone(문의처 글들) → { name, number } 처음 나온 전화번호. 없으면 null
 //
 // 모든 유형에 걸리는 조건을 먼저 묻고, 그다음 유형을 원문 순서로 본다. 맞는 유형이 하나 나오면 나머지 유형은 묻지 않는다.
 // 질문이 끝나면 묻지 못한 조건을 한 번에 묻는다. "없어요"라고 해야만 통과한다.
@@ -171,5 +175,48 @@
     return out.slice(0, 3);
   }
 
-  global.ChajagaCheck = { run: run, key: key, any: any, percents: percents, TOPICS: TOPICS };
+  // 다른 줄에 그대로 들어 있는 줄은 뺀다
+  function distinct(rows) {
+    const all = rows.map(function (r) { return r.trim(); }).filter(squash);
+    return all.filter(function (r, i) {
+      return !all.some(function (o, j) { return i !== j && squash(o).includes(squash(r)) && (squash(o) !== squash(r) || j < i); });
+    });
+  }
+
+  function explain(s, answers) {
+    const last = s.last && s.last.answer;
+    const items = s.reasons.map(function (q) { return distinct(q.evidence.split("\n")); });
+    if (s.result === "ASK" && (last === "some" || last === "unknown")) {
+      s.last.sentences.forEach(function (t) { items.push([t.replace(/ \(해당하면 '있어요'\)$/, "")]); });
+    }
+    const seen = new Set();
+    return {
+      risky: last === "some" || s.reasons.some(function (q) { return answers[key(q)] !== "unknown"; }),
+      items: items.filter(function (rows) {
+        const id = squash(rows.join(""));
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+    };
+  }
+
+  // 네 자리 이하의 번호(1350 · 129)는 전화라는 말이 있거나 글 전체가 번호일 때만 전화번호로 본다
+  const PHONE = /(?<!\d)(?:0\d{1,2}[-.)\s]\s?\d{3,4}[-.\s]\d{4}|1[5-9]\d{2}[-.\s]\d{4})(?!\d)/g;
+  const SHORT = /(?:국번\s?없이|☎|전화|콜센터|고객센터|상담센터|^)[\s:：(]*(1\d{2,3})(?=$|[\s),·(번])/;
+
+  function phone(values) {
+    for (const value of values) {
+      const long = Array.from(value.matchAll(PHONE)).find(function (m) { return !/(?:팩스|fax)[^\d]*$/i.test(value.slice(0, m.index)); });
+      const short = long ? null : SHORT.exec(value);
+      const number = long ? long[0] : short && short[1];
+      if (!number) continue;
+      const at = value.indexOf(number);
+      const name = value.slice(0, at).replace(/(?:국번\s?없이|☎|전화(?:번호)?|문의처?|연락처|[\s:：(,·])+$/, "").replace(/^(?:문의처?|연락처)?[\s:：]+/, "").trim();
+      return { name: name || null, number: number };
+    }
+    return null;
+  }
+
+  global.ChajagaCheck = { run: run, explain: explain, phone: phone, key: key, any: any, percents: percents, TOPICS: TOPICS };
 })(typeof window === "undefined" ? globalThis : window);
