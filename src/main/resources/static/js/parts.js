@@ -68,19 +68,23 @@
     return h("div", { class: "copy" }, h("b", null, text), b);
   }
 
-  // [틀렸어요]: 의견 보내기 API 로 보낸다. where = "정책 123 · 연락처"
-  function report(where, label) {
+  // [틀렸어요]: 의견 보내기 API 로 보낸다. where = "정책 123", options = 이 화면에 보인 칸 이름들. 둘 이상이면 고르게 한다
+  function report(where, label, options) {
     const box = h("div");
     const open = button(label || "틀렸어요", function () {
+      const many = options && options.length > 1;
+      const pick = many && h("select", null, h("option", { value: "" }, "고르세요"), options.map(function (o) { return h("option", { value: o }, o); }));
       const area = h("textarea", { rows: 3, maxlength: 500, "aria-label": "어떤 점이 다른지" });
       const status = h("p", { class: "sub", role: "status" }, "이름 · 전화번호 같은 개인정보는 적지 마세요.");
       const send = button("보내기", async function () {
+        if (many && !pick.value) { status.textContent = "어느 부분이 틀렸는지 골라 주세요."; pick.focus(); return; }
         if (!area.value.trim()) { status.textContent = "무엇이 다른지 적어 주세요."; area.focus(); return; }
+        const part = many ? pick.value : options && options[0];
         send.disabled = true;
         try {
           const response = await fetch("/api/v1/feedback", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: "[" + (label || "틀렸어요") + "] " + where + "\n" + area.value.trim(), consent: false, website: "" })
+            body: JSON.stringify({ message: "[" + (label || "틀렸어요") + "] " + where + (part ? " · " + part : "") + "\n" + area.value.trim(), consent: false, website: "" })
           });
           const data = await response.json().catch(function () { return null; });
           if (!response.ok) throw new Error(data && data.message ? data.message : "보내지 못했습니다. 잠시 후 다시 눌러 주세요.");
@@ -90,21 +94,17 @@
           send.disabled = false;
         }
       }, "btn line");
-      box.replaceChildren(area, status, send);
-      area.focus();
+      box.replaceChildren.apply(box, [many && field("어느 부분이 틀렸나요?", pick), area, status, send].filter(Boolean));
+      (many ? pick : area).focus();
     }, "link quiet");
     box.append(open);
     return box;
   }
 
-  // 제목 + 표시 등급 + 원문. 길면 접어 둔다(그 화면의 본론이면 open 으로 펼쳐 둔다)
-  function original(title, text, open) {
+  // 제목 + 표시 등급 + 원문. AI 정리가 없는 칸에만 쓴다
+  function original(title, text) {
     if (!text) return null;
-    return h("section", { class: "card" },
-      h("div", { class: "head" }, h("h3", null, title), grade("original")),
-      text.length > 350
-        ? h("details", { open: open }, h("summary", null, "원문 보기"), h("div", { class: "text" }, text))
-        : h("p", { class: "text" }, text));
+    return h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, title), grade("original")), lines(text));
   }
 
   const MARK = /^[\s"“”']*(?:([□■◆▣▶])|([ㅇ○◦●∘ο])|([-–·•∙‧⁃])|([*※☞]+)|([①-⑳]|\(?\d{1,2}[.)](?!\d)|[가-하][.)]))\s*/;
@@ -130,17 +130,13 @@
     return h("ul", { class: "lines" }, out);
   }
 
-  // AI 정리 항목들. 근거 원문을 항목마다 펼쳐 볼 수 있다
-  function ai(title, items, where) {
+  // AI 정리 항목들. 'AI 정리' 표시와 [틀렸어요]는 화면 맨 아래에 한 번만 둔다
+  function ai(title, items) {
     if (!items || items.length === 0) return null;
-    return h("section", { class: "card" },
-      h("div", { class: "head" }, h("h3", null, title), grade("ai")),
+    return h("section", { class: "card" }, h("h3", null, title),
       h("ul", { class: "items" }, items.map(function (item) {
-        return h("li", null, item.value, item.pass ? " (" + item.pass + "여야 합니다)" : null,
-          item.evidence.length > 0 && h("details", null, h("summary", null, "근거 원문"),
-            h("div", { class: "text" }, item.evidence.join("\n"))));
-      })),
-      report(where + " · " + title));
+        return h("li", null, item.value, item.pass ? " (" + item.pass + "여야 합니다)" : null);
+      })));
   }
 
   function field(label, control) {

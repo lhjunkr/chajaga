@@ -32,6 +32,12 @@ public class PolicyPageRepository {
             WHERE id = :id AND active = TRUE AND hidden = FALSE
             """;
 
+    private static final String NOTES_SQL = """
+            SELECT required_documents, etc_matters
+            FROM policy
+            WHERE id = :id AND active = TRUE AND hidden = FALSE
+            """;
+
     /** 열린 탭의 칩만 읽는다. 매칭 결과(PolicyMatchRepository.CATEGORIES_SQL)와 같은 기준이다. */
     private static final String CHIPS_SQL = """
             SELECT category_code
@@ -96,6 +102,16 @@ public class PolicyPageRepository {
                 .addValue("openChips", catalog.openChipCodes());
         List<String> chips = jdbc.queryForList(CHIPS_SQL, params, String.class);
         return Optional.of(row.get().withChips(chips));
+    }
+
+    /** 상세 페이지에만 보이는 원문: 제출 서류 · 그 밖의 안내. 없는 칸은 null. */
+    record Notes(String documents, String etc) {
+    }
+
+    Notes notes(long id) {
+        return jdbc.query(NOTES_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+                        new Notes(PolicyPageView.display(rs.getString("required_documents")), PolicyPageView.display(rs.getString("etc_matters"))))
+                .stream().findFirst().orElse(new Notes(null, null));
     }
 
     /** sitemap.xml 후보(SITEMAP_SQL). sources 는 SearchIndexRule.INDEXABLE_SOURCES 를 넘긴다. */

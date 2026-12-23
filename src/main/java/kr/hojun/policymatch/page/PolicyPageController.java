@@ -97,6 +97,7 @@ public class PolicyPageController {
 
         LocalDate today = LocalDate.now(clock);
         model.addAttribute("page", PolicyPageView.of(row.get(), catalog, today, BASE_URL));
+        model.addAttribute("notes", repository.notes(id));
         model.addAttribute("ogImage", OG_IMAGE);
         usage.record(UsageMetric.PAGE, Long.toString(id), request.getHeader(HttpHeaders.USER_AGENT));
         return "policy";
