@@ -1,6 +1,6 @@
 # 찾아가 — 청년 정책 · 지원 공고 찾기
 
-[![CI](https://github.com/lhjunkr/public-data-site/actions/workflows/ci.yml/badge.svg)](https://github.com/lhjunkr/public-data-site/actions/workflows/ci.yml)
+[![CI](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml/badge.svg)](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml)
 
 나이 · 사는 지역 · 취업 상태 · 연소득을 넣으면, 공공 출처 5곳의 청년 정책 · 창업 지원 · 공공주택 · 공공기관 채용 공고 가운데 **나에게 해당될 수 있는 것만** 좁혀 보여 주는 서비스입니다.
 
@@ -126,8 +126,8 @@ flowchart LR
 준비물: JDK 21 · Docker · 온통청년 Open API 인증키
 
 ```bash
-git clone https://github.com/lhjunkr/public-data-site.git
-cd public-data-site
+git clone https://github.com/lhjunkr/chajaga.git
+cd chajaga
 cp .env.example .env
 docker compose up -d
 ./gradlew bootRun
