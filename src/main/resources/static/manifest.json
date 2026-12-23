@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "찾아가",
+  "short_name": "찾아가",
+  "description": "나이와 사는 곳을 넣으면 먼저 신청할 정책 3개를 골라 신청까지 차례로 안내합니다. 정부 기관이 아닙니다.",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

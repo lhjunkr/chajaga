@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 시안 A: '찾'의 첫 글자 ㅊ이 걸어가는 사람으로 보인다 -->
+  <rect width="512" height="512" fill="#6b4ee6"/>
+  <g fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M160 212H352"/>
+    <path d="M256 212C256 290 214 346 154 380"/>
+    <path d="M250 276C272 326 308 360 358 380"/>
+  </g>
+  <circle cx="256" cy="132" r="33" fill="#fff"/>
+</svg>
