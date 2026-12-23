@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 서류 → 신청 → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          조건 입력 · 진행 중인 신청
@@ -23,14 +23,15 @@
   const RELATIONS = { EXCLUSIVE: "와(과) 함께 받을 수 없어요.", DEDUCT: "을(를) 받으면 금액이 줄어요.", REQUIRES: "을(를) 먼저 받아야 해요." };
   const BLOCKS = [["PAGE_NOT_FOUND", "신청 화면을 못 찾겠어요"], ["LOGIN", "로그인 · 인증이 안 돼요"], ["DOCUMENT", "서류가 부족해요"],
     ["FORM", "무엇을 적을지 모르겠어요"], ["CLOSED", "마감됐어요"], ["NOT_ELIGIBLE", "자격이 안 된대요"], ["OTHER", "다른 이유"]];
-  const GROUPS = [["ISSUE", "발급받을 서류"], ["WRITE", "작성할 서식"], ["KEEP", "가지고 있는 서류"], [null, "그 밖의 서류"]];
-  // 상태 → 이어서 할 화면 · 단계 번호 · 목록에 보일 말
+  // 상태 → 이어서 할 화면 · 단계 번호 · 목록에 보일 말. 신청 단계에는 화면이 셋 있다(서류 안내 · 신청 순서 · 돌아왔을 때)
   const STATES = {
-    SELECTED: ["check", 2, "자격 확인할 차례"], CHECKED: ["docs", 3, "서류 준비할 차례"], PREPARED: ["apply", 4, "신청할 차례"],
-    MOVED: ["back", 4, "제출했는지 알려 주세요"], SUBMITTED: ["result", 5, "결과 기다리는 중"],
-    APPROVED: ["result", 5, "선정됨"], REJECTED: ["result", 5, "선정되지 않음"], STOPPED: ["stopped", 2, "그만둠"]
+    SELECTED: ["check", 2, "자격 확인할 차례"], CHECKED: ["docs", 3, "신청할 차례"], PREPARED: ["apply", 3, "신청할 차례"],
+    MOVED: ["back", 3, "제출했는지 알려 주세요"], SUBMITTED: ["result", 4, "결과 기다리는 중"],
+    APPROVED: ["result", 4, "선정됨"], REJECTED: ["result", 4, "선정되지 않음"], STOPPED: ["stopped", 2, "그만둠"]
   };
-  const STEP_NO = { check: 2, docs: 3, apply: 4, back: 4, result: 5, stopped: 2 };
+  const STEP_NO = { check: 2, docs: 3, apply: 3, back: 3, result: 4, stopped: 2 };
+  const ORDER = ["check", "docs", "apply", "back", "result"];
+  const NOT_MINE = "이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.";
   const DONE = ["APPROVED", "REJECTED", "STOPPED"];
   const PICK_KEY = "chajaga.lastPick";
 
@@ -106,9 +107,8 @@
       { name: "조건", go: function () { go(""); } },
       { name: "추천", go: pick && now >= 2 ? function () { go(pick); } : null },
       { name: "자격", go: item && item.state !== "STOPPED" ? step("check") : null },
-      { name: "서류", go: item && reached >= 3 ? step("docs") : null },
-      { name: "신청", go: item && reached >= 4 ? step("apply") : null },
-      { name: "결과", go: item && reached >= 5 ? step("result") : null }
+      { name: "신청", go: item && reached >= 3 ? step(item.state === "CHECKED" ? "docs" : "apply") : null },
+      { name: "결과", go: item && reached >= 4 ? step("result") : null }
     ];
     document.getElementById("path").replaceChildren.apply(document.getElementById("path"), P.path(steps, now));
   }
@@ -418,7 +418,7 @@
         return;
       }
     }
-    const item = journeys.get(id);
+    let item = journeys.get(id);
     if (!item) {   // 주소만 받아서 연 사람: 눌러야 시작한다
       show(coach.title, coach.org, 2, [due(coach.applyStartDate, coach.applyEndDate, coach.periodNeedsCheck), P.original("지원 내용", coach.original.support),
         act("이 정책으로 시작", async function () {
@@ -428,9 +428,19 @@
         })]);
       return;
     }
+    // 보여 줄 서류 안내가 없으면 서류 화면을 건너뛴다. 상태는 순서대로 PREPARED 를 거친다
+    if (item.state === "CHECKED" && step !== "check" && !hasDocs()) {
+      const moved = await journeys.move(id, "PREPARED");
+      if (mine !== seq) return;
+      if (!moved.ok) {
+        show("신청 순서를 열지 못했어요", coach.title, 3, [errorBox(moved.message), button("다시 시도", function () { journey(id, step); })]);
+        return;
+      }
+      item = moved.item;
+    }
     const current = STATES[item.state][0];
-    // 아직 오지 않은 단계는 열지 않는다. 신청 안내만 서류 단계에서 미리 볼 수 있다
-    const allowed = step && VIEWS[step] && (STEP_NO[step] <= STATES[item.state][1] || (step === "apply" && item.state === "CHECKED"));
+    // 아직 오지 않은 화면은 열지 않는다
+    const allowed = step && VIEWS[step] && ORDER.indexOf(step) <= ORDER.indexOf(current) && (step !== "docs" || hasDocs());
     const name = item.state !== "STOPPED" && allowed ? step : current;
     const screen = VIEWS[name](item);
     show(screen.title, screen.lead || coach.title, STEP_NO[name], [
@@ -472,7 +482,16 @@
   }
 
   function next(label, step) {
-    return button(label, function () { go("p=" + coach.policyId + "&step=" + step); }, "btn line");
+    return button(label, function () { go("p=" + coach.policyId + "&step=" + step); }, "link");
+  }
+
+  function hasDocs() {
+    return coach.documents.length > 0 || !!coach.original.documents;
+  }
+
+  // 순서가 있는 안내: 번호 하나에 행동 하나
+  function numbered(items) {
+    return h("ol", { class: "card steps" }, items.filter(Boolean).map(function (item) { return h("li", null, h("div", null, item)); }));
   }
 
   // 코드가 확실히 말할 수 있는 것만 '중단'이다. AI 가 찾은 제외 조건은 경고로만 보여 준다
@@ -488,7 +507,7 @@
       out.push("넣은 지역(" + nameOf(sidoList, sido) + ")에서는 신청할 수 없는 정책이에요. 대상 지역: "
         + coach.sidoCodes.map(function (c) { return nameOf(sidoList, c); }).filter(Boolean).join(", "));
     }
-    if (coach.route.modes.length === 1 && coach.route.modes[0] === "NONE") out.push("이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.");
+    if (coach.route.modes.length === 1 && coach.route.modes[0] === "NONE") out.push(NOT_MINE);
     return out;
   }
 
@@ -668,47 +687,51 @@
     },
 
     docs: function (item) {
-      const have = item.documents.concat(item.localDocs);
-      const groups = GROUPS.map(function (g) { return [g[1], coach.documents.filter(function (d) { return d.group === g[0]; })]; })
-        .filter(function (g) { return g[1].length > 0; });
-      return { title: "낼 서류를 준비하세요", parts: [groups.length > 0 ? ["제출 서류", true] : coach.original.documents && ["제출 서류", false], aiPart("attach_caution", "첨부할 때 주의")], body: [
-        groups.map(function (g) {
-          return h("section", { class: "card" }, h("h3", null, g[0]),
-            h("ul", { class: "checks" }, g[1].map(function (d) { return documentRow(d, have.indexOf(d.code) >= 0); })));
-        }),
+      const listed = coach.documents.length > 0;
+      return { title: "이런 서류가 필요해요", parts: [["제출 서류", listed], aiPart("attach_caution", "첨부할 때 주의")], body: [
+        listed ? numbered(coach.documents.map(documentRow)) : P.original("제출 서류", coach.original.documents),
         P.ai("첨부할 때 주의", coach.ai.attach_caution),
-        groups.length === 0 && P.original("제출 서류", coach.original.documents),
-        !coach.original.documents && groups.length === 0 && h("p", { class: "box" }, "원문에 제출 서류가 적혀 있지 않아요. 신청 안내의 공고문에서 확인하세요."),
-        item.state === "CHECKED" ? h("div", null, act("서류를 다 준비했어요", function () { return move("PREPARED"); }), next("신청 방법 먼저 보기", "apply"))
-          : next("신청 안내 보기", "apply")
+        h("div", null, item.state === "CHECKED" ? act("다음", function () { return move("PREPARED"); })
+          : button("다음", function () { go("p=" + coach.policyId + "&step=apply"); }))
       ] };
     },
 
     apply: function (item) {
-      const route = coach.route, site = route.site;
+      const route = coach.route, site = route.site, method = coach.original.method, rules = window.ChajagaApply;
       const canMove = journeys.NEXT[item.state].indexOf("MOVED") >= 0 && item.state !== "SUBMITTED";
       const leave = canMove ? function () {
         move("MOVED").then(function (r) { if (!r.ok) view.prepend(errorBox(r.message)); });
       } : null;
+      const name = [h("h3", null, "이름 복사"), P.copy(coach.title), coach.org && h("p", { class: "sub" }, "담당: " + coach.org)];
+      const path = rules.menuPath(method);   // 정책 원문의 메뉴가 사이트 공통 예시보다 먼저다
+      const menu = path || (site && site.searchHint);
+      const contact = (coach.ai.contact || []).map(function (c) { return c.value; }).join(", ");
+      // 원문은 번호 목록이 대신하지 못할 때만: 열 사이트가 없거나, 메뉴도 신청 방식 정리도 없을 때
+      const showMethod = method && (!route.url || (!path && !coach.ai.apply_mode));
+      const visit = !showMethod && rules.visitLine(method);
+      const mode = !visit && route.modes.indexOf("OFFLINE") >= 0 && coach.ai.apply_mode;
       return { title: route.done === "이용함" ? "이용하러 가세요" : "신청하러 가세요",
-        parts: [["신청 링크", false], site && ["사이트 이용법", false], coach.original.method && ["신청 방법", false], aiPart("apply_mode", "신청 방식"),
-          aiPart("form_tip", "입력칸 설명"), aiPart("pre_submit", "내기 전에 확인"), aiPart("contact", "문의할 곳")], body: [
-        h("section", { class: "card" }, h("h3", null, "가서 이 이름으로 찾으세요"), P.copy(coach.title),
-          coach.org && h("p", { class: "sub" }, "담당: " + coach.org)),
-        site && h("section", { class: "card" }, h("div", { class: "head" }, h("h3", null, site.name + " 이용법"), P.grade("person")),
-          h("ul", { class: "items" }, [site.loginHint, site.searchHint, site.commonCautions].filter(Boolean).map(function (t) { return h("li", null, t); }))),
-        route.kind === "TEXT" && P.original("신청 방법", coach.original.method),
-        route.noRoute && h("p", { class: "box" }, "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
-        route.kind === "GUIDE" && h("p", { class: "box" }, "신청 화면이 아니라 기관 안내로 연결됩니다. 위의 사업명을 복사해 기관 사이트에서 찾아보세요."),
-        h("div", null,
-          route.url && h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: leave }, route.buttonLabel),
-          !route.url && canMove && act("이 방법으로 신청할게요", function () { return move("MOVED"); }),
-          item.state === "MOVED" && next("신청하고 돌아왔어요", "back")),
-        P.ai("신청 방식", coach.ai.apply_mode),
+        parts: [["신청 링크", false], site && ["로그인 · 메뉴 안내", false], method && ["신청 방법", false], mode && ["신청 방식", true],
+          aiPart("form_tip", "입력칸 설명"), aiPart("pre_submit", "내기 전에 확인"), contact && ["문의할 곳", true]], body: [
+        !route.url ? h("section", { class: "card" }, name) : numbered([name,
+          [h("h3", null, "사이트 열기"),
+            route.kind === "GUIDE" && h("p", null, "신청 화면이 아니라 기관 안내로 연결돼요. 복사한 이름으로 찾아보세요."),
+            h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: leave }, route.buttonLabel)],
+          site && site.loginHint && [h("h3", null, "로그인"), h("p", null, site.loginHint)],
+          menu && [h("h3", null, "메뉴 찾기"), path && h("p", { class: "sub" }, "정책 원문에 적힌 메뉴예요."), h("p", null, menu)]]),
+        route.url && site && (site.loginHint || site.searchHint) && h("p", { class: "sub" }, P.grade("person"), " " + site.name + " 안내예요. " + (site.commonCautions || "")),
+        route.noRoute && h("p", { class: "box" }, route.modes.indexOf("NONE") >= 0 ? NOT_MINE : "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
+        showMethod && P.original("신청 방법", method),
+        visit && h("p", { class: "box" }, "방문 · 우편: " + (visit.length <= 90 ? visit : "신청할 수 있어요. 자세한 방법은 아래 '정책 원문 전체'에서 확인하세요.")),
+        mode && h("p", { class: "box" }, "신청 방식: " + mode[0].value),
         P.ai("입력칸 설명", coach.ai.form_tip),
         P.ai("내기 전에 확인", coach.ai.pre_submit),
-        P.ai("문의할 곳", coach.ai.contact),
-        route.kind !== "TEXT" && P.original("신청 방법", coach.original.method)
+        contact && h("p", null, h("strong", null, "문의할 곳: "), contact),
+        !hasDocs() && h("p", { class: "sub" }, "원문에 서류 안내가 없어요. 신청처에서 확인하세요."),
+        h("div", null,
+          !route.url && canMove && act(route.noRoute ? "문의하고 신청할게요" : "이 방법으로 신청할게요", function () { return move("MOVED"); }),
+          hasDocs() && next("필요한 서류 다시 보기", "docs"),
+          item.state === "MOVED" && next("신청하고 돌아왔어요", "back"))
       ] };
     },
 
@@ -717,12 +740,12 @@
       const blocked = h("fieldset", null, h("legend", null, "어디서 막혔나요?"), h("div", { class: "chips" }, BLOCKS.map(function (b) {
         return h("label", { class: "chip" }, h("input", { type: "radio", name: "block", value: b[0], onchange: function () {
           journeys.block(coach.policyId, b[0]);
-          help.replaceChildren(h("p", { role: "status" }, blockHelp(b[0])), next("신청 안내 다시 보기", "apply"));
+          help.replaceChildren(h("p", { role: "status" }, blockHelp(b[0])), next("신청 순서 다시 보기", "apply"));
         } }), h("span", null, b[1]));
       })));
       const help = h("div");
       return { title: done === "이용함" ? "이용했나요?" : "신청을 마쳤나요?", parts: [], body: [
-        h("div", null, act(done, function () { return move("SUBMITTED"); }), next("아직이에요, 신청 안내 다시 보기", "apply")),
+        h("div", null, act(done, function () { return move("SUBMITTED"); }), next("아직이에요, 신청 순서 다시 보기", "apply")),
         h("section", { class: "card" }, blocked, help)
       ] };
     },
@@ -753,7 +776,7 @@
     return {
       PAGE_NOT_FOUND: "사업명을 복사해 사이트 검색창에 넣어 보세요. 없으면 담당 기관에 전화로 물어보는 게 가장 빨라요.",
       LOGIN: "간편인증이 안 되면 다른 인증 방법을 고르거나 컴퓨터에서 다시 해 보세요.",
-      DOCUMENT: "부족한 서류 이름을 적어 두고 서류 단계에서 다시 확인하세요.",
+      DOCUMENT: "부족한 서류 이름을 적어 두고 신청 순서의 '필요한 서류 다시 보기'에서 확인하세요.",
       FORM: "모르는 칸은 비워 둔 채 임시 저장하고, 담당 기관에 물어보세요.",
       CLOSED: "공고문에서 다음 모집 시기를 확인하세요. 이 신청은 그만두고 다른 정책을 볼 수 있어요.",
       NOT_ELIGIBLE: "안내받은 이유를 확인하세요. 이 신청은 그만두고 다른 정책을 볼 수 있어요.",
@@ -761,20 +784,13 @@
     }[reason];
   }
 
-  function documentRow(d, on) {
-    const text = h("span", null, h("strong", null, d.name), d.options && " (" + d.options + ")",
-      d.condition && h("span", { class: "sub" }, " " + d.condition),
-      d.issuer && d.group === "ISSUE" && h("span", { class: "sub" }, " 발급: " + d.issuer),
-      d.sharedSkip && h("span", { class: "sub" }, " 행정정보 공동이용에 동의하면 생략할 수 있다고 원문에 적혀 있어요."),
-      d.localOnly && h("span", { class: "sub" }, " 이 체크는 이 브라우저에만 저장해요."));
-    if (!d.code) return h("li", null, text);
-    const box = h("input", { type: "checkbox", checked: on, onchange: async function () {
-      const result = await journeys.prepare(coach.policyId, d, box.checked);
-      if (!result.ok) { box.checked = !box.checked; row.append(errorBox(result.message)); }
-    } });
-    const row = h("li", null, h("label", null, box, text),
-      d.issueUrl && h("a", { href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, "발급처 열기"));
-    return row;
+  function documentRow(d) {
+    const from = window.ChajagaApply.docSource(d);
+    return [h("h3", null, d.name, d.options && " (" + d.options + ")"),
+      d.condition && h("p", null, "내는 경우: " + d.condition),
+      from.link && h("p", null, h("a", { href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, from.link)),
+      from.line && h("p", { class: "sub" }, from.line),
+      d.sharedSkip && h("p", { class: "sub" }, "행정정보 공동이용에 동의하면 생략할 수 있다고 원문에 적혀 있어요.")];
   }
 
   // ---- 주소 → 화면 -------------------------------------------------------------
