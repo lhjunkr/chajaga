@@ -357,6 +357,7 @@
       done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), h("div", { class: "rows" }, done.map(journeyRow))),
       !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다."
         + (loginButton.hidden ? "" : " 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")),
+      window.ChajagaInstall.guide(!session && running.length > 0),
       notGov()
     ], { dock: running.length === 0 && button("신청할 정책 찾기", function () { go(""); }) });
   }

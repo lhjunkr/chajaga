@@ -49,6 +49,15 @@ class PolicyPageIntegrationTest {
     }
 
     @Test
+    void 화면과_서비스_워커는_쓰기_전에_바뀌었는지_묻게_한다() throws Exception {
+        for (String path : new String[] {"/", "/index.html", "/sw.js", "/js/start.js", "/manifest.json"}) {
+            var response = mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse();
+            assertEquals("no-cache", response.getHeader("Cache-Control"), path);
+        }
+        assertEquals("application/json", mvc.perform(get("/manifest.json")).andReturn().getResponse().getContentType());
+    }
+
+    @Test
     void 온통청년_정책은_OG_태그를_채운_HTML을_주고_noindex를_단다() throws Exception {
         long id = insert("youth", "T-PAGE-YOUTH", "청년 월세 <지원> & 상담", LocalDate.of(2099, 12, 31), true,
                 "월세 최대 20만원\\n최대 12개월");

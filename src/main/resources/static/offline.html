@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>인터넷 연결 확인 · 찾아가</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="찾아가">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="/css/app.css?v=7">
+</head>
+<body>
+<!-- 인터넷이 끊겼을 때 서비스 워커(/sw.js)가 원래 화면 대신 보인다. 고치면 sw.js 의 VERSION 을 올린다 -->
+<div class="page app">
+  <div class="screen">
+    <header class="top"><div class="top-row"><span class="logo">찾아가</span></div></header>
+    <main>
+      <div class="sign">
+        <h1>인터넷에 연결되지 않았어요</h1>
+        <p>와이파이나 모바일 데이터를 확인해 주세요. 진행 중인 신청은 지워지지 않았어요.</p>
+      </div>
+      <div class="view"></div>
+      <div class="dock"><button type="button" class="btn" id="retry">다시 시도</button></div>
+    </main>
+  </div>
+  <footer class="foot"><p>찾아가는 <strong>정부 기관이 아닙니다.</strong> 신청 사이트의 신청 기간은 인터넷이 연결된 뒤 다시 확인해 주세요.</p></footer>
+</div>
+<script>
+document.getElementById("retry").addEventListener("click", function () { location.reload(); });
+// 연결 알림은 실제로 쓸 수 있게 되기 조금 전에 오기도 한다
+window.addEventListener("online", function () { setTimeout(function () { location.reload(); }, 1000); });
+</script>
+</body>
+</html>
