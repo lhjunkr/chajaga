@@ -18,6 +18,7 @@
   --r-card: 24px;
   --gap: 24px;
   --bg: var(--paper);
+  --tabs: 0px;
   /* 전체 보기 전용 파일(all.css)이 쓰는 이름 */
   --ground: var(--fill);
   --sign: var(--accent);
@@ -50,7 +51,7 @@ button { font: inherit; color: inherit; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 56px; padding: 6px var(--gap); }
 .bar .logo { margin-right: auto; }
 .logo { display: inline-flex; align-items: center; min-height: 44px; font-size: 20px; font-weight: 700; color: var(--ink); text-decoration: none; }
-.bar a:not(.logo), .bar button { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+.bar a:not(.logo), .bar button { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 700; text-decoration: none; }
 .sign { padding: 12px var(--gap) 20px; }
 .sign p { margin-top: 10px; color: var(--ink-soft); }
 .view { flex: 1; padding: 4px var(--gap) 32px; }
@@ -63,8 +64,7 @@ button { font: inherit; color: inherit; }
 .foot nav > * { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* 앱 화면: 진행 막대 · 화살표 → 제목 → 내용 → 아래 고정 버튼 → (아래로 내리면) 알림 글 → 하단 메뉴 */
-.app { --tabs: 0px; }
-.app.with-tabs { --tabs: calc(64px + env(safe-area-inset-bottom)); }
+.with-tabs { --tabs: calc(64px + env(safe-area-inset-bottom)); }
 .screen { display: flex; flex-direction: column; min-height: calc(100vh - var(--tabs)); min-height: calc(100dvh - var(--tabs)); }
 .screen > main { flex: 1; display: flex; flex-direction: column; }
 .top { padding: calc(20px + env(safe-area-inset-top)) var(--gap) 0; }
@@ -81,6 +81,7 @@ button { font: inherit; color: inherit; }
 .app .sign .sr { margin: 0; }
 .dock { position: sticky; bottom: calc(var(--tabs) + var(--keyboard, 0px)); z-index: 2; padding: 12px var(--gap) calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
 .with-tabs .dock { padding-bottom: 16px; }
+.page:not(.app) .dock { border-top: 1px solid var(--line); }
 .dock:empty { display: none; }
 .dock > * + * { margin-top: 8px; }
 .dock .sub { text-align: center; }
@@ -180,7 +181,6 @@ body:not(.gray) .app .card .copy { background: var(--paper); }
   font: inherit; font-size: 17px; font-weight: 400;
 }
 .field input:focus, .field select:focus, textarea:focus { outline: none; border-color: var(--accent); }
-.card .field input, .card .field select, .page:not(.app) textarea { border-color: var(--edge); background: var(--paper); }
 textarea.need { min-height: 116px; margin-top: 0; padding: 18px; font-size: 18px; resize: vertical; }
 ::placeholder { color: #6a6676; opacity: 1; }
 .two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }

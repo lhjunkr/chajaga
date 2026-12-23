@@ -450,7 +450,8 @@
       pairs.length > 1 && h("div", { class: "rows" }, pairs.slice(1).map(function (p) { return pickRow(p[0], p[1]); })),
       h("div", { class: "rows plain" }, all),
       excludedBox(excluded),
-      ai && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요.")];
+      ai && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요."),
+      h("p", { class: "sub" }, "찾아가는 정부 기관이 아니에요. 최종 자격은 신청처에서 확인하세요.")];
   }
 
   async function findBySentence(query) {
