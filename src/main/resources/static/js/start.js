@@ -1,7 +1,8 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
-//   (없음)                          조건 입력 · 진행 중인 신청
+//   (없음)                          조건 입력
+//   #my                             진행 중인 신청 · 끝난 신청
 //   #age=25&sido=11                 추천 3개 (열쇠 이름은 전체 보기 화면과 같다. 옛 주소의 &tab=housing 도 읽는다)
 //   #age=25&sido=11&ask=1           문장으로 찾기 결과. 문장은 주소 · 저장소에 넣지 않고 이 화면의 변수에만 둔다
 //   #p=123  ·  #p=123&step=docs     고른 정책. step 이 없으면 여정의 상태가 화면을 정한다
@@ -16,6 +17,7 @@
   const loginButton = document.getElementById("login");
   const logoutButton = document.getElementById("logout");
   const withdrawButton = document.getElementById("withdraw");
+  const progressLink = document.getElementById("progress");
 
   const PURPOSES = [["housing", "집 · 월세"], ["welfare", "생활비 · 돈 모으기"], ["jobs", "일자리"], ["education", "배우기"]];
   const SOURCES = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "클린아이 잡플러스" };
@@ -98,7 +100,11 @@
     heading.focus({ preventScroll: true });
   }
 
+  // now 가 null 이면 단계가 없는 화면(진행 중인 신청)
   function drawPath(now) {
+    document.getElementById("path").hidden = now === null;
+    if (now === null) progressLink.setAttribute("aria-current", "page");
+    else progressLink.removeAttribute("aria-current");
     const pick = recall(PICK_KEY);
     const item = coach && now >= 2 ? journeys.get(coach.policyId) : null;
     const reached = item ? STATES[item.state][1] : now;
@@ -151,7 +157,7 @@
       + (days > 0 && days <= 30 ? " (" + text(end) + ")" : ""));
   }
 
-  // ---- 1. 조건 · 진행 중인 신청 -----------------------------------------------------
+  // ---- 1. 조건 -----------------------------------------------------------------
 
   function readQuery() {
     const q = new URLSearchParams(location.hash.slice(1));
@@ -207,18 +213,12 @@
         return q;
       }));
 
-    const items = journeys.list();
-    const running = items.filter(function (i) { return DONE.indexOf(i.state) < 0; });
-    const done = items.filter(function (i) { return DONE.indexOf(i.state) >= 0; });
     show("받을 수 있는 정책, 신청 끝까지 같이 가요",
       "조건을 넣으면 먼저 신청할 정책 3개를 골라 드려요. 신청은 직접 하고, 다음에 할 일은 여기서 알려 드려요.", 0, [
         message && errorBox(message),
         old.updatedOn && old.updatedOn.slice(0, 4) !== todayKst().slice(0, 4)
           && h("p", { class: "msg" }, "지난해에 저장한 나이입니다. 생일이 지났으면 고쳐 주세요."),
-        form,
-        running.length > 0 && [h("h2", null, "진행 중인 신청"), running.map(journeyCard)],
-        done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), done.map(journeyCard)),
-        !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다. 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")
+        form
       ]);
     if (focusOn) {
       const target = focusOn === "ask" ? ask : age;
@@ -235,10 +235,36 @@
       .replace(/(^|\D)(?:\+?82[-.\s]?0?|0)\d{1,2}[-.\s)]?\d{3,4}[-.\s]?\d{4}(?!\d)/g, "$1[전화번호]");
   }
 
+  // ---- 1'. 진행 중인 신청 --------------------------------------------------------
+  // 로그인하지 않아도 이 브라우저의 기록으로 보인다
+
+  function isDone(item) {
+    return DONE.indexOf(item.state) >= 0;
+  }
+
+  function progress() {
+    coach = null;
+    const items = journeys.list();
+    const running = items.filter(function (i) { return !isDone(i); }), done = items.filter(isDone);
+    show("진행 중인 신청", running.length > 0 ? "이어서 할 신청을 고르세요." : "진행 중인 신청이 없어요.", null, [
+      running.map(journeyCard),
+      done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), done.map(journeyCard)),
+      running.length === 0 && button("신청할 정책 찾기", function () { go(""); }),
+      !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다."
+        + (loginButton.hidden ? "" : " 로그인하면 다른 기기에서도 이어서 할 수 있습니다."))
+    ]);
+  }
+
+  // 상단 메뉴의 숫자. 0건이면 숫자를 숨긴다
+  function drawCount() {
+    const n = journeys.list().filter(function (i) { return !isDone(i); }).length;
+    progressLink.textContent = "진행 중" + (n > 0 ? " " + n : "");
+  }
+
   function journeyCard(item) {
     return h("section", { class: "card" }, h("h3", null, item.title), h("p", { class: "sub" }, STATES[item.state][2]),
-      DONE.indexOf(item.state) < 0 && item.state !== "SUBMITTED" && due(null, item.end, false),
-      button(DONE.indexOf(item.state) < 0 ? "이어서 하기" : "다시 보기", function () { go("p=" + item.policyId); }, "btn line"));
+      !isDone(item) && item.state !== "SUBMITTED" && due(null, item.end, false),
+      button(isDone(item) ? "다시 보기" : "이어서 하기", function () { go("p=" + item.policyId); }, "btn line"));
   }
 
   // 조건은 누른 경우에만 서버에 저장한다(처리방침 1항)
@@ -306,7 +332,7 @@
     }
     show("먼저 신청할 정책 " + data.items.length + "개", "맞는 정책 " + data.candidates
       + "개 가운데 직접 확인할 조건이 적고 마감이 가까운 순서로 골랐어요. 하나를 골라 시작하세요.", 1,
-      [data.items.map(function (item) { return pickCard(item); }), excludedBox(data.excluded), all]);
+      [data.items.map(function (item) { return pickCard(item); }), excludedBox(data.excluded), all, pickFoot(data.items)]);
   }
 
   // ---- 2'. 문장으로 찾기 ---------------------------------------------------------
@@ -355,7 +381,7 @@
     show("먼저 신청할 정책 " + data.items.length + "개", (data.mode === "AI" ? "적어 주신 필요를 바로 해결하는 정책을 AI가 골랐어요. " : "적어 주신 문장에 맞는 정책을 골랐어요. ")
       + "자격은 다음 화면에서 확인해요.", 1,
       [asked, notes, data.items.map(function (p) { return pickCard(p.policy, p.reason); }), excludedBox(data.excluded),
-        button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }, "link"), all]);
+        button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }, "link"), all, pickFoot(data.items.map(function (p) { return p.policy; }), data.mode === "AI")]);
   }
 
   // 받는 것 · 대상. 대상을 아직 확인하지 못한 정책은 숨기지 않고 그렇다고 알린다
@@ -377,17 +403,24 @@
       excluded.count > excluded.items.length && h("p", { class: "sub" }, "앞의 " + excluded.items.length + "건만 보여요."));
   }
 
+  // 추천 화면의 AI 정리 표시 · 신고. 카드마다 두지 않고 맨 아래에 한 번만 둔다
+  function pickFoot(items, byAi) {
+    const ai = byAi || items.some(function (p) { return p.card || p.annualKrw; });
+    return h("div", { class: "stack" }, ai && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요."),
+      P.report("추천", null, items.map(function (p) { return p.title + " (정책 " + p.policyId + ")"; })));
+  }
+
   function pickCard(item, reason) {
     const checks = item.checks.map(function (c) { return CHECKS[c]; });
     return h("section", { class: "card ranked" },
       h("span", { class: "rank", "aria-label": item.rank + "순위" }, String(item.rank)),
       h("div", null,
         h("h2", null, item.title),
-        item.card && item.card.summary && h("p", null, item.card.summary + " ", P.grade("ai")),
+        item.card && item.card.summary && h("p", null, item.card.summary),
         item.card && gives(item.card),
         reason && h("p", null, "추천 이유: " + reason),
         h("p", { class: "sub" }, [item.org, "출처 " + (SOURCES[item.source] || item.source)].filter(Boolean).join(", ")),
-        item.annualKrw && h("p", null, "1년에 " + Math.round(item.annualKrw / 10000).toLocaleString("ko-KR") + "만원 ", P.grade("ai")),
+        item.annualKrw && h("p", null, "1년에 " + Math.round(item.annualKrw / 10000).toLocaleString("ko-KR") + "만원"),
         due(item.applyStartDate, item.applyEndDate, item.checks.indexOf("PERIOD") >= 0),
         h("p", null, checks.length === 0 ? "넣은 조건에서 걸리는 것이 없어요." : "직접 확인할 것: " + checks.join(", ")),
         item.route.noRoute && h("p", { class: "box" }, "직접 신청하는 방법이 원문에 없어요."),
@@ -470,7 +503,7 @@
     return journeys.get(id) && act("여정 지우기", async function () {
       if (!window.confirm("이 정책의 진행 기록을 지울까요? 되돌릴 수 없습니다.")) return null;
       const result = await journeys.remove(id);
-      if (result.ok) go("");
+      if (result.ok) go("my");
       return result;
     }, "link quiet");
   }
@@ -801,6 +834,9 @@
     let shown;
     if (Number.isSafeInteger(id) && id > 0) {
       shown = journey(id, q.get("step"));
+    } else if (q.has("my")) {
+      seq++;
+      progress();
     } else if (q.has("age") || q.has("sido")) {
       const query = readQuery();
       if (query && query.has("ask")) {
@@ -894,6 +930,9 @@
         ? window.ChajagaFavorites.connect({ csrfHeader: session.csrfHeader, csrfToken: session.csrfToken, merge: true }) : null
     ]);
   }
+
+  journeys.onChange(drawCount);
+  drawCount();
 
   async function init() {
     await Promise.all([
