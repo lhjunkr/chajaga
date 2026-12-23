@@ -163,7 +163,7 @@ public class SentenceSearchService {
                 route, tags.size(), tagSource, candidates.size(), sent.size(), out.size(), mode, ai.elapsed(), ai.promptTokens(),
                 ai.outputTokens());
         return new SentenceResponse(mode, route.name(), tagSource,
-                tags.stream().map(t -> new SentenceResponse.Tag(t.name(), t.label())).toList(), candidates.size(), out, null);
+                tags.stream().map(t -> new SentenceResponse.Tag(t.name(), t.label())).toList(), candidates.size(), out, false, null);
     }
 
     static Set<NeedTag> tagsOf(JsonNode parsed) {

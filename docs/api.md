@@ -11,7 +11,7 @@
 | `GET` | `/api/v1/data-status` | 정책 정보 기준 시각 (마지막으로 성공한 수집의 시작 시각) |
 | `POST` | `/api/v1/policies/match` | 조건에 맞는 정책 매칭 (목록, 긴 글 제외). 같은 결과가 나오는 조건의 두 번째 검색부터는 DB 없이 응답(결과 캐시, 정규화가 끝나면 비움) |
 | `GET` | `/api/v1/recommendations?age=&sido=&income=&job=&purpose=` | 추천 3개 `{candidates, items, excluded}` — 순위 · 확인할 것 · 마감 임박 · 신청 경로(SITE · GUIDE · TEXT) · 중복 주의. `age` · `sido` 필수, `purpose`는 탭 코드(생략하면 전체). `items[].card` = 한 줄 요약 · 받는 것 · 금액 · 기간 · 대상 · `targetCheck`(대상 확인 필요), `excluded` = 신청 대상이 달라 뺀 정책 `{count, items}`(카드가 준비되기 전에는 둘 다 비어 있음). 횟수 제한은 검색과 합쳐서 셈 (D-046 · D-054) |
-| `POST` | `/api/v1/recommendations/sentence` | 문장으로 찾기 `{age, sido, income?, job?, sentence}` → `{mode, route, tagSource, tags, candidates, items:[{policy, reason}], excluded:{count, items}}`. 문장(2~200자)은 저장 · 로그하지 않고 가린 뒤 Gemini로 보냄. 5초 안에 AI가 끝나지 않으면 태그 결과(`mode=TAGS`). 건강 낱말은 AI로 보내지 않음(`route=SENSITIVE`). 하루 AI 500건이 넘으면 낱말 규칙(`route=QUOTA`). 횟수 제한은 검색과 합쳐서 셈 (D-052 · D-054) |
+| `POST` | `/api/v1/recommendations/sentence` | 문장으로 찾기 `{age, sido, income?, job?, sentence}` → `{mode, route, tagSource, tags, candidates, items:[{policy, reason}], near, excluded:{count, items}}`. `near=true`면 딱 맞는 정책이 없어 가까운 정책을 고른 것(D-065). 문장(2~200자)은 저장 · 로그하지 않고 가린 뒤 Gemini로 보냄. 5초 안에 AI가 끝나지 않으면 태그 결과(`mode=TAGS`). 건강 낱말은 AI로 보내지 않음(`route=SENSITIVE`). 하루 AI 500건이 넘으면 낱말 규칙(`route=QUOTA`). 횟수 제한은 검색과 합쳐서 셈 (D-052 · D-054) |
 | `GET` | `/api/v1/policies/{id}` | 정책 하나의 지원 내용. 같은 IP에서 1분에 30번까지(넘으면 `429`) |
 | `POST` | `/api/v1/feedback` | 의견 보내기 (`message` 필수, `email` · `consent` 선택) |
 | `GET` | `/api/v1/subscriptions/available` | 알림 구독을 받을 수 있는가 `{available}` — 서버에 메일 발송 키가 없으면 `false`(화면은 '알림 받기'를 숨김) (D-032) |

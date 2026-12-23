@@ -378,8 +378,10 @@
         button("조건 바꾸기", function () { focusOn = "age"; go(""); }, "btn line"), excludedBox(data.excluded), all]);
       return;
     }
-    show("먼저 신청할 정책 " + data.items.length + "개", (data.mode === "AI" ? "적어 주신 필요를 바로 해결하는 정책을 AI가 골랐어요. " : "적어 주신 문장에 맞는 정책을 골랐어요. ")
-      + "자격은 다음 화면에서 확인해요.", 1,
+    show((data.near ? "가장 가까운 정책 " : "먼저 신청할 정책 ") + data.items.length + "개",
+      data.near ? "딱 맞는 정책은 없지만, 도움이 될 수 있어요"
+        : (data.mode === "AI" ? "적어 주신 필요를 바로 해결하는 정책을 AI가 골랐어요. " : "적어 주신 문장에 맞는 정책을 골랐어요. ")
+          + "자격은 다음 화면에서 확인해요.", 1,
       [asked, notes, data.items.map(function (p) { return pickCard(p.policy, p.reason); }), excludedBox(data.excluded),
         button("다르게 적어 보기", function () { focusOn = "ask"; go(""); }, "link"), all, pickFoot(data.items.map(function (p) { return p.policy; }), data.mode === "AI")]);
   }

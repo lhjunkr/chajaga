@@ -3,6 +3,8 @@ package kr.hojun.policymatch.recommend;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import kr.hojun.policymatch.card.CardTarget;
 import kr.hojun.policymatch.card.PolicyCard;
 
@@ -11,12 +13,13 @@ import kr.hojun.policymatch.card.PolicyCard;
  *
  *  - 특정 대상 전용: 문장에 그 대상이 적혀 있으면 MATCH, 아니면 추천에서 뺀다(EXCLUDED)
  *  - 다른 시도 주민 전용 · 나이가 모자람: 뺀다(RecommendationService 가 먼저 본다)
+ *  - 대학원생 전용: 문장이 대학생의 말이면 뺀다(EXCLUDED)
  *  - 흔한 대상 전용: 맞으면 MATCH, 아니면 빼지 않고 뒤로(MISMATCH)
  *  - 카드가 없거나 대상 근거가 확인되지 않음: 빼지 않는다(UNKNOWN — 화면에 '대상 확인 필요')
  *
  * @param reason 뺀 이유로 화면에 보일 대상 이름. EXCLUDED 일 때만 있다
  *
- * 배경: docs/decisions.md D-054
+ * 배경: docs/decisions.md D-054 · D-065
  */
 record Fit(Level level, String reason) {
 
@@ -30,6 +33,9 @@ record Fit(Level level, String reason) {
     static Fit of(PolicyCard card, Set<CardTarget> mentioned, Set<CardTarget> situation, String sentence) {
         if (card == null) {
             return new Fit(Level.UNKNOWN, null);
+        }
+        if (card.targetChecked() && undergraduate(sentence) && graduateOnly(card.targetText())) {
+            return new Fit(Level.EXCLUDED, "대학원생");
         }
         if (card.specialOnly()) {
             boolean match = card.targets().stream().anyMatch(t -> (mentioned.contains(t)
@@ -57,6 +63,28 @@ record Fit(Level level, String reason) {
         return t.contains("쉼터") || t.contains("청소년복지시설")
                 || (t.matches(".*퇴소.*청소년.*") && !t.contains("자립준비") && !t.contains("보호종료") && !t.contains("아동"));
     }
+
+    /** 대학생이 적은 문장인가. 대학원 이야기가 있으면 아니다. */
+    static boolean undergraduate(String sentence) {
+        return UNDERGRADUATE.matcher(sentence).find() && !GRADUATE.matcher(sentence).find();
+    }
+
+    /**
+     * 대학원생만 받는 정책인가. 대상 글을 '및 · 또는 · 쉼표'로 나눠 모두 대학원 이야기일 때만 그렇다.
+     * "대학(원)생", "대학원생 및 학부생", "석사과정 입학 예정자"는 대학생도 되므로 아니다.
+     */
+    static boolean graduateOnly(String targetText) {
+        if (targetText == null || targetText.contains("예정") || targetText.contains("진학") || targetText.contains("희망")) {
+            return false;
+        }
+        List<String> parts = Stream.of(targetText.replaceAll("석\\s*[·ㆍ・,/]\\s*박사", "석박사")
+                        .split("[,/·ㆍ・()]|\\s(및|또는|혹은|등|이나)(\\s|$)|(와|과)\\s"))
+                .map(String::strip).filter(t -> !t.isEmpty()).toList();
+        return !parts.isEmpty() && parts.stream().allMatch(t -> GRADUATE.matcher(t).find() && !t.contains("학부") && !t.contains("대학생"));
+    }
+
+    private static final Pattern UNDERGRADUATE = Pattern.compile("대학생|대학교|학년");
+    private static final Pattern GRADUATE = Pattern.compile("대학원|석사|박사");
 
     boolean excluded() {
         return level == Level.EXCLUDED;

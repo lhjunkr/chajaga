@@ -44,13 +44,17 @@ import tools.jackson.databind.JsonNode;
  *
  * 대체: ①이 실패하면 낱말 규칙으로 읽고, ③이 실패하면 ②의 앞 3개를 쓴다(mode = TAGS). 대체 때도 ②의 두 규칙은 그대로 적용한다.
  *
- * 배경: docs/decisions.md D-046 · D-052 · D-054
+ * 배경: docs/decisions.md D-046 · D-052 · D-054 · D-065
  */
 @Component
 class CardSentenceSearch {
 
     private static final Logger log = LoggerFactory.getLogger(CardSentenceSearch.class);
     static final int RECOMMEND_SCORE = 3;
+    /** 3점이 없을 때 '가까운 정책'으로 보이는 점수 */
+    private static final int NEAR_SCORE = 2;
+    private static final int NEAR_OUTPUT_TOKENS = 384;
+    private static final String LIST_HEAD = "\n\n[후보 — id | 제목 | 주는 것 | 금액 · 기간 | 대상 | 요약]\n";
     private static final int PICK_OUTPUT_TOKENS = 768;
 
     private final RecommendationService recommendations;
@@ -115,13 +119,15 @@ class CardSentenceSearch {
         // ③ 후보 → 점수
         String mode = "TAGS";
         List<Scored> scored = null;
+        Map<Long, String> lines = new LinkedHashMap<>();
         if (route == SentenceAi.Route.AI && !sent.isEmpty() && ai.remaining() >= SentenceSearchService.MIN_PICK_MS) {
             Map<Long, String> employment = store.employment(idsOf(sent));
-            String list = sent.stream().map(c -> c.policy().id() + " | " + oneLine(c.policy().title()) + " | "
+            sent.forEach(c -> lines.put(c.policy().id(), c.policy().id() + " | " + oneLine(c.policy().title()) + " | "
                     + CardView.line(cards.get(c.policy().id()), employment.get(c.policy().id()),
-                            q.known() && fits.get(c.policy().id()).mismatch()) + " | " + summary(c, cards, tagged)).collect(Collectors.joining("\n"));
+                            q.known() && fits.get(c.policy().id()).mismatch()) + " | " + summary(c, cards, tagged)));
+            String list = String.join("\n", lines.values());
             JsonNode picked = ai.await(ai.pick(prompts.pick(), "[문장]\n" + sentence
-                    + "\n\n[후보 — id | 제목 | 주는 것 | 금액 · 기간 | 대상 | 요약]\n" + list, prompts.pickSchema(), PICK_OUTPUT_TOKENS));
+                    + LIST_HEAD + list, prompts.pickSchema(), PICK_OUTPUT_TOKENS));
             if (picked != null) {
                 scored = scored(picked, sent);
                 mode = "AI";
@@ -130,14 +136,26 @@ class CardSentenceSearch {
             mode = "AI";   // AI 가 문장을 읽었고 맞는 후보가 없음 → 못 찾았어요
         }
 
-        // ④ 3점만, 점수 → 대상 · 상황 → 추천 순서 규칙
+        // ④ 3점만, 점수 → 대상 · 상황 → 추천 순서 규칙. 3점이 없으면 가까운 정책
         List<Candidate> top;
+        boolean near = false;
         Map<Long, String> reasons = new HashMap<>();
         if (scored != null) {
-            scored.forEach(s -> reasons.put(s.candidate().policy().id(), s.reason()));
+            scored.stream().filter(s -> s.score() >= RECOMMEND_SCORE)
+                    .forEach(s -> reasons.put(s.candidate().policy().id(), s.reason()));
             top = RecommendationOrder.pick(scored.stream().filter(s -> s.score() >= RECOMMEND_SCORE)
-                    .sorted(Comparator.comparing((Scored s) -> -s.score()).thenComparing(Scored::candidate, byRule))
-                    .map(Scored::candidate).toList(), relations);
+                    .map(Scored::candidate).sorted(byRule).toList(), relations);
+            if (top.isEmpty() && !q.wants().isEmpty()) {
+                List<Candidate> helpful = scored.stream().filter(s -> s.score() == NEAR_SCORE).map(Scored::candidate).toList();
+                top = RecommendationOrder.pick(RecommendationOrder.sort(near(helpful, fits), today), relations);
+                if (!top.isEmpty()) {
+                    reasons.putAll(nearReasons(sentence, top, lines, ai));
+                } else {
+                    top = RecommendationOrder.pick(near(ranked, fits).stream()
+                            .filter(c -> tagged.containsKey(c.policy().id()) && gives(cards.get(c.policy().id()), q)).toList(), relations);
+                }
+                near = !top.isEmpty();
+            }
         } else {
             top = RecommendationOrder.pick(ranked, relations);
         }
@@ -148,10 +166,41 @@ class CardSentenceSearch {
                 ai.elapsed(), ai.promptTokens(), ai.outputTokens());
         SentenceResponse response = new SentenceResponse(mode, route.name(), q.source(),
                 q.wants().stream().map(t -> new SentenceResponse.Tag(t.name(), t.label())).toList(),
-                candidates.size(), out, excluded);
+                candidates.size(), out, near, excluded);
         return new Result(response, new Trace(ids, excludedIds(related, fits), idsOf(candidates), idsOf(sent),
                 scored == null ? Map.of() : scores(scored), q.common().stream().map(Enum::name).toList(),
                 q.mentioned().stream().map(Enum::name).toList()));
+    }
+
+    /**
+     * 가까운 정책의 이유. 점수 프롬프트에 함께 묻지 않고 따로 묻는다(3점 고르기가 흔들리지 않게).
+     * 남은 시간이 모자라거나 실패하면 이유 없이 보인다.
+     */
+    private Map<Long, String> nearReasons(String sentence, List<Candidate> top, Map<Long, String> lines, SentenceAi.Call ai) {
+        Map<Long, String> out = new HashMap<>();
+        if (ai.remaining() < SentenceSearchService.MIN_PICK_MS) {
+            return out;
+        }
+        JsonNode node = ai.await(ai.pick(prompts.near(), "[문장]\n" + sentence + LIST_HEAD
+                + top.stream().map(c -> lines.get(c.policy().id())).collect(Collectors.joining("\n")), prompts.nearSchema(), NEAR_OUTPUT_TOKENS));
+        JsonNode arr = node == null ? null : node.get("reasons");
+        if (arr != null && arr.isArray()) {
+            List<Long> ids = idsOf(top);
+            for (JsonNode n : arr) {
+                JsonNode id = n.get("id");
+                JsonNode reason = n.get("reason");
+                if (id != null && id.isNumber() && ids.contains(id.longValue()) && reason != null && reason.isString()
+                        && !reason.stringValue().isBlank()) {
+                    out.put(id.longValue(), SentenceSearchService.cutReason(oneLine(reason.stringValue())));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 가까운 정책으로 보여도 되는 후보: 신청 대상이 이 사람과 다르다고 확인된 정책은 뺀다. */
+    private static List<Candidate> near(List<Candidate> candidates, Map<Long, Fit> fits) {
+        return candidates.stream().filter(c -> !fits.get(c.policy().id()).mismatch() && !fits.get(c.policy().id()).excluded()).toList();
     }
 
     /** 이 문장과 관련이 있는가. 0 이면 후보가 아니다. 원하는 것이 있으면 카드의 '주는 것'이 표와 맞아야 한다(필수). */
@@ -174,6 +223,17 @@ class CardSentenceSearch {
         // 묶음 안에서도 이름 그대로인 정책이 먼저다. 예: 자립준비청년 > 청소년쉼터 퇴소 청소년
         boolean named = special && card.targetLabels().stream().anyMatch((p.title() + oneLine(card.targetText()))::contains);
         return (special ? 20 : 0) + (named ? 2 : 0) + 4 * hits + (primary ? 2 : 0) + 2 * overlap + (mine || near ? 2 : 0) + (cash ? 1 : 0) + 1;
+    }
+
+    /**
+     * AI 가 도움이 된다고 보지 않은 후보를 가까운 정책으로 보일 때의 조건. 주는 것이 원하는 것과 맞고,
+     * 문장이 원하지 않은 상담이 아니며, 대상 글에 문장에 없는 특정 대상(중독 · 질환 등)이 없어야 한다.
+     */
+    private static boolean gives(PolicyCard card, Query q) {
+        return card != null && WantRule.fits(q.wants(), card.kinds(), q.asksCounsel())
+                && (q.asksCounsel() || !card.kinds().contains(CardKind.COUNSEL))
+                && CardTarget.mentioned(oneLine(card.targetText())).stream()
+                        .noneMatch(t -> t.group() == CardTarget.Group.SPECIAL && !q.mentioned().contains(t));
     }
 
     /** 상황 가산점: 신청 대상이 이 사람과 같거나, 구직 중인 사람에게 취업 준비 정책. */
