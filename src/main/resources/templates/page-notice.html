@@ -6,7 +6,7 @@
 <!-- 상세 페이지의 404 · 429 안내. 검색 결과에 실리지 않게 한다 -->
 <meta name="robots" content="noindex">
 <title th:text="|${heading} · 찾아가|">안내 · 찾아가</title>
-<link rel="stylesheet" href="/css/app.css?v=6">
+<link rel="stylesheet" href="/css/app.css?v=7">
 </head>
 <body>
 <div class="page">
@@ -16,6 +16,11 @@
   <p th:text="${message}">내용</p>
   <a class="btn" href="/">첫 화면에서 정책 찾기</a>
 </main>
+<footer class="foot">
+  <p>찾아가는 <strong>정부 기관이 아닙니다.</strong> 만 18세 이상을 위한 무료 서비스이며, 신청은 이용자가 직접 합니다.</p>
+  <p>정책 출처: 온통청년, K-Startup, 마이홈, 잡알리오, 클린아이 잡플러스.</p>
+  <nav aria-label="서비스 안내"><a href="/all.html#sources">출처 자세히</a> <a href="/terms.html">이용약관</a> <a href="/privacy.html"><strong>개인정보 처리방침</strong></a> <a href="mailto:lhj020701@gmail.com">문의</a></nav>
+</footer>
 </div>
 </body>
 </html>
