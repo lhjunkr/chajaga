@@ -20,7 +20,7 @@ class StaticPagesTest {
 
     private static final Path STATIC = Path.of("src/main/resources/static");
     /** app.css 의 판 번호. 파일을 고치면 모든 화면에서 함께 올린다. 여기만 고치면 빠뜨린 화면을 시험이 알려 준다. */
-    private static final String APP_CSS = "/css/app.css?v=9";
+    private static final String APP_CSS = "/css/app.css?v=10";
     private static final Pattern FONT = Pattern.compile("url\\(\"(/fonts/[\\w.-]+)\"\\)");
     private static final Pattern LOCAL_FILE = Pattern.compile("(?:href|src)=\"(/[\\w./-]+\\.(?:html|css|json|js))");
 
