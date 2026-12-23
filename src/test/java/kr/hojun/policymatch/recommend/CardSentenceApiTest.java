@@ -231,16 +231,14 @@ class CardSentenceApiTest {
     }
 
     @Test
-    void 도움이_되는_점수가_없으면_주는_것이_맞는_후보만_관련도_순으로_보인다() throws Exception {
+    void 점수가_2점도_없으면_아무것도_보이지_않는다() throws Exception {
         long cash = card(policy("구직 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
-        long closer = card(policy("생활비 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
-        card(policy("구직 상담", null, "CASH"), "COUNSEL", "ANYONE", null, true, null);
-        card(policy("상담 수당", null, "CASH"), "CASH,COUNSEL", "ANYONE", null, true, null);
-        card(policy("중독 수당", null, "CASH"), "CASH", "ANYONE", "중독 문제가 있는 청년", true, null);
+        card(policy("생활비 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
         model.pick = scores(cash, 1);
 
-        ask("생활비가 부족해").andExpect(jsonPath("$.near").value(true))
-                .andExpect(jsonPath("$.items[*].policy.policyId", contains((int) closer, (int) cash)));
+        ask("생활비가 부족해").andExpect(jsonPath("$.mode").value("AI")).andExpect(jsonPath("$.near").value(false))
+                .andExpect(jsonPath("$.items", hasSize(0)));
+        assertTrue(model.requests.stream().noneMatch(r -> r.responseSchemaJson().contains("reasons")), "보일 것이 없으면 이유를 묻지 않는다");
     }
 
     @Test

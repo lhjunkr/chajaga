@@ -39,12 +39,12 @@ import tools.jackson.databind.JsonNode;
  *      - 신청 대상이 다르면 뺀다({@link Fit}). 특정 대상이 문장에 적혀 있는지는 AI 가 아니라 서버 낱말 규칙으로 본다
  *      - 카드의 '주는 것'이 원하는 것과 맞지 않으면 뺀다({@link WantRule} 의 표)
  *      - 남은 것을 관련도 순으로 세워 앞 {@code pool} 건의 카드를 AI 에 보낸다
- *  ③ AI: 후보마다 0~3점. 3점(필요를 직접 해결)만 추천한다. 없으면 빈 결과
+ *  ③ AI: 후보마다 0~3점. 3점(필요를 직접 해결)만 추천한다. 3점이 없으면 2점을 가까운 정책으로 보이고, 2점도 없으면 빈 결과
  *  ④ 서버: 점수 → 대상 · 상황이 맞는 정책 먼저 → 대상이 다른 정책은 뒤로 → 추천 순서 규칙(동점일 때만)
  *
  * 대체: ①이 실패하면 낱말 규칙으로 읽고, ③이 실패하면 ②의 앞 3개를 쓴다(mode = TAGS). 대체 때도 ②의 두 규칙은 그대로 적용한다.
  *
- * 배경: docs/decisions.md D-046 · D-052 · D-054 · D-065
+ * 배경: docs/decisions.md D-046 · D-052 · D-054 · D-065 · D-070
  */
 @Component
 class CardSentenceSearch {
@@ -136,7 +136,7 @@ class CardSentenceSearch {
             mode = "AI";   // AI 가 문장을 읽었고 맞는 후보가 없음 → 못 찾았어요
         }
 
-        // ④ 3점만, 점수 → 대상 · 상황 → 추천 순서 규칙. 3점이 없으면 가까운 정책
+        // ④ 3점만, 점수 → 대상 · 상황 → 추천 순서 규칙. 3점이 없으면 2점을 가까운 정책으로
         List<Candidate> top;
         boolean near = false;
         Map<Long, String> reasons = new HashMap<>();
@@ -148,13 +148,10 @@ class CardSentenceSearch {
             if (top.isEmpty() && !q.wants().isEmpty()) {
                 List<Candidate> helpful = scored.stream().filter(s -> s.score() == NEAR_SCORE).map(Scored::candidate).toList();
                 top = RecommendationOrder.pick(RecommendationOrder.sort(near(helpful, fits), today), relations);
-                if (!top.isEmpty()) {
-                    reasons.putAll(nearReasons(sentence, top, lines, ai));
-                } else {
-                    top = RecommendationOrder.pick(near(ranked, fits).stream()
-                            .filter(c -> tagged.containsKey(c.policy().id()) && gives(cards.get(c.policy().id()), q)).toList(), relations);
-                }
                 near = !top.isEmpty();
+                if (near) {
+                    reasons.putAll(nearReasons(sentence, top, lines, ai));
+                }
             }
         } else {
             top = RecommendationOrder.pick(ranked, relations);
@@ -223,17 +220,6 @@ class CardSentenceSearch {
         // 묶음 안에서도 이름 그대로인 정책이 먼저다. 예: 자립준비청년 > 청소년쉼터 퇴소 청소년
         boolean named = special && card.targetLabels().stream().anyMatch((p.title() + oneLine(card.targetText()))::contains);
         return (special ? 20 : 0) + (named ? 2 : 0) + 4 * hits + (primary ? 2 : 0) + 2 * overlap + (mine || near ? 2 : 0) + (cash ? 1 : 0) + 1;
-    }
-
-    /**
-     * AI 가 도움이 된다고 보지 않은 후보를 가까운 정책으로 보일 때의 조건. 주는 것이 원하는 것과 맞고,
-     * 문장이 원하지 않은 상담이 아니며, 대상 글에 문장에 없는 특정 대상(중독 · 질환 등)이 없어야 한다.
-     */
-    private static boolean gives(PolicyCard card, Query q) {
-        return card != null && WantRule.fits(q.wants(), card.kinds(), q.asksCounsel())
-                && (q.asksCounsel() || !card.kinds().contains(CardKind.COUNSEL))
-                && CardTarget.mentioned(oneLine(card.targetText())).stream()
-                        .noneMatch(t -> t.group() == CardTarget.Group.SPECIAL && !q.mentioned().contains(t));
     }
 
     /** 상황 가산점: 신청 대상이 이 사람과 같거나, 구직 중인 사람에게 취업 준비 정책. */
