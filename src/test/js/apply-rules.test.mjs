@@ -37,4 +37,9 @@ assert.deepEqual(doc(null, null), { link: null, line: null }, "발급처를 모�
 assert.deepEqual(A.toSubmitted("PREPARED"), ["MOVED", "SUBMITTED"], "사이트를 열지 않았어도 MOVED 를 거친다");
 assert.deepEqual(A.toSubmitted("MOVED"), ["SUBMITTED"]);
 ["SELECTED", "CHECKED", "SUBMITTED", "APPROVED", "REJECTED", "STOPPED"].forEach((s) => assert.deepEqual(A.toSubmitted(s), [], s));
+assert.equal(A.siteName({ code: "alio", name: "잡알리오(공공기관 채용정보)" }), "잡알리오");
+assert.equal(A.siteName({ code: "work24", name: "고용24" }), "고용24");
+for (const code of ["local_gov", "forms", "youth_portal"]) assert.equal(A.siteName({ code, name: "여러 사이트" }), null);
+assert.equal(A.siteName(null), null);
+assert.deepEqual(["고용24", "마이홈", "복지로", "K-Startup", "ABC", "사이트 3"].map(A.object), ["고용24를", "마이홈을", "복지로를", "K-Startup을", "ABC을(를)", "사이트 3을"]);
 console.log("apply-rules OK");

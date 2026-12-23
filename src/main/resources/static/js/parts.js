@@ -1,4 +1,4 @@
-// 화면 공통 부품. 부품 모음(/parts.html)과 첫 화면(/)이 같이 쓴다. 배경: docs/decisions.md D-050 · D-066
+// 화면 공통 부품. 부품 모음(/parts.html)과 첫 화면(/)이 같이 쓴다. 배경: docs/decisions.md D-050 · D-066 · D-067
 // 서버 · 저장소에서 온 글은 모두 텍스트 노드로만 넣는다(innerHTML 을 쓰지 않는다).
 (function (global) {
   "use strict";
@@ -93,37 +93,76 @@
     return h("div", { class: "copy" }, h("b", null, text), b);
   }
 
-  // [틀렸어요]: 의견 보내기 API 로 보낸다. where = "정책 123", options = 이 화면에 보인 칸 이름들. 둘 이상이면 고르게 한다
-  function report(where, label, options) {
-    const box = h("div");
-    const open = button(label || "틀렸어요", function () {
-      const many = options && options.length > 1;
-      const pick = many && h("select", null, h("option", { value: "" }, "고르세요"), options.map(function (o) { return h("option", { value: o }, o); }));
-      const area = h("textarea", { rows: 3, maxlength: 500, "aria-label": "어떤 점이 다른지" });
-      const status = h("p", { class: "sub", role: "status" }, "이름 · 전화번호 같은 개인정보는 적지 마세요.");
-      const send = button("보내기", async function () {
-        if (many && !pick.value) { status.textContent = "어느 부분이 틀렸는지 골라 주세요."; pick.focus(); return; }
-        if (!area.value.trim()) { status.textContent = "무엇이 다른지 적어 주세요."; area.focus(); return; }
-        const part = many ? pick.value : options && options[0];
-        send.disabled = true;
-        try {
-          const response = await fetch("/api/v1/feedback", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: "[" + (label || "틀렸어요") + "] " + where + (part ? " · " + part : "") + "\n" + area.value.trim(), consent: false, website: "" })
-          });
-          const data = await response.json().catch(function () { return null; });
-          if (!response.ok) throw new Error(data && data.message ? data.message : "보내지 못했습니다. 잠시 후 다시 눌러 주세요.");
-          box.replaceChildren(h("p", { class: "sub", role: "status" }, "보냈습니다. 확인하고 고치겠습니다."));
-        } catch (e) {
-          status.textContent = e instanceof TypeError ? "서버에 연결할 수 없습니다." : e.message;
-          send.disabled = false;
-        }
-      }, "btn line");
-      box.replaceChildren.apply(box, [many && field("어느 부분이 틀렸나요?", pick), area, status, send].filter(Boolean));
-      (many ? pick : area).focus();
-    }, "link quiet");
-    box.append(open);
+  // 의견을 적는 칸. 의견 보내기 API 로 보낸다. where = "정책 123", options = 이 화면에 보인 칸 이름들. 둘 이상이면 고르게 한다
+  function reportForm(where, label, options) {
+    const box = h("div", { class: "report" });
+    const many = options && options.length > 1;
+    const pick = many && h("select", null, h("option", { value: "" }, "고르세요"), options.map(function (o) { return h("option", { value: o }, o); }));
+    const area = h("textarea", { rows: 3, maxlength: 500, "aria-label": "어떤 점이 다른지" });
+    const status = h("p", { class: "sub", role: "status" }, "이름 · 전화번호 같은 개인정보는 적지 마세요.");
+    const send = button("보내기", async function () {
+      if (many && !pick.value) { status.textContent = "어느 부분이 틀렸는지 골라 주세요."; pick.focus(); return; }
+      if (!area.value.trim()) { status.textContent = "무엇이 다른지 적어 주세요."; area.focus(); return; }
+      const part = many ? pick.value : options && options[0];
+      send.disabled = true;
+      try {
+        const response = await fetch("/api/v1/feedback", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: "[" + label + "] " + where + (part ? " · " + part : "") + "\n" + area.value.trim(), consent: false, website: "" })
+        });
+        const data = await response.json().catch(function () { return null; });
+        if (!response.ok) throw new Error(data && data.message ? data.message : "보내지 못했습니다. 잠시 후 다시 눌러 주세요.");
+        box.replaceChildren(h("p", { class: "sub", role: "status" }, "보냈습니다. 확인하고 고치겠습니다."));
+      } catch (e) {
+        status.textContent = e instanceof TypeError ? "서버에 연결할 수 없습니다." : e.message;
+        send.disabled = false;
+      }
+    }, "btn line");
+    box.append.apply(box, [many && field("어느 부분이 틀렸나요?", pick), area, status, send].filter(Boolean));
     return box;
+  }
+
+  // 누르면 그 자리에 의견 칸이 열리는 글자 버튼
+  function report(where, label, options) {
+    const name = label || "틀렸어요", box = h("div");
+    box.append(button(name, function () {
+      const form = reportForm(where, name, options);
+      box.replaceChildren(form);
+      form.querySelector("select, textarea").focus();
+    }, "link quiet"));
+    return box;
+  }
+
+  // 아래에서 올라오는 창. 바깥을 누르거나 Esc 로도 닫힌다
+  function sheet(title, content) {
+    const box = h("dialog", { class: "sheet", "aria-label": title, onclose: function () { box.remove(); }, onclick: function (event) { if (event.target === box) box.close(); } },
+      h("div", { class: "sheet-in" }, h("h2", null, title), content, button("닫기", function () { box.close(); }, "link quiet")));
+    document.body.append(box);
+    box.showModal();
+    return box;
+  }
+
+  // 오른쪽 위 더보기. items = 버튼들. 누르면 접힌다
+  function more(items) {
+    const id = "more-list";
+    const list = h("div", { id: id, class: "more-list" }, items);
+    const toggle = h("button", { type: "button", class: "more-button", "aria-label": "더보기", "aria-expanded": "false", "aria-controls": id, onclick: function () { open(list.hidden); } }, icon("more"));
+    const outside = function (event) { if (!box.contains(event.target)) open(false); };
+    const open = function (yes) {
+      list.hidden = !yes;
+      toggle.setAttribute("aria-expanded", String(yes));
+      document[yes ? "addEventListener" : "removeEventListener"]("click", outside);
+    };
+    const box = h("div", { class: "more", onkeydown: function (event) { if (event.key === "Escape" && !list.hidden) { open(false); toggle.focus(); } } }, toggle, list);
+    list.hidden = true;
+    return box;
+  }
+
+  // 누르면 넘어가는 목록 줄: 이름 · 덧붙는 글 · 오른쪽 화살표. to 가 글이면 링크, 함수면 버튼
+  function row(name, notes, to, blank) {
+    const inside = [h("span", { class: "row-text" }, h("strong", null, name), [notes].flat(Infinity).filter(Boolean).map(function (n) { return typeof n === "string" ? h("span", { class: "sub" }, n) : n; })), icon("next")];
+    return typeof to === "string" ? h("a", { class: "row-go", href: to, target: blank ? "_blank" : null, rel: blank ? "noopener" : null }, inside)
+      : h("button", { type: "button", class: "row-go", onclick: to }, inside);
   }
 
   // 제목 + 표시 등급 + 원문. AI 정리가 없는 칸에만 쓴다
@@ -175,5 +214,5 @@
     })));
   }
 
-  global.Parts = { h: h, button: button, grade: grade, icon: icon, tabs: tabs, answers: answers, copy: copy, report: report, original: original, lines: lines, bold: bold, ai: ai, field: field, chips: chips };
+  global.Parts = { h: h, button: button, grade: grade, icon: icon, tabs: tabs, answers: answers, copy: copy, report: report, reportForm: reportForm, sheet: sheet, more: more, row: row, original: original, lines: lines, bold: bold, ai: ai, field: field, chips: chips };
 })(window);
