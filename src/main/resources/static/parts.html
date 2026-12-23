@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>부품 모음 · 찾아가</title>
-<link rel="stylesheet" href="/css/app.css?v=7">
+<link rel="stylesheet" href="/css/app.css?v=8">
 </head>
 <body>
 <div class="page">
@@ -13,7 +13,7 @@
   <div class="sign"><h1>부품 모음</h1><p>신청 화면이 쓰는 실제 부품입니다. 여기서 모양을 확인하고 고칩니다.</p></div>
   <main class="view" id="view"></main>
 </div>
-<script src="/js/parts.js?v=6"></script>
+<script src="/js/parts.js?v=7"></script>
 <script>
 (function () {
   "use strict";
@@ -25,9 +25,12 @@
     h("h2", null, "버튼"),
     h("div", null, P.button("정책 찾기", none), P.button("다른 정책 보기", none, "btn line"), P.button("건너뛰기", none, "link quiet")),
     h("h2", null, "고르는 답"),
-    h("div", { class: "card" }, P.answers([["no", "아니요"], ["yes", "네"]], "yes", none), P.answers([["11", "서울"], ["12", "전남광주"], ["26", "부산"]], "26", none, "grid")),
+    h("div", { class: "card" }, P.answers([["no", "아니요"], ["yes", "네"]], "yes", none)),
     h("h2", null, "입력"),
-    h("div", { class: "card" }, h("label", { class: "number" }, h("input", { value: "25", inputmode: "numeric", "aria-label": "만 나이" }), h("span", null, "세")),
+    h("div", { class: "card" }, h("div", { class: "entries" },
+      h("div", { class: "entry" }, h("label", { for: "demo-age" }, "만 나이"), h("div", { class: "entry-box" }, h("input", { id: "demo-age", value: "17", inputmode: "numeric", "aria-invalid": "true", "aria-describedby": "demo-age-error" }), h("span", null, "세")),
+        h("p", { class: "entry-error", id: "demo-age-error" }, "만 18세부터 이용할 수 있어요.")),
+      h("div", { class: "entry" }, h("label", { for: "demo-sido" }, "사는 곳"), h("div", { class: "entry-box pick" }, h("select", { id: "demo-sido" }, h("option", null, "대구"), h("option", null, "부산"))))),
       h("textarea", { class: "need", rows: 3, "aria-label": "필요한 도움", placeholder: "예: 취준 중인데 생활비가 부족해요" }),
       P.chips("demo", "어디서 막혔나요?", [["a", "로그인이 안 돼요"], ["b", "서류가 부족해요"]], "a")),
     h("h2", null, "하단 메뉴"),
