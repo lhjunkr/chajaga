@@ -7,8 +7,8 @@
 준비물: JDK 21, Docker, 온통청년 Open API 인증키 (나머지 4개 출처를 받으려면 공공데이터포털 인증키)
 
 ```bash
-git clone https://github.com/lhjunkr/public-data-site.git
-cd public-data-site
+git clone https://github.com/lhjunkr/chajaga.git
+cd chajaga
 cp .env.example .env
 docker compose up -d
 ./gradlew bootRun
