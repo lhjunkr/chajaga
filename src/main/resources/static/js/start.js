@@ -268,7 +268,7 @@
 
   // 정부 기관이 아니라는 글과 출처. 360px 폭에서도 한 줄
   function notGov() {
-    return h("p", { class: "sub not-gov" }, "정부 기관이 아니에요 · 출처: ", h("a", { href: "/all.html#sources" }, "온통청년 등 공공 자료"));
+    return h("p", { class: "sub not-gov" }, "정부 기관이 아니에요 · 출처: 온통청년 등 공공 자료");
   }
 
   // 내 조건의 칸 하나: 이름 · 입력칸 · (틀렸을 때만) 이유. 적는 대로 이 탭에 적어 두어 새로고침해도 남는다
@@ -365,9 +365,10 @@
         h("div", { class: "examples", role: "group", "aria-label": "예시. 누르면 위에 적혀요" }, ["생활비", "월세", "자격증", "일자리"].map(function (t) {
           return button(t, function () { ask.value = t; ask.focus(); }, "example");
         })),
+        h("p", { id: "ask-note", class: "sub" }, "적은 문장은 저장하지 않아요. 정책을 고를 때만 AI(Google, 미국)로 보내요. 이름 · 연락처는 적지 마세요. ",
+          h("a", { href: "/privacy.html#ai" }, "처리방침 보기")),
         session && profileButtons(query)
-      ], dock: [h("p", { id: "ask-note", class: "sub" }, "적은 문장은 저장하지 않아요. 정책을 고를 때만 AI(Google, 미국)로 보내요. 이름 · 연락처는 적지 마세요. ",
-        h("a", { href: "/privacy.html#ai" }, "처리방침")), button("정책 찾기", find)] };
+      ], dock: button("정책 찾기", find) };
     }
   };
 
@@ -568,7 +569,7 @@
   // 금액. 여러 개면 한 줄에 하나씩, 짧은 것만 크게 보인다
   function money(lines) {
     const longest = Math.max.apply(null, lines.map(function (t) { return t.length; }));
-    return h("div", { class: "money" + (longest > 24 ? " long" : longest > 11 || lines.length > 1 ? " mid" : "") }, lines.map(function (t) { return h("p", null, P.nums(t)); }));
+    return h("div", { class: "money" + (longest > 17 ? " long" : "") }, lines.map(function (t) { return h("p", null, P.nums(t)); }));
   }
 
   // 카드의 금액과 기간. 빌리는 돈이면 그렇게 적는다
@@ -973,7 +974,10 @@
       const site1 = rules.siteName(site), using = route.done === "이용함", applySite = site && site.role === "APPLY";
       const place = site1 || (route.kind === "GUIDE" ? "기관 안내" : applySite ? "신청 사이트" : "기관 홈페이지");
       const path = rules.menuPath(method);   // 정책 원문의 메뉴가 사이트 공통 예시보다 먼저다
-      const menu = path || (site && site.searchHint);
+      const login = site && site.loginHint && /로그인/.test(site.loginHint) && site.loginHint;
+      // 그 사이트의 모든 정책에 똑같이 붙는 안내는 한 줄로 접는다. 이 정책의 메뉴(path)만 순서에 남긴다
+      const guide = site && [login && [h("h3", null, "로그인"), h("p", null, login)], !path && site.searchHint && [h("h3", null, "메뉴"), h("p", null, site.searchHint)],
+        site.commonCautions && [h("h3", null, "주의"), h("p", null, P.grade("person"), " " + site.commonCautions)]].filter(Boolean);
       const contact = (coach.ai.contact || []).map(function (c) { return c.value; }).join(", ");
       const away = window.ChajagaPlain.offline(method, route.modes);   // 방문 · 우편
       const steps = route.url && !away.only;   // 사이트를 열어 신청하는 순서를 보이는가
@@ -992,16 +996,15 @@
         dock: [steps && h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: canMove ? finish.opened : null }, place + " 열기"), applying && finish.done(steps ? "link" : "btn")], body: [
         steps && numbered([[h("h3", null, "정책 이름을 복사해요"), P.copy(coach.title)],
           [h("h3", null, "아래 버튼으로 " + rules.object(place) + " 열어요"),
-            route.kind === "GUIDE" && h("p", { class: "sub" }, "신청 화면이 아니라 기관 안내로 연결돼요. 복사한 이름으로 찾아보세요.")],
-          site && site.loginHint && /로그인/.test(site.loginHint) && [h("h3", null, "로그인해요"), h("p", { class: "sub" }, site.loginHint)],
-          menu && [h("h3", null, applySite && !using ? "메뉴에서 신청해요" : "메뉴에서 찾아요"), h("p", path ? null : { class: "sub" }, menu)]]),
-        steps && site && site.commonCautions && h("p", { class: "sub" }, P.grade("person"), " " + site.commonCautions),
-        route.noRoute && h("p", { class: "box" }, route.modes.indexOf("NONE") >= 0 ? NOT_MINE : "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
+            route.kind === "GUIDE" && h("p", { class: "sub" }, "복사한 이름으로 찾아보세요.")],
+          path && [h("h3", null, applySite && !using ? "메뉴에서 신청해요" : "메뉴에서 찾아요"), h("p", null, path)]]),
+        route.noRoute && h("p", { class: steps ? "sub" : "box" }, route.modes.indexOf("NONE") >= 0 ? NOT_MINE : steps ? "신청 방법이 없으면 담당 기관에 문의하세요." : "신청 방법이 원문에 없어요. 담당 기관에 사업명으로 문의하세요."),
         !steps && method && h("section", { class: "card" }, P.lines(method)),
         P.ai("입력칸 설명", coach.ai.form_tip),
         P.ai("내기 전에 확인", coach.ai.pre_submit),
         contact && h("p", null, h("strong", null, "문의할 곳: "), P.nums(contact)),
         h("div", { class: "rows" }, [
+          steps && guide && guide.length > 0 && P.row((login ? "로그인 · 메뉴" : "사이트") + " 안내 보기", null, function () { P.sheet(place + " 안내", h("div", { class: "stack" }, guide)); }),
           steps && method && P.row((away.label ? away.label + " " : "") + "신청 방법 보기", null, function () { P.sheet("신청 방법", P.lines(method)); }),
           hasDocs() ? P.row("필요한 서류 다시 보기", null, function () { open("docs"); }) : P.row("필요한 서류는 공고문에서 확인하세요", null, "/p/" + coach.policyId, true),
           route.url && !steps && siteRow(),
@@ -1015,8 +1018,9 @@
       return { title: title, parts: [aiPart("result_announce", "결과 발표"), aiPart("contact", "문의할 곳")], body: [
         P.ai("결과 발표", coach.ai.result_announce),
         P.ai("문의할 곳", coach.ai.contact),
-        !coach.ai.result_announce && item.state === "SUBMITTED" && h("p", { class: "box" }, "원문에서 발표 날짜를 찾지 못했어요. 신청처의 '나의 신청 내역'이나 문자를 확인하세요.")
-      ], dock: item.state === "SUBMITTED" ? [h("h2", { class: "small" }, "결과가 나왔나요?"), act("선정됐어요", function () { return move("APPROVED"); }, "answer"), act("선정되지 않았어요", function () { return move("REJECTED"); }, "answer"),
+        !coach.ai.result_announce && item.state === "SUBMITTED" && h("p", { class: "box" }, "원문에서 발표 날짜를 찾지 못했어요. 신청처의 '나의 신청 내역'이나 문자를 확인하세요."),
+        item.state === "SUBMITTED" && h("h2", null, "결과가 나왔나요?")
+      ], dock: item.state === "SUBMITTED" ? [h("div", { class: "answers" }, act("선정됐어요", function () { return move("APPROVED"); }, "answer"), act("선정되지 않았어요", function () { return move("REJECTED"); }, "answer")),
         act("아직 제출 전이에요", function () { return move("MOVED"); }, "link quiet")]
         : button(item.state === "REJECTED" ? "다음 정책 보기" : "다른 정책도 보기", function () { go(recall(PICK_KEY) || ""); }) };
     },
@@ -1073,14 +1077,14 @@
   function paperRow(name) {
     const d = window.ChajagaPlain.sameDocument(name, coach.documentLinks || []);
     const from = d && window.ChajagaApply.docSource(d);
-    return [h("h3", null, name), from && from.link && h("p", null, h("a", { href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, from.link))];
+    return [h("h3", null, name), from && from.link && h("a", { class: "issue", href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, from.link)];
   }
 
   function documentRow(d) {
     const from = window.ChajagaApply.docSource(d);
     return [h("h3", null, d.name, d.options && " (" + d.options + ")"),
       d.condition && h("p", null, "내는 경우: " + d.condition),
-      from.link && h("p", null, h("a", { href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, from.link)),
+      from.link && h("a", { class: "issue", href: d.issueUrl, target: "_blank", rel: "noopener noreferrer" }, from.link),
       from.line && h("p", { class: "sub" }, from.line),
       d.sharedSkip && h("p", { class: "sub" }, "행정정보 공동이용에 동의하면 생략할 수 있다고 원문에 적혀 있어요.")];
   }
