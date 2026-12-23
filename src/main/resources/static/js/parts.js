@@ -62,8 +62,8 @@
   }
 
   // 고르는 답: 누르면 바로 다음으로 간다. options = [[값, 이름]]
-  function answers(options, selected, onpick, kind) {
-    return h("div", { class: "answers" + (kind ? " " + kind : "") }, options.map(function (o) {
+  function answers(options, selected, onpick) {
+    return h("div", { class: "answers" }, options.map(function (o) {
       return h("button", { type: "button", class: "answer", "aria-pressed": selected === undefined ? null : String(o[0] === selected), onclick: function () { onpick(o[0]); } }, o[1]);
     }));
   }

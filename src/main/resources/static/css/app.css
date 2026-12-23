@@ -155,17 +155,45 @@ body:not(.gray) .app .card .copy { background: var(--paper); }
 
 /* 고르는 답 · 넣은 조건 */
 .answers { display: grid; gap: 10px; }
-.answers.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .answer { width: 100%; min-height: 60px; padding: 12px 20px; border: 0; border-radius: var(--r-control); background: var(--fill); color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; line-height: 1.4; text-align: left; cursor: pointer; }
-.answers.grid .answer { min-height: 54px; padding: 8px 4px; text-align: center; font-size: 16px; }
 .answer:active, .answer[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-press); }
-.number { display: flex; align-items: center; gap: 10px; padding: 0 20px; border: 2px solid transparent; border-radius: var(--r-control); background: var(--fill); }
-.number:focus-within { border-color: var(--accent); }
-.number input { flex: 1; min-width: 0; height: 68px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 28px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
-.number input:focus { outline: none; }
-.number input::-webkit-inner-spin-button { appearance: none; margin: 0; }
-.number input::placeholder { color: #6a6676; font-weight: 400; }
-.number span { flex: none; font-size: 18px; color: var(--ink-soft); }
+
+/* 내 조건: 이름 → 입력칸 → 틀렸을 때 이유. 글자는 16px 보다 작으면 아이폰이 화면을 확대한다 */
+.entries { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.entry, .entry input, .entry select { scroll-margin: 40px 0 calc(var(--tabs) + var(--keyboard, 0px) + 110px); }
+.entry label { display: block; margin-bottom: 6px; font-size: 15px; line-height: 20px; font-weight: 700; }
+.entry label span { color: var(--ink-soft); font-weight: 400; }
+.entry-box { position: relative; display: flex; align-items: center; height: 56px; border: 2px solid transparent; border-radius: 16px; background: var(--fill); }
+.entry-box:has([aria-invalid]) { border-color: var(--alert); }
+.entry-box:focus-within { border-color: var(--accent); }
+.entry-box input, .entry-box select { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0 16px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; font-size: 17px; appearance: none; -webkit-appearance: none; }
+.entry-box input:focus, .entry-box select:focus { outline: none; }
+.entry-box select { padding-right: 44px; text-overflow: ellipsis; cursor: pointer; }
+.entry-box select:invalid { color: #6a6676; }
+.entry-box option { color: var(--ink); }
+.entry-box.pick::after { content: ""; position: absolute; right: 20px; top: 50%; width: 8px; height: 8px; margin-top: -7px; border: solid var(--ink-soft); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+.entry-box > span { flex: none; padding-right: 16px; color: var(--ink-soft); }
+.entry-error { margin-top: 6px; color: var(--alert); font-size: 14px; line-height: 20px; }
+/* 낮은 화면(360x640)에서도 네 칸과 [다음]이 함께 보이게 위쪽 여백을 줄인다 */
+@media (max-height: 780px) {
+  .compact .top { padding-top: calc(8px + env(safe-area-inset-top)); }
+  .compact .meter { margin-bottom: 0; }
+  .compact .kicker { display: none; }
+  .compact .sign { padding: 0 var(--gap) 6px; }
+  .compact h1 { font-size: 26px; line-height: 34px; }
+  .compact .view { padding-top: 0; padding-bottom: 0; }
+  .compact .view > .not-gov { margin-top: 6px; }
+  .compact .entry label { margin-bottom: 2px; }
+  .compact .dock { padding-top: 6px; padding-bottom: 8px; }
+}
+/* 200%로 키우면 칸이 좁다. "선택해 주세요"와 단위가 잘리지 않게 */
+@media (max-width: 280px) {
+  .entry-box input, .entry-box select { padding: 0 8px; font-size: 16px; letter-spacing: -.02em; }
+  .entry-box select { padding-right: 22px; }
+  .entry-box > span { padding-right: 8px; }
+  .entry-box.pick::after { right: 10px; }
+}
+@media (max-height: 460px) { .entry, .entry input, .entry select { scroll-margin: 32px 0; } }
 .mine { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--fill); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .gray .mine { background: var(--paper); }
 .mine span { flex: 1; min-width: 0; }
@@ -181,7 +209,7 @@ body:not(.gray) .app .card .copy { background: var(--paper); }
   font: inherit; font-size: 17px; font-weight: 400;
 }
 .field input:focus, .field select:focus, textarea:focus { outline: none; border-color: var(--accent); }
-textarea.need { min-height: 116px; margin-top: 0; padding: 18px; font-size: 18px; resize: vertical; }
+textarea.need { min-height: 116px; margin-top: 0; padding: 18px; font-size: 18px; resize: none; }
 ::placeholder { color: #6a6676; opacity: 1; }
 .two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -200,6 +228,7 @@ legend { padding: 0 0 6px; font-size: 15px; font-weight: 700; }
 .card.ranked > div > * + * { margin-top: 8px; }
 .rank { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-tint); color: var(--accent-press); font-size: 18px; font-weight: 700; }
 .sub { font-size: 14px; color: var(--ink-soft); }
+.not-gov { font-size: 13px; line-height: 20px; }
 .gives { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
 .gives dt { font-weight: 700; white-space: nowrap; }
 .gives dd { overflow-wrap: anywhere; }

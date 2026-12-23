@@ -50,7 +50,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
                 <html lang="ko">
                 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
                 <title>잠시 후 다시 시도해 주세요 · 찾아가</title>
-                <link rel="stylesheet" href="/css/app.css?v=7"></head>
+                <link rel="stylesheet" href="/css/app.css?v=8"></head>
                 <body><div class="page">
                 <div class="sign"><h1>로그인 요청이 너무 많습니다</h1><p>1분 뒤 다시 시도해 주세요.</p></div>
                 <main class="view"><a class="btn" href="/">첫 화면으로</a></main>

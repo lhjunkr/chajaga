@@ -4,29 +4,31 @@ import { readFileSync } from "node:fs";
 (0, eval)(readFileSync(new URL("../../main/resources/static/js/condition-rules.js", import.meta.url), "utf8"));
 const C = globalThis.ChajagaConditions;
 
-assert.deepEqual(C.age(" 25 "), { value: "25" });
-assert.deepEqual(C.age("18"), { value: "18" });
-assert.deepEqual(C.age("025"), { value: "25" });
-for (const bad of ["", "17", "121", "25.5", "-3", "스물"]) assert.ok(C.age(bad).error, bad);
+assert.deepEqual(C.STEPS, ["me", "need"]);
+assert.deepEqual(C.FIELDS, ["age", "sido", "job", "income"]);
 
-assert.deepEqual(C.income(""), { value: "" });
-assert.deepEqual(C.income("2,400"), { value: "2400" });
-assert.deepEqual(C.income("0"), { value: "0" });
-for (const bad of ["-1", "2400만원", "1234567890"]) assert.ok(C.income(bad).error, bad);
+assert.deepEqual(C.read("age", " 25 "), { value: "25" });
+assert.deepEqual(C.read("age", "18"), { value: "18" });
+assert.deepEqual(C.read("age", "120"), { value: "120" });
+assert.deepEqual(C.read("age", "025"), { value: "25" });
+for (const bad of ["", "17", "121", "25.5", "-3", "스물"]) assert.ok(C.read("age", bad).error, bad);
 
-assert.equal(C.next("age"), "sido");
-assert.equal(C.next("income"), "need");
-assert.equal(C.next("need"), null);
+for (const field of ["sido", "job"]) {
+  assert.deepEqual(C.read(field, "27"), { value: "27" });
+  assert.ok(C.read(field, "").error, field);
+}
+assert.notEqual(C.read("sido", "").error, C.read("job", "").error);
 
-const full = { age: "25", sido: "27", job: "0013003" };
-assert.equal(C.open("job", { age: "25" }), "sido");
-assert.equal(C.open("need", { age: "25", sido: "27" }), "job");
+assert.deepEqual(C.read("income", ""), { value: "" });
+assert.deepEqual(C.read("income", "2,400"), { value: "2400" });
+assert.deepEqual(C.read("income", "0"), { value: "0" });
+for (const bad of ["-1", "2400만원", "1234567890"]) assert.ok(C.read("income", bad).error, bad);
+
+const full = { age: "25", sido: "27", job: "0013003", income: "" };
 assert.equal(C.open("need", full), "need");
-assert.equal(C.open("age", full), "age");
-assert.equal(C.open("모르는 질문", full), "age");
-assert.equal(C.first({}), "age");
-assert.equal(C.first({ age: "25" }), "age");
-assert.equal(C.first(full), "need");
+assert.equal(C.open("me", full), "me");
+for (const key of ["age", "sido", "job"]) assert.equal(C.open("need", { ...full, [key]: "" }), "me", key);
+for (const old of [...C.FIELDS, "모르는 단계", ""]) assert.equal(C.open(old, full), "me", old);
 
 const names = (kind, code) => ({ 27: "대구", "0013003": "미취업자" })[code] || null;
 assert.equal(C.summary(full, names), "만 25세 · 대구 · 미취업자");
