@@ -73,6 +73,17 @@ class PolicyPageIntegrationTest {
     }
 
     @Test
+    void 신청_화면이_접어_두지_않는_원문도_모두_이_페이지에_있다() throws Exception {
+        long id = insert("youth", "T-PAGE-NOTES", "원문 전체", null, true, null);
+        assertFalse(page(id, BROWSER, "203.0.113.111", status().isOk()).contains("<h3>제출 서류</h3>"));
+
+        jdbc.update("UPDATE policy SET required_documents = '등본 <1부>', etc_matters = '중복 신청 불가' WHERE id = ?", id);
+        String html = page(id, BROWSER, "203.0.113.111", status().isOk());
+        assertTrue(html.contains("등본 &lt;1부&gt;"), html);
+        assertTrue(html.contains("중복 신청 불가"));
+    }
+
+    @Test
     void 공공데이터포털_출처의_진행_중_공고는_색인을_허용한다() throws Exception {
         long id = insert("kstartup", "T-PAGE-KS", "창업 지원 공고", LocalDate.of(2099, 1, 31), true, null);
 

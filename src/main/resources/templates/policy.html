@@ -102,6 +102,16 @@
     <p class="text" th:text="${page.applyMethod}">신청 방법</p>
   </section>
 
+  <section class="card" th:if="${notes.documents != null}">
+    <h3>제출 서류</h3>
+    <p class="text" th:text="${notes.documents}">제출 서류</p>
+  </section>
+
+  <section class="card" th:if="${notes.etc != null}">
+    <h3>그 밖의 안내</h3>
+    <p class="text" th:text="${notes.etc}">그 밖의 안내</p>
+  </section>
+
   <p class="sub">최종 자격과 지원 내용은 각 정책의 신청처에서 확인하세요.</p>
   <a class="btn line" href="/">내 조건으로 다른 정책 찾기</a>
 </main>
