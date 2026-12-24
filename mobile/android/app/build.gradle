@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 서명 키와 비밀번호는 저장소 밖에만 둔다. 없으면(CI · 다른 컴퓨터) release 는 서명하지 않은 채 만들어진다.
+def keys = new File(System.getProperty('user.home'), 'chajaga-keys')
+def keystore = new File(keys, 'chajaga-release.p12')
+def password = new File(keys, 'password.txt')
+
+android {
+    namespace = 'com.chajaga.app'
+    compileSdk = 36
+    buildToolsVersion = '36.1.0'
+
+    defaultConfig {
+        applicationId = 'com.chajaga.app'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+
+    signingConfigs {
+        if (keystore.exists() && password.exists()) {
+            release {
+                storeFile = keystore
+                storeType = 'PKCS12'
+                storePassword = password.text.trim()
+                keyAlias = 'chajaga'
+                keyPassword = password.text.trim()
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName('release')
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

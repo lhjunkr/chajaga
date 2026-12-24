@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import kr.hojun.policymatch.usage.UsageCounter;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,16 @@ class PolicyPageIntegrationTest {
             assertEquals("no-cache", response.getHeader("Cache-Control"), path);
         }
         assertEquals("application/json", mvc.perform(get("/manifest.json")).andReturn().getResponse().getContentType());
+    }
+
+    /** 이 파일이 없거나 형식이 다르면 안드로이드 앱에 주소창이 생긴다 (D-075). 지문은 공개해도 되는 값이다. */
+    @Test
+    void 안드로이드_앱이_이_사이트의_앱임을_알린다() throws Exception {
+        var response = mvc.perform(get("/.well-known/assetlinks.json")).andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("application/json", response.getContentType());
+        String body = response.getContentAsString();
+        assertTrue(body.contains("\"package_name\": \"com.chajaga.app\""), body);
+        assertTrue(Pattern.compile("\"sha256_cert_fingerprints\": \\[\"([0-9A-F]{2}:){31}[0-9A-F]{2}\"]").matcher(body).find(), body);
     }
 
     @Test
