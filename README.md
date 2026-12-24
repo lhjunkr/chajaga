@@ -155,6 +155,7 @@ docker compose up -d
 | [decisions](docs/decisions.md) | 설계 결정 기록 D-001 ~ D-038 |
 | [api](docs/api.md) | API 전체 · 요청 · 응답 예시 |
 | [deployment](docs/deployment.md) | 로컬 실행 · 환경 변수 · 배포 |
+| [mobile](docs/mobile.md) | 아이폰 · 안드로이드 앱 — 구조 · 빌드 · 설치 · 스토어 전에 남은 일 |
 | [performance](docs/performance.md) | 성능 측정 · 원인 분석 · 개선 전후 |
 | [quality-check](docs/quality-check.md) | 데이터 품질 측정 · 원문 대조 |
 | [operations-log](docs/operations-log.md) | 운영 기록 · 출처별 데이터 규모 · 출시 전 점검 결과 |
