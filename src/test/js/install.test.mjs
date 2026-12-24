@@ -15,3 +15,4 @@ assert.equal(device(MAC, 5), "ios", "아이패드는 맥이라고 알린다");
 assert.equal(device("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0", 10), null);
 assert.equal(device(IPHONE + " KAKAOTALK 25.1.0", 5), "inapp");
 assert.equal(device(ANDROID + " NAVER(inapp; search; 2000; 12.0.0)", 5), "inapp");
+assert.equal(device("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ChajagaApp/1.0", 5), null, "찾아가 앱에서는 안내하지 않는다");

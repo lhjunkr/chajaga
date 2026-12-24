@@ -1,0 +1,187 @@
+import XCTest
+
+/// 시뮬레이터에서 운영 화면(chajaga.com)을 실제로 눌러 보고 캡처한다. CI 에서는 빌드만 하고 돌리지 않는다(운영 서버 · 그날의 정책에 기대기 때문).
+/// 문장으로 찾기는 유료 AI 를 부르므로 비워 둔다. 로그인은 카카오 화면이 열리는 데까지만 본다.
+final class AppFlowTests: XCTestCase {
+    private var app: XCUIApplication!
+    private var web: XCUIElement { app.webViews.firstMatch }
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchEnvironment["CHAJAGA_TEST"] = "1"
+    }
+
+    override func tearDown() {
+        shot("99-마지막")
+        print("TREE-BEGIN", app.debugDescription, "TREE-END")
+    }
+
+    func test조건부터_신청과_외부_사이트까지() {
+        app.launch()
+        recommend()
+        shot("04-추천")
+        begin.tap()
+        answerUntil("신청하러 가기")
+        shot("06-자격-결과")
+        button("신청하러 가기").tap()
+        let open = web.links.matching(NSPredicate(format: "label ENDSWITH ' 열기'")).firstMatch
+        if !open.waitForExistence(timeout: 5) {
+            shot("07-서류")
+            button("다음").tap()
+        }
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        shot("08-신청-순서")
+        open.tap()
+        let close = app.buttons["완료"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 15), "사파리 화면")
+        sleep(6)
+        shot("09-외부-사이트")
+        close.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "보던 자리로 돌아온다")
+        sleep(1)
+        shot("10-돌아옴")
+    }
+
+    func test왼쪽_끝을_밀어_뒤로() {
+        app.launch()
+        recommend()
+        begin.tap()
+        let check = web.buttons.matching(NSPredicate(format: "label IN {'네', '신청하러 가기', '신청을 마쳤어요', '전화로 물어보기'}")).firstMatch
+        XCTAssertTrue(check.waitForExistence(timeout: 10))
+        shot("20-자격")
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.4))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        sleep(1)
+        shot("21-뒤로-추천")
+    }
+
+    func test정책_원문은_새_창으로_열고_닫는다() {
+        app.launch()
+        recommend()
+        begin.tap()
+        XCTAssertTrue(web.buttons["더보기"].firstMatch.waitForExistence(timeout: 10))
+        web.buttons["더보기"].firstMatch.tap()
+        let original = web.descendants(matching: .any)["정책 원문 전체"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: 5))
+        original.tap()
+        let close = app.navigationBars.buttons["닫기"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        sleep(2)
+        shot("50-정책-원문")
+        let calendar = web.links["캘린더 파일 (.ics)"].firstMatch
+        if calendar.exists {
+            calendar.tap()
+            sleep(4)
+            shot("51-캘린더")
+            app.activate()
+        }
+        let start = web.links.matching(NSPredicate(format: "label IN {'이 정책으로 시작', '내 조건으로 다른 정책 찾기'}")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "새 창이 닫히고 원래 화면에서 연다")
+        sleep(2)
+        shot("52-새-창에서-시작")
+    }
+
+    func test카카오_로그인_화면() {
+        app.launch()
+        web.links.matching(NSPredicate(format: "label BEGINSWITH '진행 중'")).firstMatch.tap()
+        XCTAssertTrue(button("카카오 로그인").exists)
+        sleep(1)
+        shot("30-진행-중")
+        button("카카오 로그인").tap()
+        XCTAssertTrue(web.textFields.firstMatch.waitForExistence(timeout: 15), "카카오 로그인 화면")
+        sleep(1)
+        shot("31-카카오-로그인")
+    }
+
+    func test전체_보기와_메일_주소() {
+        app.launch()
+        web.links["전체"].firstMatch.tap()
+        XCTAssertTrue(web.links["이용약관"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2)
+        shot("60-전체-보기")
+        // 시뮬레이터에는 메일 앱이 없다 → 주소를 알려 준다
+        web.links.matching(NSPredicate(format: "label BEGINSWITH '문의'")).firstMatch.tap()
+        XCTAssertTrue(app.alerts["메일 앱을 열 수 없어요"].waitForExistence(timeout: 5))
+        app.alerts.buttons["확인"].tap()
+    }
+
+    func test인터넷_끊김() throws {
+        let off = "/tmp/chajaga-offline"
+        app.launchEnvironment["CHAJAGA_PROXY"] = "1"
+        FileManager.default.createFile(atPath: off, contents: nil)
+        app.launch()
+        let retry = app.buttons["다시 시도"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 20))
+        shot("40-인터넷-끊김")
+        retry.tap()
+        sleep(3)
+        XCTAssertTrue(retry.exists, "아직 끊겨 있다")
+        try FileManager.default.removeItem(atPath: off)
+        retry.tap()
+        XCTAssertTrue(web.textFields["만 나이"].waitForExistence(timeout: 20), "offline-proxy.py 를 먼저 켠다")
+        XCTAssertFalse(retry.exists)
+        shot("41-다시-연결")
+    }
+
+    // MARK: -
+
+    /// 1순위 정책의 버튼. 전에 시작한 정책이면 이름이 다르다.
+    private var begin: XCUIElement {
+        web.buttons.matching(NSPredicate(format: "label IN {'자격 확인하기', '이어서 하기'}")).firstMatch
+    }
+
+    private func recommend() {
+        let age = web.textFields["만 나이"]
+        XCTAssertTrue(age.waitForExistence(timeout: 20))
+        shot("01-조건")
+        age.tap()
+        age.typeText("25")
+        sleep(1)
+        shot("02-키보드")
+        app.buttons["완료"].tap()
+        choose("사는 곳", "서울")
+        choose("취업 상태", "미취업자")
+        shot("03-조건-입력")
+        button("다음").tap()
+        button("정책 찾기").tap()
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        sleep(1)
+    }
+
+    private func choose(_ field: String, _ option: String) {
+        web.otherElements.matching(NSPredicate(format: "label == %@ AND value != nil", field)).firstMatch.tap()
+        let item = app.buttons[option].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), option)
+        item.tap()
+        sleep(1)
+    }
+
+    private func answerUntil(_ goal: String) {
+        for step in 0..<15 {
+            if web.buttons[goal].firstMatch.waitForExistence(timeout: 2) { return }
+            let yes = web.buttons["네"].firstMatch
+            guard yes.exists else { break }
+            if step == 0 { shot("05-자격-질문") }
+            yes.tap()
+            sleep(1)
+        }
+        XCTFail("\(goal) 버튼이 나오지 않음")
+    }
+
+    private func button(_ name: String) -> XCUIElement {
+        let found = web.buttons[name].firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10), name)
+        return found
+    }
+
+    private func shot(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+}

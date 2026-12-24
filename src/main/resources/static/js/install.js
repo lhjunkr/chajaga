@@ -1,6 +1,6 @@
 // 홈 화면에 추가: 서비스 워커 등록과 추가하는 방법 안내. 배경: docs/decisions.md D-069
 //  - 안내는 진행 중 화면에서만 보이고, 닫으면 이 브라우저에서 다시 보이지 않는다.
-//  - 이미 홈 화면에서 연 경우와 PC 에서는 보이지 않는다.
+//  - 이미 홈 화면이나 아이폰 앱에서 연 경우와 PC 에서는 보이지 않는다.
 (function (global) {
   "use strict";
 
@@ -27,8 +27,9 @@
     close();
   });
 
-  // "ios" · "android" · "inapp"(다른 앱 안의 브라우저. 홈 화면에 추가할 수 없다) · null(PC)
+  // "ios" · "android" · "inapp"(다른 앱 안의 브라우저. 홈 화면에 추가할 수 없다) · null(PC, 이미 설치한 찾아가 앱)
   function device(agent, touchPoints) {
+    if (/ChajagaApp/.test(agent)) return null;   // 아이폰 앱이 붙이는 이름(mobile/ios)
     const ios = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && touchPoints > 1);
     if (!ios && !/Android/.test(agent)) return null;
     if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(agent)) return "inapp";
