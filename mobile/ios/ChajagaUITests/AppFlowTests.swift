@@ -43,18 +43,25 @@ final class AppFlowTests: XCTestCase {
         shot("10-돌아옴")
     }
 
-    func test왼쪽_끝을_밀어_뒤로() {
+    func test왼쪽_끝을_밀어_앞_질문으로() throws {
         app.launch()
-        recommend()
-        begin.tap()
-        let check = web.buttons.matching(NSPredicate(format: "label IN {'네', '신청하러 가기', '신청을 마쳤어요', '전화로 물어보기'}")).firstMatch
-        XCTAssertTrue(check.waitForExistence(timeout: 10))
-        shot("20-자격")
+        recommend("경기")
+        // 12/25 에 질문이 4개이던 정책. 추천에서 빠지면 질문이 있는 다른 정책 이름으로 바꾼다
+        let policy = web.buttons.matching(NSPredicate(format: "label CONTAINS '면접정장'")).firstMatch
+        try XCTSkipUnless(policy.waitForExistence(timeout: 3), "추천에 질문이 있는 정책이 없다")
+        web.swipeUp(velocity: .slow)   // 아래 메뉴에 가리지 않게
+        sleep(1)
+        policy.tap()
+        button("네").tap()
+        sleep(1)
+        shot("20-자격-질문-2")
+        let second = heading
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.4))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
-        XCTAssertTrue(begin.waitForExistence(timeout: 10))
-        sleep(1)
-        shot("21-뒤로-추천")
+        sleep(2)
+        shot("21-밀어서-질문-1")
+        XCTAssertNotEqual(heading, second)
+        XCTAssertTrue(web.switches["네"].firstMatch.exists, "앞 질문에 고른 답이 표시된다")
     }
 
     func test정책_원문은_새_창으로_열고_닫는다() {
@@ -134,7 +141,7 @@ final class AppFlowTests: XCTestCase {
         web.buttons.matching(NSPredicate(format: "label IN {'자격 확인하기', '이어서 하기'}")).firstMatch
     }
 
-    private func recommend() {
+    private func recommend(_ place: String = "서울") {
         let age = web.textFields["만 나이"]
         XCTAssertTrue(age.waitForExistence(timeout: 20))
         shot("01-조건")
@@ -143,13 +150,18 @@ final class AppFlowTests: XCTestCase {
         sleep(1)
         shot("02-키보드")
         app.buttons["완료"].tap()
-        choose("사는 곳", "서울")
+        choose("사는 곳", place)
         choose("취업 상태", "미취업자")
         shot("03-조건-입력")
         button("다음").tap()
         button("정책 찾기").tap()
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         sleep(1)
+    }
+
+    /// 화면 제목. 질문 화면에서는 질문이다.
+    private var heading: String {
+        web.otherElements.matching(NSPredicate(format: "label ENDSWITH '찾아가'")).firstMatch.label
     }
 
     private func choose(_ field: String, _ option: String) {
