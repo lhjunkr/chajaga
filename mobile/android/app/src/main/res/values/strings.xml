@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">찾아가</string>
+    <string name="asset_statements" translatable="false">
+        [{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://chajaga.com\" } }]
+    </string>
+</resources>

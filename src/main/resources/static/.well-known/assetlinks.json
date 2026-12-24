@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.chajaga.app",
+      "sha256_cert_fingerprints": ["39:2B:28:6C:56:F3:D4:3E:86:4B:A6:65:BC:1C:E3:6E:7D:05:C4:47:D6:43:7F:D1:EE:2B:EF:AC:ED:5A:4A:D7"]
+    }
+  }
+]
