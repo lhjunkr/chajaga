@@ -1,0 +1,15 @@
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcresult
+*.ipa
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+# 서명 키 · 비밀번호는 저장소 밖(~/chajaga-keys)에만 둔다
+*.jks
+*.keystore
+*.p12
+keystore.properties
