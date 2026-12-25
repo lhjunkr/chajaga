@@ -2,36 +2,79 @@ package kr.hojun.policymatch.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 여러 로그인 회사를 함께 두는 규칙. (D-085) */
+/** 여러 로그인 회사를 함께 두는 규칙. (D-085 · D-090) */
 class LoginProviderTest {
 
-    @Test
-    void 키가_일부만_있으면_비어_있는_설정의_이름만_알린다() {
-        assertTrue(LoginProvider.allOrNone("가", Map.of("A_ID", "x", "A_SECRET", "y")));
-        assertFalse(LoginProvider.allOrNone("가", Map.of("A_ID", "", "A_SECRET", "")));
-        String message = assertThrows(IllegalStateException.class,
-                () -> LoginProvider.allOrNone("가", Map.of("A_ID", "top-secret-value", "A_SECRET", ""))).getMessage();
-        assertTrue(message.contains("A_SECRET"), message);
-        assertFalse(message.contains("top-secret-value"), message);
+    private final List<String> alerts = new ArrayList<>();
+
+    private LoginProviders all(String kakao, String naver, String google, String apple, String key, String off) {
+        LoginTokenVault vault = new LoginTokenVault(key, null);
+        LoginAddresses to = new LoginAddresses();
+        TokenRevoker revoker = new TokenRevoker();
+        String p8 = apple.isEmpty() ? "" : FakeLoginServer.APPLE_P8;
+        return new LoginProviders(List.of(KakaoLoginTest.kakao(kakao, kakao), new NaverLogin(naver, naver, vault, revoker, to),
+                new GoogleLogin(google, google, vault, revoker, to), new AppleLogin(apple, apple, apple, p8, vault, revoker, to)), off, alerts::add);
+    }
+
+    private static List<String> states(LoginProviders providers) {
+        return providers.statuses().stream().map(LoginProviders.Status::state).toList();
     }
 
     @Test
-    void 키가_없는_회사는_목록에_없지만_탈퇴할_수_있게_찾을_수는_있다() {
-        LoginProviders providers = new LoginProviders(List.of(KakaoLoginTest.kakao("", "")));
-        assertTrue(providers.enabledIds().isEmpty());
-        assertTrue(providers.find("kakao").isPresent());
+    void 키가_하나도_없을_때_하나만_있을_때_모두_있을_때() {
+        String x = "top-secret-value", key = LoginTokenVaultTest.KEY;
+        assertEquals(List.of(), all("", "", "", "", "", "").enabledIds());
+        assertEquals(List.of("꺼짐", "꺼짐", "꺼짐", "꺼짐"), states(all("", "", "", "", "", "")));
+        assertEquals(List.of("kakao"), all(x, "", "", "", "", "").enabledIds(), "카카오만이면 암호화 키가 없어도 된다");
+        assertEquals(List.of("naver"), all("", x, "", "", key, "").enabledIds());
+        assertEquals(List.of("google"), all("", "", x, "", key, "").enabledIds());
+        assertEquals(List.of("apple"), all("", "", "", x, key, "").enabledIds());
+        assertEquals(List.of("kakao", "naver", "google", "apple"), all(x, x, x, x, key, "").enabledIds());
+    }
+
+    @Test
+    void 암호화_키가_없거나_틀리면_토큰이_필요한_회사만_꺼지고_알린다() {
+        String x = "top-secret-value";
+        for (String key : List.of("", "wrong-key-value")) {
+            alerts.clear();
+            LoginProviders providers = all(x, x, "", x, key, "");
+            assertEquals(List.of("kakao"), providers.enabledIds());
+            assertEquals(List.of("켜짐", "설정 오류", "꺼짐", "설정 오류"), states(providers));
+            providers.report();
+            String told = alerts.get(0) + providers.statuses();
+            assertTrue(told.contains("LOGIN_TOKEN_KEY") && told.contains("네이버"), told);
+            assertFalse(told.contains(x) || told.contains("wrong-key-value") || told.contains(FakeLoginServer.APPLE_P8), told);
+        }
+        alerts.clear();
+        all(x, "", "", "", "", "").report();
+        assertEquals(List.of(), alerts, "잘못된 것이 없으면 알리지 않는다");
+    }
+
+    @Test
+    void 키를_둔_채_따로_끌_수_있고_탈퇴할_때_연결은_끊을_수_있다() {
+        LoginProviders providers = all("x", "x", "x", "x", LoginTokenVaultTest.KEY, " Naver ,apple,nobody");
+        assertEquals(List.of("kakao", "google"), providers.enabledIds());
+        assertEquals(List.of("켜짐", "꺼짐", "켜짐", "꺼짐"), states(providers));
+        assertTrue(providers.find("naver").orElseThrow().enabled(), "키는 남아 있다");
         assertTrue(providers.find("nobody").isEmpty());
-        assertEquals(List.of("kakao"), new LoginProviders(List.of(KakaoLoginTest.kakao("a", "b"))).enabledIds());
+        providers.report();
+    }
+
+    @Test
+    void 키가_일부만_있으면_비어_있는_설정의_이름만_알린다() {
+        LoginSetup setup = LoginSetup.of(Map.of("A_ID", "top-secret-value", "A_SECRET", "", "A_KEY", ""));
+        assertEquals(LoginSetup.State.ERROR, setup.state());
+        assertEquals("비어 있는 설정: A_KEY, A_SECRET", setup.problem());
     }
 
     @Test

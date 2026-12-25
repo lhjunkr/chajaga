@@ -28,7 +28,7 @@ public class GoogleLogin implements LoginProvider {
 
     private final String clientId;
     private final String clientSecret;
-    private final boolean enabled;
+    private final LoginSetup setup;
     private final TokenRevoker revoker;
     private final LoginAddresses addresses;
 
@@ -37,9 +37,7 @@ public class GoogleLogin implements LoginProvider {
                        LoginTokenVault vault, TokenRevoker revoker, LoginAddresses addresses) {
         this.clientId = clientId == null ? "" : clientId.strip();
         this.clientSecret = clientSecret == null ? "" : clientSecret.strip();
-        this.enabled = LoginProvider.allOrNone(label(),
-                Map.of("GOOGLE_CLIENT_ID", this.clientId, "GOOGLE_CLIENT_SECRET", this.clientSecret));
-        LoginProvider.requireVault(this, vault);
+        this.setup = LoginSetup.of(Map.of("GOOGLE_CLIENT_ID", this.clientId, "GOOGLE_CLIENT_SECRET", this.clientSecret)).and(vault::problem);
         this.revoker = revoker;
         this.addresses = addresses;
     }
@@ -55,8 +53,8 @@ public class GoogleLogin implements LoginProvider {
     }
 
     @Override
-    public boolean enabled() {
-        return enabled;
+    public LoginSetup setup() {
+        return setup;
     }
 
     @Override

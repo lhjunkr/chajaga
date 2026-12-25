@@ -1,6 +1,5 @@
 package kr.hojun.policymatch.auth;
 
-import java.util.List;
 import java.util.Map;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 
@@ -8,7 +7,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
  * 로그인 회사 하나. 회사마다 다른 것(주소 · 키 · 회원번호의 모양 · 연결 끊기)만 여기에 적고, 나머지는 모든 회사가 함께 쓴다.
  * 구현을 빈으로 만들면 LoginProviders 가 모은다. 화면에 보이는 순서는 {@code @Order}.
  *
- * 배경: docs/decisions.md D-085 · D-086
+ * 배경: docs/decisions.md D-085 · D-086 · D-090
  */
 public interface LoginProvider {
 
@@ -18,8 +17,13 @@ public interface LoginProvider {
     /** 기록 · 알림에 쓰는 우리말 이름. */
     String label();
 
-    /** 키가 모두 있어 로그인을 켤 수 있는지. */
-    boolean enabled();
+    /** 키가 모두 있는지. 잘못됐으면 무엇이 잘못됐는지(설정 이름만). */
+    LoginSetup setup();
+
+    /** 키가 모두 있어 그 회사를 부를 수 있는지. 버튼을 보일지는 LoginProviders 가 정한다(LOGIN_OFF). */
+    default boolean enabled() {
+        return setup().on();
+    }
 
     ClientRegistration registration();
 
@@ -42,28 +46,5 @@ public interface LoginProvider {
     /** 로그인을 시작할 때 범위(scope)를 보내면 안 되는 회사인지. 이유는 AppleLogin 에 있다. */
     default boolean asksNoScope() {
         return false;
-    }
-
-    /** 켜진 회사가 토큰을 맡겨야 하는데 암호화 키가 없으면 앱을 띄우지 않는다. */
-    static void requireVault(LoginProvider provider, LoginTokenVault vault) {
-        if (provider.enabled() && !vault.ready()) {
-            throw new IllegalStateException(provider.label() + " 로그인 설정이 반쪽입니다. 비어 있는 설정: LOGIN_TOKEN_KEY");
-        }
-    }
-
-    /**
-     * 키가 모두 있으면 true, 모두 비어 있으면 false. 일부만 있으면 설정 실수이므로 앱을 띄우지 않는다(D-020).
-     * 메시지에는 설정 이름만 적고 값은 적지 않는다.
-     */
-    static boolean allOrNone(String label, Map<String, String> keys) {
-        List<String> missing = keys.entrySet().stream().filter(e -> e.getValue().isEmpty()).map(Map.Entry::getKey).sorted().toList();
-        if (missing.isEmpty()) {
-            return true;
-        }
-        if (missing.size() == keys.size()) {
-            return false;
-        }
-        throw new IllegalStateException(label + " 로그인 설정이 반쪽입니다. 비어 있는 설정: " + String.join(", ", missing)
-                + ". 모두 넣거나 모두 비워야 합니다.");
     }
 }

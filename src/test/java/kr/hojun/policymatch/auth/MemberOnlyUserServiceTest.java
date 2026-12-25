@@ -28,7 +28,7 @@ class MemberOnlyUserServiceTest {
     static final LoginProvider OTHER = new LoginProvider() {
         @Override public String id() { return "other"; }
         @Override public String label() { return "다른 회사"; }
-        @Override public boolean enabled() { return true; }
+        @Override public LoginSetup setup() { return new LoginSetup(LoginSetup.State.ON, null); }
         @Override public ClientRegistration registration() {
             return ClientRegistration.withClientRegistration(KAKAO.registration()).registrationId("other").build();
         }
@@ -39,7 +39,7 @@ class MemberOnlyUserServiceTest {
     private static OAuth2User load(LoginProvider provider, AdminMembers admins, Map<String, Object> attributes, String nameKey) {
         OAuth2User from = new DefaultOAuth2User(List.of(new SimpleGrantedAuthority("OAUTH2_USER")), attributes, nameKey);
         OAuth2AccessToken token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "t", Instant.now(), Instant.now().plusSeconds(60));
-        return new MemberOnlyUserService(request -> from, new LoginProviders(List.of(KAKAO, OTHER)), admins)
+        return new MemberOnlyUserService(request -> from, new LoginProviders(List.of(KAKAO, OTHER), "", text -> { }), admins)
                 .loadUser(new OAuth2UserRequest(provider.registration(), token));
     }
 

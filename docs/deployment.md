@@ -28,6 +28,7 @@ docker compose up -d
 | `APP_BASE_URL` | 확인 메일 속 링크의 앞부분 (선택, 기본 `https://chajaga.com`). 로컬에서 링크를 눌러 보려면 `http://localhost:8080` |
 | `ALERT_WEBHOOK_URL` | 디스코드 웹훅 (선택, 로컬에서는 보통 비움). 비우면 알림이 꺼진다 |
 | `KAKAO_CLIENT_ID` · `KAKAO_CLIENT_SECRET` | 카카오 로그인 (선택). Kakao Developers의 REST API 키와 그 키의 '카카오 로그인' 클라이언트 시크릿. 키의 리다이렉트 URI에 `http://localhost:8080/login/oauth2/code/kakao`를 등록한다. 둘 다 비우면 로그인만 꺼진다 |
+| `NAVER_*` · `GOOGLE_*` · `APPLE_*` · `LOGIN_TOKEN_KEY` · `LOGIN_OFF` | 네이버 · 구글 · 애플 로그인 (선택). [`login-setup.md`](login-setup.md)에 회사별로 적었다. 비우면 그 회사의 버튼만 숨는다 |
 
 앱이 뜨면 Flyway가 표를 만듭니다. 처음에는 데이터가 비어 있으므로 갱신을 한 번 실행합니다. 이후에는 매일 새벽 출처마다 정해진 시각(`batch.crons.*`)에 자동으로 돕니다.
 

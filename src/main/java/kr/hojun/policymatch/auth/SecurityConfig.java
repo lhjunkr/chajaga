@@ -8,6 +8,8 @@ import kr.hojun.policymatch.admin.AdminMembers;
 import kr.hojun.policymatch.admin.AdminToken;
 import kr.hojun.policymatch.admin.AdminTokenFilter;
 import kr.hojun.policymatch.member.MemberStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
@@ -56,10 +58,12 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086 · D-088 · D-089
+ * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086 · D-088 · D-089 · D-090
  */
 @Configuration
 public class SecurityConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     /** CSRF 검사를 하지 않는 요청: 쿠키를 쓰지 않는 공개 API(알림 구독 포함). 관리 API 는 아래 ADMIN_TOKEN_REQUEST 로 따로 정한다. */
     static final String[] CSRF_EXEMPT = {
@@ -169,6 +173,11 @@ public class SecurityConfig {
             throws IOException {
         boolean cancelled = e instanceof OAuth2AuthenticationException o
                 && CANCELLED.contains(o.getError().getErrorCode());
+        if (!cancelled) {
+            // 키를 잘못 넣었을 때 이유(invalid_client 등)를 찾는 데 쓴다. 이름은 주소로도 들어오므로 정해진 모양만 적는다
+            String reason = e instanceof OAuth2AuthenticationException o ? String.valueOf(o.getError().getErrorCode()) : e.getClass().getSimpleName();
+            log.warn("로그인 실패 {}: {}", request.getRequestURI().replaceAll("^.*/|[^a-z]", ""), reason.matches("[A-Za-z_]{1,50}") ? reason : "알 수 없음");
+        }
         String to = AppLoginRequests.challenge(request) == null ? "/" : AppLogin.RETURN_TO;
         response.sendRedirect(to + (cancelled ? "?login=cancel" : "?login=error"));
     }

@@ -44,6 +44,7 @@
 | `POST` | `/api/v1/admin/refresh` | 수집 → 성공하면 정규화. 기본(`youth`)은 매일 자동 갱신과 같은 일, `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름 (ADMIN) |
 | `POST` | `/api/v1/admin/collect` · `/normalize` | 수집 · 정규화를 따로 실행 (ADMIN). 둘 다 `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름(기본 `youth`). 정규화가 한 번에 끄는 정책이 상한을 넘으면 반영하지 않고 `409`, 원본을 확인한 뒤 `/normalize?force=true`로 반영 (D-019) |
 | `GET` | `/api/v1/admin/sources` | 소스별 수집 현황 — 출처마다 보이는 정책 수 · 숨긴 수 · 마지막 성공 · 가장 최근 실행(실패 사유 포함), 실행 중인 작업, 최근 실행 20건 (ADMIN, D-036) |
+| `GET` | `/api/v1/admin/logins` | 로그인 회사별 설정 상태 `[{id, name, state, problem}]` — `state`는 켜짐 · 꺼짐 · 설정 오류. 키의 값은 주지 않음(D-090) |
 | `GET` | `/api/v1/admin/policies?q=` · `/policies/hidden` | 정책 찾기(번호 · 원본 번호 · 제목 일부, 30건) · 숨긴 정책 목록 (ADMIN, D-036) |
 | `POST` | `/api/v1/admin/policies/{id}/hide` · `/unhide` | 정책 숨기기 `{reason}`(필수 1~200자) · 숨김 풀기. 숨기면 검색 · 상세 · 이동 · 즐겨찾기 · 주간 메일에서 빠지고 결과 캐시를 비움. 매일 갱신이 지나가도 유지 (ADMIN, D-036) |
 | `GET` | `/api/v1/admin/feedback?status=NEW` | 받은 의견 목록, 최근 100건 (ADMIN) |

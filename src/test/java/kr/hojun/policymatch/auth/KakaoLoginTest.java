@@ -2,7 +2,6 @@ package kr.hojun.policymatch.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -24,9 +23,10 @@ class KakaoLoginTest {
     }
 
     @Test
-    void 키가_하나만_있으면_앱이_뜨지_않는다() {
-        assertThrows(IllegalStateException.class, () -> kakao("client", ""));
-        assertThrows(IllegalStateException.class, () -> kakao("", "secret"));
+    void 키가_하나만_있으면_설정_오류로_꺼지고_비어_있는_이름을_알린다() {
+        assertFalse(kakao("client", "").enabled());
+        assertEquals("비어 있는 설정: KAKAO_CLIENT_SECRET", kakao("client", "").setup().problem());
+        assertEquals("비어 있는 설정: KAKAO_CLIENT_ID", kakao("", "secret").setup().problem());
     }
 
     @Test

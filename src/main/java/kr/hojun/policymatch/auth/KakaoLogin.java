@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  *
  * client-id 는 Kakao Developers 의 [앱] > [플랫폼 키] > [REST API 키], client-secret 은 그 키의 클라이언트 시크릿이다.
  *  - 둘 다 비어 있으면 카카오 로그인만 끈다. 사이트는 그대로 동작하고 화면은 버튼을 숨긴다(로그인은 선택 기능).
- *  - 하나만 있으면 설정 실수이므로 앱이 뜨지 않게 한다. 잘못된 설정은 배포 직후 헬스체크에서 드러나는 편이 낫다(D-020).
+ *  - 하나만 있으면 설정 오류다. 카카오 로그인만 끄고 알린다(LoginSetup, D-090).
  *
  * 등록 정보를 application.properties(spring.security.oauth2.client.*)가 아닌 코드로 만드는 이유:
  * 스프링 부트 자동 설정은 client-id 가 비어 있으면 앱을 띄우지 않는다. "키가 없으면 로그인만 끄기"를 하려면 직접 만들어야 한다.
@@ -28,7 +28,7 @@ public class KakaoLogin implements LoginProvider {
 
     private final String clientId;
     private final String clientSecret;
-    private final boolean enabled;
+    private final LoginSetup setup;
     private final KakaoUnlinkClient unlink;
     private final LoginAddresses addresses;
 
@@ -37,8 +37,7 @@ public class KakaoLogin implements LoginProvider {
                       KakaoUnlinkClient unlink, LoginAddresses addresses) {
         this.clientId = clientId == null ? "" : clientId.strip();
         this.clientSecret = clientSecret == null ? "" : clientSecret.strip();
-        this.enabled = LoginProvider.allOrNone(label(),
-                Map.of("KAKAO_CLIENT_ID", this.clientId, "KAKAO_CLIENT_SECRET", this.clientSecret));
+        this.setup = LoginSetup.of(Map.of("KAKAO_CLIENT_ID", this.clientId, "KAKAO_CLIENT_SECRET", this.clientSecret));
         this.unlink = unlink;
         this.addresses = addresses;
     }
@@ -54,8 +53,8 @@ public class KakaoLogin implements LoginProvider {
     }
 
     @Override
-    public boolean enabled() {
-        return enabled;
+    public LoginSetup setup() {
+        return setup;
     }
 
     @Override
