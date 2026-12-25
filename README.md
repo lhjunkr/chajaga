@@ -22,9 +22,10 @@
 ## 데이터 파이프라인
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 26}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 8}}}%%
 flowchart TB
     subgraph batch ["매일 새벽에 도는 배치"]
+        direction TB
         src["공공 데이터 5곳"] --> collect["수집"]
         collect --> raw[("원본 저장")]
         raw --> norm["정규화 후 DB 저장"]
@@ -34,6 +35,7 @@ flowchart TB
         check -->|탈락| orig["원문을 보여 줌"]
     end
     subgraph request ["사용자가 요청할 때"]
+        direction TB
         filter["자격 · 지역 거르기"] -->|문장 입력| live["AI 호출"]
         filter -->|조건만| pick["추천 최대 3개"]
         live -->|성공| pick
@@ -84,6 +86,7 @@ flowchart TB
     user(["웹 · 앱 사용자"]) -->|HTTPS| appvm
     gha["GitHub Actions"] -->|배포| appvm
     subgraph appvm ["앱 서버 (Oracle Cloud)"]
+        direction TB
         caddy["Caddy"] --> app["Spring Boot"]
     end
     subgraph dbvm ["DB 서버 (Oracle Cloud)"]
