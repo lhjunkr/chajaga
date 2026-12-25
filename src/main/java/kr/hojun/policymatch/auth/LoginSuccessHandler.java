@@ -15,7 +15,7 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
  *
  * [세션 유지 시간]
  * 기본 유지 시간(server.servlet.session.timeout=10m)은 '로그인 중'인 세션용이다.
- * 로그인 버튼만 누르고 떠난 세션이 메모리에 오래 남지 않게 짧게 두고, 로그인을 마친 세션만 길게(기본 12시간) 늘린다.
+ * 로그인 버튼만 누르고 떠난 세션이 메모리에 오래 남지 않게 짧게 두고, 로그인을 마친 세션만 길게(회원 30일 · 관리자 12시간, LoginKeeper) 늘린다.
  *
  * [돌아갈 곳]
  * 항상 "/" 하나다. 돌아갈 주소를 요청이 정하게 하면 남의 사이트로 보내는 열린 리다이렉트(open redirect)가 된다.
@@ -27,17 +27,17 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
  *
  * 세션 ID 는 이 처리 전에 스프링 시큐리티가 새로 바꾼다(세션 고정 공격 방지, 기본 동작). 여기서 따로 하지 않는다.
  *
- * 배경: docs/decisions.md D-031
+ * 배경: docs/decisions.md D-031 · D-084
  */
 public class LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
-    private final int idleSeconds;
+    private final LoginKeeper keeper;
     private final MemberStore members;
 
-    public LoginSuccessHandler(int idleSeconds, MemberStore members) {
+    public LoginSuccessHandler(LoginKeeper keeper, MemberStore members) {
         super("/");
         setAlwaysUseDefaultTargetUrl(true);
-        this.idleSeconds = idleSeconds;
+        this.keeper = keeper;
         this.members = members;
     }
 
@@ -49,7 +49,7 @@ public class LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
         }
         HttpSession session = request.getSession(false);
         if (session != null) {
-            session.setMaxInactiveInterval(idleSeconds);
+            session.setMaxInactiveInterval(keeper.idleSeconds(authentication));
         }
         super.onAuthenticationSuccess(request, response, authentication);
     }

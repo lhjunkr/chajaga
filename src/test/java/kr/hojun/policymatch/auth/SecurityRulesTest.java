@@ -206,7 +206,20 @@ class SecurityRulesTest {
     }
 
     @Test
-    void 카카오에서_취소하고_돌아오면_첫_화면에_안내하고_세션을_만들지_않는다() throws Exception {
+    void 카카오에서_취소하면_취소했다고_첫_화면에_알린다() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String location = mvc.perform(get("/oauth2/authorization/kakao").session(session).with(from("198.51.100.14")))
+                .andReturn().getResponse().getHeader("Location");
+        String state = URLDecoder.decode(location.replaceAll(".*[?&]state=([^&]*).*", "$1"), StandardCharsets.UTF_8);
+
+        mvc.perform(get("/login/oauth2/code/kakao").session(session).param("error", "access_denied").param("state", state)
+                        .with(from("198.51.100.14")))
+                .andExpect(redirectedUrl("/?login=cancel"));
+        mvc.perform(get("/api/v1/me").session(session)).andExpect(jsonPath("$.loggedIn").value(false));
+    }
+
+    @Test
+    void 시작한_적_없는_로그인으로_돌아오면_실패이고_세션을_만들지_않는다() throws Exception {
         // 기억해 둔 로그인 요청(state)이 없는 콜백은 실패 → /?login=error
         mvc.perform(get("/login/oauth2/code/kakao").param("error", "access_denied").param("state", "unknown")
                         .with(from("198.51.100.13")))

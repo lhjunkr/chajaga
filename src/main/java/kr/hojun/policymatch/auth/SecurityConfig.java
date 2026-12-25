@@ -1,5 +1,8 @@
 package kr.hojun.policymatch.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import kr.hojun.policymatch.admin.AdminMembers;
 import kr.hojun.policymatch.admin.AdminToken;
 import kr.hojun.policymatch.admin.AdminTokenFilter;
@@ -17,14 +20,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
@@ -48,7 +53,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036 · D-049
+ * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084
  */
 @Configuration
 public class SecurityConfig {
@@ -85,7 +90,7 @@ public class SecurityConfig {
             new RequestHeaderRequestMatcher(AdminTokenFilter.HEADER));
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoLogin kakao, LoginRateLimiter loginLimiter,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoLogin kakao, LoginKeeper keeper, LoginRateLimiter loginLimiter,
                                             MemberStore members, AdminToken adminToken, AdminMembers adminMembers)
             throws Exception {
         http
@@ -122,10 +127,6 @@ public class SecurityConfig {
                         .deleteCookies("JSESSIONID"));
 
         if (kakao.enabled()) {
-            // 로그인 실패(카카오에서 취소 · state 불일치 등) → 첫 화면에서 안내. 실패 사유를 세션에 적지 않아 세션을 새로 만들지 않는다
-            SimpleUrlAuthenticationFailureHandler failure = new SimpleUrlAuthenticationFailureHandler("/?login=error");
-            failure.setAllowSessionCreation(false);
-
             http
                     .addFilterBefore(new LoginRateLimitFilter(loginLimiter), OAuth2AuthorizationRequestRedirectFilter.class)
                     .oauth2Login(oauth -> oauth
@@ -134,10 +135,21 @@ public class SecurityConfig {
                             .clientRegistrationRepository(new InMemoryClientRegistrationRepository(kakao.registration()))
                             .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
                             .userInfoEndpoint(user -> user.userService(new KakaoOAuth2UserService(adminMembers)))
-                            .successHandler(new LoginSuccessHandler(kakao.sessionIdleSeconds(), members))
-                            .failureHandler(failure));
+                            .successHandler(new LoginSuccessHandler(keeper, members))
+                            .failureHandler(SecurityConfig::loginFailed));
         }
         return http.build();
+    }
+
+    /**
+     * 로그인하지 못하고 돌아왔을 때 → 첫 화면에서 이유를 알린다. 이용자가 동의 화면에서 취소한 것(access_denied)과 그 밖의 실패만 나눈다.
+     * 주소에는 정해진 두 낱말만 넣고, 실패 사유를 세션에 적지 않아 세션을 새로 만들지 않는다.
+     */
+    private static void loginFailed(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
+            throws IOException {
+        boolean cancelled = e instanceof OAuth2AuthenticationException o
+                && OAuth2ErrorCodes.ACCESS_DENIED.equals(o.getError().getErrorCode());
+        response.sendRedirect(cancelled ? "/?login=cancel" : "/?login=error");
     }
 
     /**

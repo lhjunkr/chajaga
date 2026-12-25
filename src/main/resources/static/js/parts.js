@@ -54,6 +54,17 @@
     return svg;
   }
 
+  // 카카오 로그인 버튼의 말풍선 심볼. 모양 · 비율 · 색(#000)은 바꿀 수 없다: https://developers.kakao.com/docs/ko/kakaologin/design-guide
+  function kakao() {
+    const svg = icon("back");
+    svg.setAttribute("width", 20);
+    svg.setAttribute("height", 20);
+    svg.setAttribute("fill", "#000");
+    svg.setAttribute("stroke", "none");
+    svg.firstChild.setAttribute("d", "M12 3C6.48 3 2 6.5 2 10.82c0 2.79 1.87 5.24 4.68 6.62l-.95 3.5c-.08.31.27.56.54.38l4.18-2.77c.51.05 1.02.08 1.55.08 5.52 0 10-3.5 10-7.81S17.52 3 12 3z");
+    return svg;
+  }
+
   // 하단 메뉴. now = "find" · "mine" · "all", count = 진행 중인 신청 수
   function tabs(now, count) {
     return [["find", "찾기", "/#"], ["mine", "내 정보", "/#my"], ["all", "전체", "/all.html"]].map(function (t) {
@@ -220,5 +231,5 @@
     })));
   }
 
-  global.Parts = { h: h, button: button, grade: grade, icon: icon, tabs: tabs, answers: answers, copy: copy, report: report, reportForm: reportForm, sheet: sheet, more: more, row: row, original: original, lines: lines, bold: bold, nums: nums, ai: ai, field: field, chips: chips };
+  global.Parts = { h: h, button: button, grade: grade, icon: icon, kakao: kakao, tabs: tabs, answers: answers, copy: copy, report: report, reportForm: reportForm, sheet: sheet, more: more, row: row, original: original, lines: lines, bold: bold, nums: nums, ai: ai, field: field, chips: chips };
 })(window);

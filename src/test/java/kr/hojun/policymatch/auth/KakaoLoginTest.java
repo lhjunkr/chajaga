@@ -15,19 +15,19 @@ class KakaoLoginTest {
 
     @Test
     void 키가_둘_다_없으면_로그인만_꺼진다() {
-        assertFalse(new KakaoLogin("", "", 720).enabled());
-        assertFalse(new KakaoLogin(null, "  ", 720).enabled());
+        assertFalse(new KakaoLogin("", "").enabled());
+        assertFalse(new KakaoLogin(null, "  ").enabled());
     }
 
     @Test
     void 키가_하나만_있으면_앱이_뜨지_않는다() {
-        assertThrows(IllegalStateException.class, () -> new KakaoLogin("client", "", 720));
-        assertThrows(IllegalStateException.class, () -> new KakaoLogin("", "secret", 720));
+        assertThrows(IllegalStateException.class, () -> new KakaoLogin("client", ""));
+        assertThrows(IllegalStateException.class, () -> new KakaoLogin("", "secret"));
     }
 
     @Test
     void 카카오_등록_정보는_본문으로_인증하고_동의항목을_요청하지_않는다() {
-        KakaoLogin kakao = new KakaoLogin(" client ", "secret", 720);
+        KakaoLogin kakao = new KakaoLogin(" client ", "secret");
         ClientRegistration r = kakao.registration();
 
         assertTrue(kakao.enabled());
@@ -40,11 +40,5 @@ class KakaoLoginTest {
         assertEquals("https://kauth.kakao.com/oauth/token", r.getProviderDetails().getTokenUri());
         assertEquals("https://kapi.kakao.com/v2/user/me", r.getProviderDetails().getUserInfoEndpoint().getUri());
         assertEquals("id", r.getProviderDetails().getUserInfoEndpoint().getUserNameAttributeName());
-    }
-
-    @Test
-    void 로그인_뒤_유지_시간은_분을_초로_바꿔_쓴다() {
-        assertEquals(12 * 60 * 60, new KakaoLogin("a", "b", 720).sessionIdleSeconds());
-        assertThrows(IllegalStateException.class, () -> new KakaoLogin("a", "b", 0));
     }
 }
