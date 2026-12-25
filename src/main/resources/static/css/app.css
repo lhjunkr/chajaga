@@ -162,7 +162,8 @@ body:not(.gray) .app .rows { padding: 0; }
 .nb { white-space: nowrap; }
 .best .money { margin-top: 4px; }
 .wait { display: grid; gap: 12px; }
-.wait span { height: 92px; border-radius: var(--r-card); background: var(--line); }
+.wait span { height: 92px; border-radius: var(--r-card); background: var(--line) linear-gradient(100deg, var(--line) 40%, var(--paper) 50%, var(--line) 60%) 100% 0 / 300% 100%; animation: wait 1.8s linear infinite; }
+@keyframes wait { to { background-position: 0 0; } }
 .wait span:first-child { height: 220px; }
 .small { margin-bottom: 8px; }
 .why li { padding: 12px var(--pad); border-radius: var(--r-control); background: var(--fill); }

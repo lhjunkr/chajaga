@@ -457,7 +457,7 @@
     coach = null;
     const mine = ++seq;
     keep(query);
-    show("정책을 고르고 있어요", null, 1, waiting(), { chip: conditionChip() });
+    searching("조건에 맞는 정책을 고르고 있어요.", conditionChip());
     const params = new URLSearchParams(query);
     params.delete("tab");
     if (query.get("tab")) params.set("purpose", query.get("tab"));
@@ -486,6 +486,12 @@
     return Conditions.summary(values(), function (kind, code) { return nameOf(kind === "sido" ? sidoList : jobList, code); });
   }
 
+  // arrive()는 응답이 온 뒤에 실행된다. 기다리는 동안에도 제목이 보이게 바로 맨 위로 올린다
+  function searching(text, asked) {
+    show("정책을 찾는 중이에요", text, 1, waiting(), { chip: asked });
+    window.scrollTo(0, 0);
+  }
+
   function waiting() {
     return h("div", { class: "wait", "aria-hidden": "true" }, h("span"), h("span"));
   }
@@ -511,7 +517,7 @@
     const key = query.toString() + "\n" + sentence;
     let data = lastAsk && lastAsk.key === key ? lastAsk.data : null;
     if (!data) {
-      show("고르고 있어요", "적어 주신 문장에 맞는 정책을 찾고 있어요. 5초쯤 걸릴 수 있어요.", 1, waiting(), { chip: asked });
+      searching("적어 주신 문장에 맞는 정책을 고르고 있어요. 5초쯤 걸릴 수 있어요.", asked);
       const body = { age: Number(query.get("age")), sido: query.get("sido"), sentence: sentence };
       if (query.has("income")) body.income = Number(query.get("income"));
       if (query.has("job")) body.job = query.get("job");
