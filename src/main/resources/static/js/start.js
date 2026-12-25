@@ -469,13 +469,12 @@
       return;
     }
     if (mine !== seq) return;
-    const all = allRow(query);
     if (data.items.length === 0) {
-      show("조건에 맞는 정책이 없어요", "사는 곳이나 취업 상태를 바꾸면 더 찾을 수 있어요.", 1, h("div", { class: "rows" }, all),
+      show("조건에 맞는 정책이 없어요", "사는 곳이나 취업 상태를 바꾸면 더 찾을 수 있어요.", 1, h("div", { class: "rows" }, allRow(query)),
         { chip: conditionChip(), dock: button("조건 바꾸기", function () { go("q=me"); }) });
       return;
     }
-    show("이 정책부터\n신청해 보세요", null, 1, picks(data.items.map(function (item) { return [item, null]; }), data.excluded, all, false),
+    show("이 정책부터\n신청해 보세요", null, 1, picks(data.items.map(function (item) { return [item, null]; }), data.excluded, false),
       { chip: conditionChip(), menu: reportMenu("추천", data.items.map(function (p) { return p.title + " (정책 " + p.policyId + ")"; })) });
   }
 
@@ -496,11 +495,10 @@
   }
 
   // 1순위는 큰 카드, 2 ~ 3순위는 목록 줄. pairs = [[정책, 추천 이유]]
-  function picks(pairs, excluded, all, byAi) {
+  function picks(pairs, excluded, byAi) {
     const ai = byAi || pairs.some(function (p) { return p[0].card || p[0].annualKrw; });
     return [bestCard(pairs[0][0], pairs[0][1]),
       pairs.length > 1 && h("div", { class: "rows" }, pairs.slice(1).map(function (p) { return pickRow(p[0], p[1]); })),
-      h("div", { class: "rows plain" }, all),
       excludedBox(excluded),
       ai && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요."),
       h("p", { class: "sub" }, "찾아가는 정부 기관이 아니에요. 최종 자격은 신청처에서 확인하세요.")];
@@ -510,7 +508,6 @@
     coach = null;
     const mine = ++seq;
     keep(query);
-    const all = allRow(query);
     const asked = h("button", { type: "button", class: "mine", onclick: function () { go("q=need"); } }, h("span", null, sentence), h("b", null, "수정"));
     const key = query.toString() + "\n" + sentence;
     let data = lastAsk && lastAsk.key === key ? lastAsk.data : null;
@@ -542,12 +539,12 @@
     ];
     if (data.items.length === 0) {
       show("맞는 정책을 못 찾았어요", "넣은 조건 안에는 적어 주신 문장에 맞는 정책이 없어요.", 1, [notes, h("div", { class: "rows plain" },
-        P.row("나이 · 사는 곳 바꾸기", null, function () { go("q=me"); }), all), excludedBox(data.excluded)],
+        P.row("나이 · 사는 곳 바꾸기", null, function () { go("q=me"); }), allRow(query)), excludedBox(data.excluded)],
         { chip: asked, dock: button("다르게 적어 보기", function () { go("q=need"); }) });
       return;
     }
     show(data.near ? "가장 가까운 정책 " + data.items.length + "개" : "이 정책부터\n신청해 보세요", data.near ? "딱 맞는 정책은 없지만, 도움이 될 수 있어요" : null, 1,
-      [notes, picks(data.items.map(function (p) { return [p.policy, p.reason]; }), data.excluded, all, data.mode === "AI")],
+      [notes, picks(data.items.map(function (p) { return [p.policy, p.reason]; }), data.excluded, data.mode === "AI")],
       { chip: asked, menu: reportMenu("추천", data.items.map(function (p) { return p.policy.title + " (정책 " + p.policy.policyId + ")"; })) });
   }
 
