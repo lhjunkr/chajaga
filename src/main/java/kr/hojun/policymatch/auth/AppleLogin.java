@@ -49,7 +49,7 @@ public class AppleLogin implements LoginProvider {
     private final String teamId;
     private final String keyId;
     private final ECPrivateKey key;
-    private final boolean enabled;
+    private final LoginSetup setup;
     private final TokenRevoker revoker;
     private final LoginAddresses addresses;
 
@@ -62,22 +62,23 @@ public class AppleLogin implements LoginProvider {
         this.teamId = teamId == null ? "" : teamId.strip();
         this.keyId = keyId == null ? "" : keyId.strip();
         String pem = privateKey == null ? "" : privateKey.strip();
-        this.enabled = LoginProvider.allOrNone(label(), Map.of("APPLE_CLIENT_ID", this.clientId, "APPLE_TEAM_ID", this.teamId,
-                "APPLE_KEY_ID", this.keyId, "APPLE_PRIVATE_KEY", pem));
-        this.key = enabled ? parse(pem) : null;
-        LoginProvider.requireVault(this, vault);
+        this.key = parse(pem);
+        this.setup = LoginSetup.of(Map.of("APPLE_CLIENT_ID", this.clientId, "APPLE_TEAM_ID", this.teamId,
+                        "APPLE_KEY_ID", this.keyId, "APPLE_PRIVATE_KEY", pem))
+                .and(() -> key == null ? "APPLE_PRIVATE_KEY 를 읽을 수 없습니다. 애플에서 받은 .p8 파일의 내용이어야 합니다." : null)
+                .and(vault::problem);
         this.revoker = revoker;
         this.addresses = addresses;
     }
 
-    /** .p8 파일의 내용. 머리말 · 꼬리말과 줄바꿈은 있어도 없어도 된다(.env 에는 한 줄로 적는다). */
+    /** .p8 파일의 내용. 머리말 · 꼬리말과 줄바꿈은 있어도 없어도 된다(.env 에는 한 줄로 적는다). 비어 있거나 읽을 수 없으면 null. */
     private static ECPrivateKey parse(String pem) {
         String base64 = pem.replaceAll("-----[A-Z ]+-----", "").replace("\\n", "").replaceAll("\\s", "");
         try {
-            return (ECPrivateKey) KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64)));
+            ECPrivateKey key = (ECPrivateKey) KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64)));
+            return key.getParams().getOrder().bitLength() == 256 ? key : null;   // 애플의 키는 P-256 이다
         } catch (GeneralSecurityException | IllegalArgumentException e) {
-            // 예외의 문장에 값의 일부가 들어 있을 수 있어 옮기지 않는다
-            throw new IllegalStateException("APPLE_PRIVATE_KEY 를 읽을 수 없습니다. 애플에서 받은 .p8 파일의 내용이어야 합니다.");
+            return null;   // 예외의 문장에 값의 일부가 들어 있을 수 있어 옮기지 않는다
         }
     }
 
@@ -92,8 +93,8 @@ public class AppleLogin implements LoginProvider {
     }
 
     @Override
-    public boolean enabled() {
-        return enabled;
+    public LoginSetup setup() {
+        return setup;
     }
 
     String clientId() {
@@ -156,7 +157,7 @@ public class AppleLogin implements LoginProvider {
     /** 이용자가 먼저 끊었어도 애플은 200 으로 답한다. */
     @Override
     public boolean disconnect(String memberNo, String token) {
-        if (!enabled || token == null) {
+        if (!enabled() || token == null) {
             return false;
         }
         revoker.revoke(addresses.of("https://appleid.apple.com/auth/revoke"), Map.of(

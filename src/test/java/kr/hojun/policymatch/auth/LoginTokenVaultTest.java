@@ -3,6 +3,7 @@ package kr.hojun.policymatch.auth;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,11 +59,12 @@ class LoginTokenVaultTest {
     @Test
     void 키의_모양이_틀리면_값을_적지_않고_알린다() {
         for (String bad : new String[] {"너무-짧은-키", "c2hvcnQ=", KEY + KEY}) {
-            String message = assertThrows(IllegalStateException.class, () -> new LoginTokenVault(bad, jdbc)).getMessage();
+            String message = new LoginTokenVault(bad, jdbc).problem();
             assertTrue(message.contains("LOGIN_TOKEN_KEY"), message);
             assertFalse(message.contains(bad), message);
         }
-        assertFalse(new LoginTokenVault(" ", jdbc).ready());
+        assertEquals("비어 있는 설정: LOGIN_TOKEN_KEY", new LoginTokenVault(" ", jdbc).problem());
+        assertNull(new LoginTokenVault(KEY, jdbc).problem());
         assertNotEquals(KEY, OTHER_KEY);
     }
 
@@ -71,16 +73,16 @@ class LoginTokenVaultTest {
         assertFalse(naver("", "", "").enabled());
         assertFalse(naver("", "", KEY).enabled(), "암호화 키만 있는 것은 괜찮다");
         assertTrue(naver("id", "secret", KEY).enabled());
-        assertTrue(assertThrows(IllegalStateException.class, () -> naver("id", "secret", "")).getMessage().contains("LOGIN_TOKEN_KEY"));
-        assertTrue(assertThrows(IllegalStateException.class, () -> naver("id", "", KEY)).getMessage().contains("NAVER_CLIENT_SECRET"));
+        assertTrue(naver("id", "secret", "").setup().problem().contains("LOGIN_TOKEN_KEY"));
+        assertTrue(naver("id", "", KEY).setup().problem().contains("NAVER_CLIENT_SECRET"));
     }
 
     @Test
     void 구글도_키_세_개가_모두_있어야_한다() {
         assertFalse(google("", "", "").enabled());
         assertTrue(google("id", "secret", KEY).enabled());
-        assertTrue(assertThrows(IllegalStateException.class, () -> google("id", "secret", "")).getMessage().contains("LOGIN_TOKEN_KEY"));
-        assertTrue(assertThrows(IllegalStateException.class, () -> google("", "secret", KEY)).getMessage().contains("GOOGLE_CLIENT_ID"));
+        assertTrue(google("id", "secret", "").setup().problem().contains("LOGIN_TOKEN_KEY"));
+        assertTrue(google("", "secret", KEY).setup().problem().contains("GOOGLE_CLIENT_ID"));
     }
 
     @Test
@@ -90,11 +92,11 @@ class LoginTokenVaultTest {
         assertTrue(apple("c", "t", "k", p8, KEY).enabled());
         assertTrue(apple("c", "t", "k", "-----BEGIN PRIVATE KEY-----\n" + p8.substring(0, 64) + "\n" + p8.substring(64) + "\n-----END PRIVATE KEY-----\n", KEY).enabled(), "파일 그대로");
         assertTrue(apple("c", "t", "k", "-----BEGIN PRIVATE KEY-----\\n" + p8 + "\\n-----END PRIVATE KEY-----", KEY).enabled(), "줄바꿈을 글자로 적은 것");
-        assertTrue(assertThrows(IllegalStateException.class, () -> apple("c", "t", "k", p8, "")).getMessage().contains("LOGIN_TOKEN_KEY"));
-        assertTrue(assertThrows(IllegalStateException.class, () -> apple("c", "", "k", p8, KEY)).getMessage().contains("APPLE_TEAM_ID"));
+        assertTrue(apple("c", "t", "k", p8, "").setup().problem().contains("LOGIN_TOKEN_KEY"));
+        assertTrue(apple("c", "", "k", p8, KEY).setup().problem().contains("APPLE_TEAM_ID"));
         for (String wrong : new String[] {"secret-value", p8.substring(8), "한글"}) {
-            IllegalStateException e = assertThrows(IllegalStateException.class, () -> apple("c", "t", "k", wrong, KEY));
-            assertTrue(e.getMessage().contains("APPLE_PRIVATE_KEY") && !e.getMessage().contains(wrong) && e.getCause() == null, e.getMessage());
+            String problem = apple("c", "t", "k", wrong, KEY).setup().problem();
+            assertTrue(problem.contains("APPLE_PRIVATE_KEY") && !problem.contains(wrong), problem);
         }
     }
 

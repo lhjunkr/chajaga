@@ -45,7 +45,7 @@ class WithdrawalServiceTest {
                 return true;
             }
         };
-        return new LoginProviders(List.of(new KakaoLogin("", "", client, new LoginAddresses())));
+        return new LoginProviders(List.of(new KakaoLogin("", "", client, new LoginAddresses())), "", text -> { });
     }
 
     @Test

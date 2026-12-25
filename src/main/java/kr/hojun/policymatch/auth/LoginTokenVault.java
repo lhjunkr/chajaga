@@ -31,32 +31,29 @@ public class LoginTokenVault {
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;
+    private final boolean wrong;
     private final JdbcTemplate jdbc;
 
     public LoginTokenVault(@Value("${login.token-key:}") String base64Key, JdbcTemplate jdbc) {
-        this.key = parse(base64Key == null ? "" : base64Key.strip());
+        String value = base64Key == null ? "" : base64Key.strip();
+        this.key = parse(value);
+        this.wrong = key == null && !value.isEmpty();
         this.jdbc = jdbc;
     }
 
     private static SecretKeySpec parse(String base64) {
-        if (base64.isEmpty()) {
-            return null;
-        }
-        byte[] raw;
         try {
-            raw = Base64.getDecoder().decode(base64);
+            byte[] raw = Base64.getDecoder().decode(base64);
+            return raw.length == 32 ? new SecretKeySpec(raw, "AES") : null;
         } catch (IllegalArgumentException e) {
-            raw = new byte[0];   // 예외의 문장에 값의 일부가 들어 있을 수 있어 옮기지 않는다
+            return null;   // 예외의 문장에 값의 일부가 들어 있을 수 있어 옮기지 않는다
         }
-        if (raw.length != 32) {
-            throw new IllegalStateException("LOGIN_TOKEN_KEY 는 32바이트를 Base64 로 적은 값이어야 합니다(openssl rand -base64 32).");
-        }
-        return new SecretKeySpec(raw, "AES");
     }
 
-    /** 키가 있어 토큰을 맡길 수 있는지. */
-    boolean ready() {
-        return key != null;
+    /** 토큰을 맡길 수 없으면 그 이유(설정 이름만), 맡길 수 있으면 null. 토큰이 필요한 회사의 로그인만 꺼진다. */
+    String problem() {
+        return key != null ? null : wrong ? "LOGIN_TOKEN_KEY 는 32바이트를 Base64 로 적은 값이어야 합니다(openssl rand -base64 32)."
+                : "비어 있는 설정: LOGIN_TOKEN_KEY";
     }
 
     void save(String provider, long memberId, String token) {

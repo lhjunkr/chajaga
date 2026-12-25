@@ -25,7 +25,7 @@ public class NaverLogin implements LoginProvider {
 
     private final String clientId;
     private final String clientSecret;
-    private final boolean enabled;
+    private final LoginSetup setup;
     private final TokenRevoker revoker;
     private final LoginAddresses addresses;
 
@@ -34,9 +34,7 @@ public class NaverLogin implements LoginProvider {
                       LoginTokenVault vault, TokenRevoker revoker, LoginAddresses addresses) {
         this.clientId = clientId == null ? "" : clientId.strip();
         this.clientSecret = clientSecret == null ? "" : clientSecret.strip();
-        this.enabled = LoginProvider.allOrNone(label(),
-                Map.of("NAVER_CLIENT_ID", this.clientId, "NAVER_CLIENT_SECRET", this.clientSecret));
-        LoginProvider.requireVault(this, vault);
+        this.setup = LoginSetup.of(Map.of("NAVER_CLIENT_ID", this.clientId, "NAVER_CLIENT_SECRET", this.clientSecret)).and(vault::problem);
         this.revoker = revoker;
         this.addresses = addresses;
     }
@@ -52,8 +50,8 @@ public class NaverLogin implements LoginProvider {
     }
 
     @Override
-    public boolean enabled() {
-        return enabled;
+    public LoginSetup setup() {
+        return setup;
     }
 
     @Override
@@ -89,7 +87,7 @@ public class NaverLogin implements LoginProvider {
 
     @Override
     public boolean disconnect(String memberNo, String token) {
-        if (!enabled || token == null) {
+        if (!enabled() || token == null) {
             return false;
         }
         revoker.revoke(addresses.of("https://nid.naver.com/oauth2/revoke"), Map.of(
