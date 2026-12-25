@@ -9,7 +9,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 /**
- * 토큰 폐기(RFC 7009). 네이버는 토큰을 폐기하면 이용자의 '연결된 서비스' 목록에서도 우리 앱이 사라진다.
+ * 토큰 폐기(RFC 7009). 네이버와 구글은 토큰을 폐기하면 이용자가 우리 앱에 한 동의도 사라진다.
  * 토큰과 비밀 키는 주소가 아니라 본문에 싣는다. 주소는 기록에 남기 쉽다.
  *
  * 배경: docs/decisions.md D-086

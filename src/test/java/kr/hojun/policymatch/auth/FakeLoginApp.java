@@ -29,7 +29,7 @@ public final class FakeLoginApp {
         FakeLoginServer company = new FakeLoginServer();
         company.memberNo = "9000000299";
         company.answer = FakeLoginServer.Answer.valueOf(System.getProperty("fake.answer", "AGREE"));
-        String logins = System.getProperty("fake.logins", "kakao,naver");
+        String logins = System.getProperty("fake.logins", "kakao,naver,google");
 
         SpringApplication app = new SpringApplication(PolicyMatchApplication.class);
         app.addInitializers(context -> {
@@ -48,7 +48,7 @@ public final class FakeLoginApp {
         s.put("kakao.login.admin-key", "fake");
         s.put("kakao.login.unlink-url", company.url("https://kapi.kakao.com/v1/user/unlink"));
         s.put("login.token-key", LoginTokenVaultTest.KEY);
-        for (String id : java.util.List.of("kakao", "naver")) {
+        for (String id : java.util.List.of("kakao", "naver", "google")) {
             String key = java.util.List.of(logins.split(",")).contains(id) ? "fake" : "";
             s.put(id + ".login.client-id", key);
             s.put(id + ".login.client-secret", key);

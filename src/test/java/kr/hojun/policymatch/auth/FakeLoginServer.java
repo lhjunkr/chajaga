@@ -24,6 +24,7 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -50,7 +51,9 @@ final class FakeLoginServer implements AutoCloseable {
 
     private static final List<Oidc> OIDC = List.of(
             new Oidc("naver", "https://nid.naver.com", "nid.naver.com/oauth2/authorize", "nid.naver.com/oauth2/token",
-                    "nid.naver.com/oauth2/jwks", "nid.naver.com/oauth2/revoke"));
+                    "nid.naver.com/oauth2/jwks", "nid.naver.com/oauth2/revoke"),
+            new Oidc("google", "https://accounts.google.com", "accounts.google.com/o/oauth2/v2/auth", "oauth2.googleapis.com/token",
+                    "www.googleapis.com/oauth2/v3/certs", "oauth2.googleapis.com/revoke"));
 
     record Unlink(String company, String authorization, Map<String, String> form) {}
 
@@ -60,6 +63,9 @@ final class FakeLoginServer implements AutoCloseable {
     volatile Answer answer = Answer.AGREE;
     volatile String memberNo = "9000000201";
     volatile int unlinkStatus = 200;
+    volatile String unlinkBody = "{}";
+    /** 구글에 이미 동의한 회원번호. 이 사람에게는 갱신 토큰을 다시 주지 않는다. */
+    private final Set<String> agreed = ConcurrentHashMap.newKeySet();
 
     private final Map<String, Code> codes = new ConcurrentHashMap<>();
     private final Map<String, String> tokens = new ConcurrentHashMap<>();
@@ -104,6 +110,8 @@ final class FakeLoginServer implements AutoCloseable {
     void reset() {
         answer = Answer.AGREE;
         unlinkStatus = 200;
+        unlinkBody = "{}";
+        agreed.clear();
         unlinks.clear();
     }
 
@@ -139,8 +147,9 @@ final class FakeLoginServer implements AutoCloseable {
         }
         String access = "fake-access-" + UUID.randomUUID();
         tokens.put(access, company);
-        json(ex, 200, "{\"access_token\":\"" + access + "\",\"refresh_token\":\"fake-refresh-" + UUID.randomUUID()
-                + "\",\"token_type\":\"bearer\",\"expires_in\":\"3600\"" + (oidc == null ? "" : ",\"id_token\":\"" + idToken(oidc, code.authorize()) + "\"") + "}");
+        boolean refresh = !company.equals("google") || "offline".equals(code.authorize().get("access_type")) && agreed.add(memberNo);
+        json(ex, 200, "{\"access_token\":\"" + access + "\"" + (refresh ? ",\"refresh_token\":\"fake-refresh-" + UUID.randomUUID() + "\"" : "")
+                + ",\"token_type\":\"bearer\",\"expires_in\":\"3600\"" + (oidc == null ? "" : ",\"id_token\":\"" + idToken(oidc, code.authorize()) + "\"") + "}");
     }
 
     private void userInfo(HttpExchange ex, String company, String body) throws IOException {
@@ -152,7 +161,10 @@ final class FakeLoginServer implements AutoCloseable {
     private void unlink(HttpExchange ex, String company) throws IOException {
         unlinks.add(new Unlink(company, ex.getRequestHeaders().getFirst("Authorization"),
                 form(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8))));
-        json(ex, unlinkStatus, "{}");
+        if (unlinkStatus == 200 && company.equals("google")) {
+            agreed.clear();
+        }
+        json(ex, unlinkStatus, unlinkBody);
     }
 
     private static boolean pkce(Map<String, String> authorize, String verifier) {
