@@ -40,7 +40,7 @@
     next: "M9 5l7 7-7 7",
     more: "M12 5.5v.01M12 12v.01M12 18.5v.01",
     find: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20",
-    mine: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.3 12.2l2.6 2.6 4.8-5",
+    mine: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.8-5.8 7.5-5.8s6.7 2.2 7.5 5.8",
     all: "M4.5 6.5h15M4.5 12h15M4.5 17.5h15"
   };
 
@@ -56,7 +56,7 @@
 
   // 하단 메뉴. now = "find" · "mine" · "all", count = 진행 중인 신청 수
   function tabs(now, count) {
-    return [["find", "찾기", "/#"], ["mine", "진행 중", "/#my"], ["all", "전체", "/all.html"]].map(function (t) {
+    return [["find", "찾기", "/#"], ["mine", "내 정보", "/#my"], ["all", "전체", "/all.html"]].map(function (t) {
       return h("a", { href: t[2], "aria-current": t[0] === now ? "page" : null }, icon(t[0]), h("span", null, t[1] + (t[0] === "mine" && count > 0 ? " " + count : "")));
     });
   }

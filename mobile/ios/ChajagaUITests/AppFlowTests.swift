@@ -94,7 +94,7 @@ final class AppFlowTests: XCTestCase {
 
     func test카카오_로그인_화면() {
         app.launch()
-        web.links.matching(NSPredicate(format: "label BEGINSWITH '진행 중'")).firstMatch.tap()
+        web.links.matching(NSPredicate(format: "label BEGINSWITH '내 정보'")).firstMatch.tap()
         XCTAssertTrue(button("카카오 로그인").exists)
         sleep(1)
         shot("30-진행-중")

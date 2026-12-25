@@ -251,6 +251,9 @@ legend { padding: 0 0 6px; font-size: var(--t-sub); font-weight: 700; }
 .sub { font-size: var(--t-sub); line-height: var(--lh-body); color: var(--ink-soft); }
 .not-gov { font-size: var(--t-min); }
 .gives { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
+.facts dt { color: var(--ink-soft); }
+.facts dd { text-align: right; }
 .gives dt { font-weight: 700; white-space: nowrap; }
 .gives dd { overflow-wrap: anywhere; }
 .stack > * + * { margin-top: 12px; }
