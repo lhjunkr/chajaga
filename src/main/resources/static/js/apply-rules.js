@@ -8,8 +8,8 @@
 //   ChajagaApply.readable(text)    원문에 섞인 \r · &bull; 같은 기호만 고친 글
 //   ChajagaApply.split(method)     → { steps: [{ text, lines: 딸린 줄 | null }], after: 신청한 뒤 기관이 하는 일 | null, notes: 끝에 붙은 ※ 줄 | null }. 안전하게 나눌 수 없으면 null
 //   ChajagaApply.guide(method, route, visit) → { kind: "steps" · "whole"(원문 통째) · "none"(원문 없음), items, after, notes }
-//     items 신청 순서. 번호 하나에 행동 하나 { type, text, lines, hint: 로그인 방법, copy: 이름 복사가 필요한가 }
-//       type open 사이트 열기 · login · menu 원문의 메뉴 · search 사이트 공통 메뉴 안내 · method 원문의 한 단계 · whole 원문 전체 · unknown 방법을 모름
+//     items 신청 순서. 번호 하나에 행동 하나 { type, text, lines, hint: 로그인 방법, copy: 이름 복사를 붙이는가(한 화면에 한 번) }
+//       type copy 이름 복사(링크가 있고 방문 · 우편 전용이 아니면 언제나 1번) · open 사이트 열기 · login · menu 원문의 메뉴 · search 사이트 공통 메뉴 안내 · method 원문의 한 단계 · whole 원문 전체 · unknown 방법을 모름
 //     visit 방문 · 우편으로만 신청하는가 → 사이트 안내를 붙이지 않는다
 //
 // 원문의 화살표는 메뉴보다 "신청 → 심사 → 지급" 같은 절차에 더 자주 쓰인다. 잘못 고르면 없는 메뉴를 찾게 하므로 애매하면 버린다.
@@ -229,9 +229,10 @@
     const nothing = route.modes.length === 1 && route.modes[0] === "NONE";   // 이용자가 신청하는 정책이 아니다
     const online = !visit && !nothing;
     const hint = online && site && /로그인/.test(site.loginHint || "") && !/로그인 없이/.test(site.loginHint) ? site.loginHint : null;
+    const copy = route.url && !visit ? [{ type: "copy", copy: true }] : [];
     const open = online && route.url ? { type: "open" } : null;
     const login = open && hint ? { type: "login", text: hint } : null;
-    const search = open && site && site.searchHint ? { type: "search", text: site.searchHint, copy: /사업명|공고명|이름으로/.test(site.searchHint) } : null;
+    const search = open && site && site.searchHint ? { type: "search", text: site.searchHint } : null;
     const out = { kind: found ? "steps" : text ? "whole" : "none", items: [], after: null, notes: null };
 
     if (found) {
@@ -249,18 +250,18 @@
       ours = ours.filter(Boolean);
       let at = steps.findIndex(function (s) { return /접속|로그인|가입|온라인|인터넷|홈페이지|누리집|플랫폼|포털|시스템|검색|클릭/.test(s.text) || (name && s.text.indexOf(name) >= 0); });
       if (at < 0) at = Math.max(0, steps.findIndex(function (s) { return /신청|접수|제출|작성/.test(s.text); }));
-      out.items = steps.slice(0, at).concat(ours, steps.slice(at));
+      out.items = copy.concat(steps.slice(0, at)).concat(ours, steps.slice(at));
       out.after = found.after;
       out.notes = found.notes;
       return out;
     }
     if (open && left !== null) {
-      out.items = [open, login, { type: "menu", text: path }, left && { type: "whole", text: left }].filter(Boolean);
+      out.items = copy.concat([open, login, { type: "menu", text: path }, left && { type: "whole", text: left }].filter(Boolean));
       if (!left) out.kind = "steps";
       return out;
     }
-    out.items = [open, login, !path && search, text && { type: "whole", text: text }].filter(Boolean);
-    if (!text && !login && !search && !nothing) out.items.push({ type: "unknown", copy: true });
+    out.items = copy.concat([open, login, !path && search, text && { type: "whole", text: text }].filter(Boolean));
+    if (!text && !login && !search && !nothing) out.items.push({ type: "unknown", copy: copy.length === 0 });
     return out;
   }
 

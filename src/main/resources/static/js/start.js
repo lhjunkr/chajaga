@@ -971,6 +971,7 @@
         : away.only && !using ? { "방문": "방문해서\n신청하세요", "우편": "우편으로\n신청하세요" }[away.label] || "방문하거나\n우편으로 신청하세요"
         : !route.url && lost ? "담당 기관에\n물어보세요" : lost ? "신청 방법을\n찾아보세요" : route.url && applySite ? place + "에서\n이렇게 " + verb : "이렇게 " + verb;
       const rows = {
+        copy: function () { return h("h3", null, "정책 이름을 복사해요"); },
         open: function () { return h("h3", null, "아래 버튼으로 " + rules.object(place) + " 열어요"); },
         login: function (i) { return [h("h3", null, "로그인해요"), h("p", null, i.text)]; },
         menu: function (i) { return [h("h3", null, applySite && !using ? "메뉴에서 신청해요" : "메뉴에서 찾아요"), h("p", null, i.text)]; },
