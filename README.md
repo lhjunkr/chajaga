@@ -22,14 +22,14 @@
 ## 데이터 파이프라인
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 32}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 26}}}%%
 flowchart TB
     subgraph batch ["매일 새벽에 도는 배치"]
         src["공공 데이터 5곳"] --> collect["수집"]
         collect --> raw[("원본 저장")]
         raw --> norm["정규화 후 DB 저장"]
         norm --> ai["AI 배치"]
-        ai --> check{"코드 검증"}
+        ai --> check{{"코드 검증"}}
         check -->|통과| ok[("DB에 저장")]
         check -->|탈락| orig["원문을 보여 줌"]
     end
@@ -41,8 +41,7 @@ flowchart TB
         pick --> ask["자격 질문"]
         ask --> apply["신청 안내"]
     end
-    ok --> filter
-    orig --> filter
+    batch --> request
 ```
 
 - **원본을 따로 보관한다.** 정리하는 규칙을 바꿔도 다시 수집하지 않고 정규화만 다시 돌리면 된다.
@@ -82,16 +81,16 @@ flowchart TB
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 36}}}%%
 flowchart TB
-    user(["웹 · 앱 사용자"]) -->|HTTPS| caddy
-    gha["GitHub Actions"] -->|배포| app
+    user(["웹 · 앱 사용자"]) -->|HTTPS| appvm
+    gha["GitHub Actions"] -->|배포| appvm
     subgraph appvm ["앱 서버 (Oracle Cloud)"]
         caddy["Caddy"] --> app["Spring Boot"]
     end
     subgraph dbvm ["DB 서버 (Oracle Cloud)"]
         mysql[("MySQL")]
     end
-    app -->|사설망| mysql
-    mysql -->|매일 암호화 백업| backup[("외부 저장소")]
+    appvm -->|사설망| dbvm
+    dbvm -->|매일 암호화 백업| backup[("외부 저장소")]
 ```
 
 - **앱과 DB를 나눴다.** 메모리 1GB 서버 한 대에 함께 두면 한쪽 부하가 다른 쪽까지 멈춘다.
