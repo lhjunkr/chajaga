@@ -4,10 +4,15 @@ import static kr.hojun.policymatch.member.MemberTestSupport.count;
 import static kr.hojun.policymatch.member.MemberTestSupport.insertPolicy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import kr.hojun.policymatch.alert.FakeAlertSender;
+import kr.hojun.policymatch.auth.KakaoLogin;
 import kr.hojun.policymatch.auth.KakaoUnlinkClient;
+import kr.hojun.policymatch.auth.LoginAddresses;
+import kr.hojun.policymatch.auth.LoginProviders;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,8 +33,8 @@ class WithdrawalServiceTest {
     @Autowired MemberSessions sessions;
 
     /** 연결 끊기를 흉내 낸다. fail 이면 카카오 오류처럼 예외를 던진다. */
-    private static KakaoUnlinkClient fakeUnlink(boolean fail) {
-        return new KakaoUnlinkClient("test-admin-key", "http://127.0.0.1:1/unused") {
+    private static LoginProviders fakeUnlink(boolean fail) {
+        KakaoUnlinkClient client = new KakaoUnlinkClient("test-admin-key", "http://127.0.0.1:1/unused") {
             @Override
             public boolean unlink(String memberNo) {
                 if (fail) {
@@ -38,6 +43,7 @@ class WithdrawalServiceTest {
                 return true;
             }
         };
+        return new LoginProviders(List.of(new KakaoLogin("", "", client, new LoginAddresses())));
     }
 
     @Test
@@ -49,7 +55,7 @@ class WithdrawalServiceTest {
         WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(true), alert).withdraw("kakao", NO);
 
         assertEquals(1, result.deletedMembers());
-        assertFalse(result.kakaoUnlinked());
+        assertFalse(result.unlinked());
         assertEquals(0, count(jdbc, "SELECT COUNT(*) FROM member WHERE provider_user_id = ?", NO));
         assertEquals(0, count(jdbc, "SELECT COUNT(*) FROM member_favorite WHERE member_id = ?", memberId));
         assertEquals(1, alert.sent.size());
@@ -64,7 +70,29 @@ class WithdrawalServiceTest {
         WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(false), alert).withdraw("kakao", NO);
 
         assertEquals(1, result.deletedMembers());
-        assertTrue(result.kakaoUnlinked());
+        assertTrue(result.unlinked());
         assertTrue(alert.sent.isEmpty());
+    }
+
+    @Test
+    void 번호가_같아도_다른_회사의_회원은_다른_사람이다() {
+        long kakao = members.ensure("kakao", NO);
+        long naver = members.ensure("naver", NO);
+        assertNotEquals(kakao, naver);
+
+        new WithdrawalService(members, sessions, fakeUnlink(false), new FakeAlertSender()).withdraw("naver", NO);
+
+        assertEquals(kakao, members.find("kakao", NO).orElseThrow());
+        assertTrue(members.find("naver", NO).isEmpty());
+    }
+
+    @Test
+    void 회원번호는_대소문자까지_같아야_같은_사람이고_255자까지_담는다() {
+        long one = members.ensure("naver", "aBcD-9000000004_");
+        assertNotEquals(one, members.ensure("naver", "abcd-9000000004_"));
+        assertTrue(members.find("naver", "ABCD-9000000004_").isEmpty());
+        assertEquals(one, members.find("naver", "aBcD-9000000004_").orElseThrow());
+        String longest = "9".repeat(255);
+        assertEquals(members.ensure("google", longest), members.find("google", longest).orElseThrow());
     }
 }

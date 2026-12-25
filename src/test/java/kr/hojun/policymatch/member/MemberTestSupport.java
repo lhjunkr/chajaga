@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 public final class MemberTestSupport {
 
     /** 테스트용 카카오 등록 정보. 실제 카카오로는 요청이 가지 않는다. */
-    static final ClientRegistration KAKAO = ClientRegistration.withRegistrationId("kakao")
+    public static final ClientRegistration KAKAO = ClientRegistration.withRegistrationId("kakao")
             .clientId("test-kakao-client")
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
             .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
@@ -26,7 +26,7 @@ public final class MemberTestSupport {
     private MemberTestSupport() {
     }
 
-    /** 카카오 회원번호 memberNo 로 로그인한 상태(KakaoOAuth2UserService 가 만드는 것과 같은 형식). */
+    /** 카카오 회원번호 memberNo 로 로그인한 상태(MemberOnlyUserService 가 만드는 것과 같은 형식). */
     public static RequestPostProcessor kakaoUser(String memberNo) {
         return oauth2Login()
                 .clientRegistration(KAKAO)

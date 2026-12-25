@@ -24,7 +24,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="찾아가">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="/css/app.css?v=15">
+<link rel="stylesheet" href="/css/app.css?v=16">
 <link rel="stylesheet" href="/css/all.css?v=3">
 </head>
 <body>
@@ -195,6 +195,7 @@
 <script src="/js/favorites.js?v=1226"></script>
 <script src="/js/journey-store.js?v=1"></script>
 <script src="/js/parts.js?v=12"></script>
+<script src="/js/logins.js?v=1"></script>
 <script>
   // 하단 메뉴. 진행 중인 신청 수는 이 브라우저에 있는 것만 센다
   (function () {
@@ -1491,8 +1492,8 @@
     }
   });
 
-  // ---- 카카오 로그인 (D-031) ---------------------------------------------------------
-  // GET /api/v1/me → {loginAvailable, loggedIn, csrfHeader, csrfToken}
+  // ---- 로그인 (D-031 · D-085) ---------------------------------------------------------
+  // GET /api/v1/me → {loginProviders, loggedIn, provider, csrfHeader, csrfToken}
   //  - 비로그인에게는 서버가 세션 · 쿠키를 만들지 않는다. 로그인 버튼을 누를 때 처음으로 쿠키가 생긴다.
   //  - 서버는 로그인이 끝나면 항상 "/" 로 보낸다(돌아갈 곳을 요청에서 받지 않음 = 열린 리다이렉트 없음).
   //    그래서 이 화면의 주소와 검색 조건(# 뒤)을 이 탭의 sessionStorage 에 적어 두고, 첫 화면이 여기로 돌려보내면 되살린다.
@@ -1505,6 +1506,9 @@
   const favNote = document.getElementById("fav-note");
   const RETURN_KEY = "chajaga.loginReturnHash";
   const RETURN_PAGE_KEY = "chajaga.loginReturnPage";   // 첫 화면(js/start.js)이 읽고 이 화면으로 돌려보낸다
+  const Logins = window.ChajagaLogins;
+  let logins = [];    // 켜진 로그인 회사
+  let provider = null;   // 로그인한 회사
   let csrf = null;   // 로그인했을 때만 {header, token}
   // 이 탭에서 로그인 버튼을 누르고 돌아온 직후인가 → 그때 한 번만 브라우저 즐겨찾기를 서버 목록과 합친다
   let cameFromLogin = false;
@@ -1556,7 +1560,10 @@
       return;
     }
     csrf = me.loggedIn ? { header: me.csrfHeader, token: me.csrfToken } : null;
-    loginButton.hidden = !me.loginAvailable || me.loggedIn;
+    logins = Logins.known(me.loginProviders);
+    provider = me.provider;
+    if (me.loggedIn) Logins.remember(provider);
+    loginButton.hidden = !logins.length || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
     withdrawButton.hidden = !me.loggedIn;
 
@@ -1586,7 +1593,7 @@
       sessionStorage.setItem(RETURN_KEY, location.hash);
       sessionStorage.setItem(RETURN_PAGE_KEY, "/all.html");
     } catch (e) { /* 조건 되살리기만 못 할 뿐 로그인은 된다 */ }
-    location.assign("/oauth2/authorization/kakao");
+    Logins.go(logins[0]);
   });
 
   logoutButton.addEventListener("click", async function () {
@@ -1617,11 +1624,10 @@
   });
 
   // 회원 탈퇴(탈퇴 즉시 파기). DELETE /api/v1/me + CSRF 토큰 → 204
-  // 서버: 회원 줄 · 즐겨찾기 삭제 → 카카오 연결 끊기 → 세션 삭제. 화면: 이 브라우저의 즐겨찾기 사본도 지운다
+  // 서버: 회원 줄 · 즐겨찾기 삭제 → 로그인 회사의 연결 끊기 → 세션 삭제. 화면: 이 브라우저의 즐겨찾기 사본도 지운다
   withdrawButton.addEventListener("click", async function () {
     if (!csrf) return;
-    const sure = window.confirm("회원 탈퇴를 할까요?\n\n서버에 저장된 즐겨찾기 · 신청 여정 · 저장한 조건과 회원 정보(카카오 회원번호)를 바로 지우고, "
-      + "카카오 계정과의 연결도 끊습니다. 되돌릴 수 없습니다.\n(검색 · 즐겨찾기는 로그인 없이 계속 쓸 수 있습니다.)");
+    const sure = window.confirm(Logins.withdrawQuestion(provider) + "\n(검색 · 즐겨찾기는 로그인 없이 계속 쓸 수 있습니다.)");
     if (!sure) return;
     withdrawButton.disabled = true;
     try {
@@ -1631,6 +1637,7 @@
       if (response.status === 204) {
         if (favStore) favStore.disconnect(true);
         clearMine();
+        Logins.forget();
         await loadLoginState();
         showLoginMessage("탈퇴했습니다. 회원 정보와 서버의 즐겨찾기 · 신청 여정 · 저장한 조건을 지웠습니다.");
         window.scrollTo(0, 0);

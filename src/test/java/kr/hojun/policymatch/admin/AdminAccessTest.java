@@ -15,12 +15,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import kr.hojun.policymatch.collect.Source;
+import kr.hojun.policymatch.member.MemberTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -63,7 +65,12 @@ class AdminAccessTest {
 
     /** 카카오로 로그인한 관리자(회원번호가 관리자 목록에 있음) */
     private static RequestPostProcessor admin() {
-        return oauth2Login().attributes(a -> a.put("sub", "4321098765"))
+        return adminOf("kakao");
+    }
+
+    private static RequestPostProcessor adminOf(String provider) {
+        return oauth2Login().clientRegistration(ClientRegistration.withClientRegistration(MemberTestSupport.KAKAO).registrationId(provider).build())
+                .attributes(a -> a.put("sub", "4321098765"))
                 .authorities(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
@@ -76,9 +83,16 @@ class AdminAccessTest {
     }
 
     @Test
+    void 다른_회사로_로그인하면_번호와_역할이_같아도_관리_경로에_못_들어간다() throws Exception {
+        mvc.perform(get("/admin.html").with(adminOf("kakao"))).andExpect(status().isOk());
+        mvc.perform(get("/admin.html").with(adminOf("naver"))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/alert-test").with(adminOf("google")).with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
     void 설정의_회원번호가_관리자_목록에_들어간다() {
-        assertTrue(adminMembers.contains("4321098765"));
-        assertFalse(adminMembers.contains("1234"));
+        assertTrue(adminMembers.contains("kakao", "4321098765"));
+        assertFalse(adminMembers.contains("kakao", "1234"));
     }
 
     @Test

@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 
 /**
- * 카카오 로그인이 끝나면 회원을 등록하고, 세션 유지 시간을 늘린 뒤 첫 화면("/")으로 보낸다.
+ * 로그인이 끝나면 회원을 등록하고, 세션 유지 시간을 늘린 뒤 첫 화면("/")으로 보낸다.
  *
  * [세션 유지 시간]
  * 기본 유지 시간(server.servlet.session.timeout=10m)은 '로그인 중'인 세션용이다.

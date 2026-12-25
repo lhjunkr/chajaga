@@ -15,10 +15,12 @@ class AdminMembersTest {
         AdminMembers admins = new AdminMembers(" 4321098765 , 1234567890,, ");
 
         assertEquals(2, admins.count());
-        assertTrue(admins.contains("4321098765"));
-        assertTrue(admins.contains("1234567890"));
-        assertFalse(admins.contains("123"));
-        assertFalse(admins.contains(null));
+        assertTrue(admins.contains("kakao", "4321098765"));
+        assertTrue(admins.contains("kakao", "1234567890"));
+        assertFalse(admins.contains("kakao", "123"));
+        assertFalse(admins.contains("kakao", null));
+        assertFalse(admins.contains("naver", "4321098765"), "번호가 같아도 카카오가 아니면 관리자가 아니다");
+        assertFalse(admins.contains(null, "4321098765"));
     }
 
     @Test

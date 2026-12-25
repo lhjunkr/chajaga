@@ -123,6 +123,8 @@ class SecurityRulesTest {
         mvc.perform(get("/api/v1/me").with(from("198.51.100.5")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.loginAvailable").value(true))
+                .andExpect(jsonPath("$.loginProviders[0]").value("kakao"))
+                .andExpect(jsonPath("$.provider").isEmpty())
                 .andExpect(jsonPath("$.loggedIn").value(false))
                 .andExpect(jsonPath("$.csrfToken").isEmpty())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
