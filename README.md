@@ -33,7 +33,7 @@
 
 ## 동작 과정
 
-<a href="docs/images/flow.png">
+<a href="docs/images/flow.png?raw=true">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.png">
   <img src="docs/images/flow.png" alt="동작 과정. 1 수집·정리: 매일 새벽 공공 데이터 5곳에서 받아 원본을 저장하고 정규화한다. 2 AI 정리·검증: 새로 들어오거나 바뀐 정책만 Gemini로 정리하고 코드로 검증해 저장하며, 통과하지 못하면 원문을 보여 준다. 3 추천·신청: 조건으로 거르고 최대 3개를 추천한 뒤 자격 질문, 서류와 신청 안내, 신청 기록까지 이어진다.">
@@ -74,7 +74,7 @@
 
 ## 실행 환경
 
-<a href="docs/images/runtime.png">
+<a href="docs/images/runtime.png?raw=true">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/runtime-dark.png">
   <img src="docs/images/runtime.png" alt="실행 환경. GitHub Actions가 테스트, 이미지 만들기, 배포를 차례로 한다. Oracle Cloud의 앱 서버에서 Caddy와 Spring Boot가, 비공개 DB 서버에서 MySQL이 돈다. 앱은 공공 API, Gemini, 카카오 로그인, Resend 메일, Discord 알림을 쓰고, DB 서버는 암호화한 사본을 외부 저장소에 백업한다.">
