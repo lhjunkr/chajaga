@@ -12,6 +12,7 @@
 //   ChajagaPlain.amounts(text)     "보증금 최대 4,500만원 이내, 월세금 최대 1,200만원" → 한 줄에 하나씩. 나눌 수 없으면 [text]
 //   ChajagaPlain.money(card, title) → { label, lines, period } 대출이면 '빌릴 수 있는 금액' · '대출 기간'
 //   ChajagaPlain.documents(text)   → { items, more: "ask" 더 요구할 수 있음 · "etc" 예로 든 목록 · null, elsewhere: 공고문에만 있음 }. 안전하게 나눌 수 없으면 null(원문 그대로 보인다)
+//   ChajagaPlain.papersIn(text)    다른 칸(신청 방법)의 글에 "제출서류: …"가 있는가
 //   ChajagaPlain.sameDocument(이름, 사전) → 이름이 똑같은 사전 항목. 없으면 null
 //   ChajagaPlain.offline(method, modes) → { label: "방문" · "우편" · "방문 · 우편" | null, only: 온라인 신청이 없는가 }
 //
@@ -265,6 +266,10 @@
     return { items: items, more: more, elsewhere: false };
   }
 
+  function papersIn(text) {
+    return /(?:제출|구비|신청|필요|첨부) ?서류\s*(?:\([^)]*\))?\s*[:：]|^[^가-힣]*(?:제출|구비) ?서류[^가-힣]*$/m.test(text || "");
+  }
+
   // 서류 사전에서 이름이 똑같은 것. 띄어쓰기 · 부수 · 괄호 속 설명은 보지 않는다. 비슷한 이름은 다른 서류일 수 있어 잇지 않는다
   function sameDocument(name, dictionary) {
     const bare = function (t) { return t.replace(/ ?각? ?\d ?(?:부|매|통|장)$/, "").replace(/\s+/g, ""); };
@@ -286,5 +291,5 @@
     return { label: label, only: !!label && (known ? modes.indexOf("OFFLINE") >= 0 && modes.indexOf("ONLINE") < 0 : true) && !ONLINE.test(method) };
   }
 
-  global.ChajagaPlain = { conditions: conditions, skippable: skippable, split: split, amounts: amounts, money: money, documents: documents, sameDocument: sameDocument, offline: offline };
+  global.ChajagaPlain = { conditions: conditions, skippable: skippable, split: split, amounts: amounts, money: money, documents: documents, papersIn: papersIn, sameDocument: sameDocument, offline: offline };
 })(typeof window === "undefined" ? globalThis : window);

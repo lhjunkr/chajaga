@@ -1,10 +1,16 @@
-// 신청 순서 화면이 원문에서 뽑아 쓰는 글. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-060 · D-063 · D-067
+// 신청 순서 화면이 원문에서 뽑아 쓰는 글. 화면(DOM) · 서버와 상관없는 계산만 둔다. 배경: docs/decisions.md D-060 · D-063 · D-067 · D-076
 //
 //   ChajagaApply.menuPath(method)  원문에 적힌 메뉴 경로 "복지로 로그인 > 서비스 신청 > …". 확실하지 않으면 null
 //   ChajagaApply.docSource(doc)    서류를 어디서 받는가 → { link: 링크 글 | null, line: 한 줄 | null }
 //   ChajagaApply.siteName(site)    화면에 부를 사이트 이름. 묶음 이름이면 null
 //   ChajagaApply.object(name)      이름 뒤에 을 · 를을 붙인다
 //   ChajagaApply.toSubmitted(state) '신청을 마쳤어요'를 눌렀을 때 차례로 옮길 상태. 옮길 수 없으면 []
+//   ChajagaApply.readable(text)    원문에 섞인 \r · &bull; 같은 기호만 고친 글
+//   ChajagaApply.split(method)     → { steps: [{ text, lines: 딸린 줄 | null }], after: 신청한 뒤 기관이 하는 일 | null, notes: 끝에 붙은 ※ 줄 | null }. 안전하게 나눌 수 없으면 null
+//   ChajagaApply.guide(method, route, visit) → { kind: "steps" · "whole"(원문 통째) · "none"(원문 없음), items, after, notes }
+//     items 신청 순서. 번호 하나에 행동 하나 { type, text, lines, hint: 로그인 방법, copy: 이름 복사가 필요한가 }
+//       type open 사이트 열기 · login · menu 원문의 메뉴 · search 사이트 공통 메뉴 안내 · method 원문의 한 단계 · whole 원문 전체 · unknown 방법을 모름
+//     visit 방문 · 우편으로만 신청하는가 → 사이트 안내를 붙이지 않는다
 //
 // 원문의 화살표는 메뉴보다 "신청 → 심사 → 지급" 같은 절차에 더 자주 쓰인다. 잘못 고르면 없는 메뉴를 찾게 하므로 애매하면 버린다.
 (function (global) {
@@ -108,5 +114,155 @@
     return { PREPARED: ["MOVED", "SUBMITTED"], MOVED: ["SUBMITTED"] }[state] || [];
   }
 
-  global.ChajagaApply = { menuPath: menuPath, docSource: docSource, siteName: siteName, object: object, toSubmitted: toSubmitted };
+  // ---- 신청 순서 ---------------------------------------------------------------
+
+  const ARROW = /\s*(?:-+>|→|⇒|➔|➡|➠|▶|＞|>)\s*/;
+  const CIRCLE = /[①-⑳➀-➓]/;
+  const NUMBERED = /^\s*(?:\(?(\d{1,2})[.)](?!\d)|([①-⑳➀-➓]))\s*/;
+  const NOTE = /^\s*[※*☞]/;
+  const DEPENDENT = /^(?:\s+\S|\s*[-–·•∙*※○ㅇ☞⇒])/;   // 앞 단계에 딸린 줄: 들여 썼거나 글머리표가 있다
+  const TITLE = /^[\s□■○ㅇ❍◦●▪\[<【]*(?:온라인|이용|신청|접수|참여|지원|운영)? ?(?:신청|접수)? ?(?:방법|절차|순서|경로)[\]>】]?\s*[:：]?\s*$/;
+  const LABEL = /^[\s□■○ㅇ❍◦●▪\-]*(?:(?:이용|신청|접수|참여) ?(?:방법|절차|순서|경로)\s*[:：]|\((?:이용|신청|접수|참여) ?(?:방법|절차|순서|경로)\)\s*[:：]?)\s*/;
+  // 순서가 아니라 항목 이름이거나("신청기간: …") 여러 방법 가운데 하나("방문신청 : …")
+  const TOPIC = /^\(?(?:신청|접수|모집|지원|제출|이용|구비)? ?(?:방법|기간|자격|대상|서류|기한|장소)\)?\s*(?:[:：]|$)|(?:관계없이|무료).*가능$|인정$/;
+  const CHOICE = /^(?:방문|전화|온라인|오프라인|인터넷|우편|이메일|자동|팩스) ?(?:신청|접수)\s*[:：]/;
+  // 신청한 뒤 기관이 하는 일
+  const OFFICE = /심사|심의|선정|선발|검토|(?<!복)지급(?! ?신청)|통보|발표|승인|결정|확정|평가|추첨|교부|정산|사후 ?관리|배정|검증|면접(?! ?(?:정장|증빙|준비|사진|수당|확인|용))|추진|수립|협약|공고$|공고\(|모집$|안내(?:$|\()|조사(?:$|\()|(?:신청자|대상자?|자격|요건|서류) ?(?:조건|요건|적합)? ?(?:여부)? ?확인(?!.*(?:제출|신청|누르기)$)|담당자가|^소속 대학에서|게시$|안내 문자$/;
+  // 신청하는 사람이 하는 일. 이 낱말이 없는 단계가 섞여 있으면 나누지 않는다
+  const MINE = /접속|로그인|가입|인증|신청|접수|제출|작성|선택|클릭|누르|검색|조회|확인|예약|예매|방문|등록|발급|다운로드|내려받|업로드|첨부|이동|전화|문의|응시|결제|계약|상담|수령|설치|준비|지참|입력|동의|납부|구매/;
+  const OTHERS = /(?:^|\n)\s*(?:\d[.)]|[①-⑳])?\s*(?:시 ?[·‧⋅･ㆍ]? ?군|시구군) (?:신청|청년)|\[(?:대학|기업|학생|청년|기관|사업주|시군|개인|단체)[^\]]*\]|(?:대학|기업|기관|사업주|시·?군|재단)(?:이|가|에서) (?:신청|추천)|\((?:제안기관|대학|기업|재단|시·?군|교육청)\)/;
+
+  function readable(text) {
+    return (text || "").replace(/\\+r|\r/g, "").replace(/\\+t|\t/g, " ").replace(/\\+(?=["'“”])/g, "").replace(/&(?:bull|middot);/g, "·").replace(/&(?:apos|#39);/g, "'").replace(/&quot;/g, "\"")
+      .replace(/&nbsp;|[\u200b\ufeff]/g, " ").replace(/&amp;/g, "&").split("\n").map(function (r) { return r.trimEnd(); }).join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
+  }
+
+  function balanced(text) {
+    let depth = 0;
+    for (const c of text) {
+      if ("([{「“".indexOf(c) >= 0) depth++;
+      else if (")]}」”".indexOf(c) >= 0 && --depth < 0) return false;
+    }
+    return depth === 0 && (text.match(/"/g) || []).length % 2 === 0;
+  }
+
+  function numberOf(mark) {
+    if (mark[1]) return Number(mark[1]);
+    const c = mark[2].charCodeAt(0);
+    return c >= 0x2780 ? c - 0x277f : c - 0x245f;
+  }
+
+  // 1. 2. 3. · ①②③. 1부터 하나씩 커지고, 그 앞에 다른 글이 없어야 한다
+  function byNumber(rows) {
+    const out = [];
+    for (const row of rows) {
+      const mark = NUMBERED.exec(row);
+      if (mark) {
+        if (numberOf(mark) !== out.length + 1) return null;
+        out.push({ text: row.slice(mark[0].length).trim(), lines: [] });
+      } else if (out.length > 0 && DEPENDENT.test(row)) out[out.length - 1].lines.push(row);
+      else return null;
+    }
+    return { all: out, notes: [] };
+  }
+
+  // A → B → C 한 줄. 다른 줄은 끝에 붙은 ※ 뿐이어야 한다
+  function byArrow(rows) {
+    const notes = [];
+    while (rows.length > 1 && NOTE.test(rows[rows.length - 1])) notes.unshift(rows.pop());
+    const joined = rows.reduce(function (a, r) {
+      const last = a[a.length - 1];
+      if (last !== undefined && (new RegExp(ARROW.source + "$").test(last) || new RegExp("^" + ARROW.source).test(r))) a[a.length - 1] = last + " " + r.trim();
+      else a.push(r);
+      return a;
+    }, []);
+    if (joined.length !== 1 || /</.test(joined[0])) return null;   // "<온라인>"의 꺾쇠는 화살표가 아니다
+    const parts = joined[0].replace(LABEL, "").replace(/^[\s□■○ㅇ❍◦●▪·\-]+/, "").split(new RegExp(ARROW.source));
+    return { all: parts.map(function (p) { return { text: p.trim(), lines: [] }; }), notes: notes };
+  }
+
+  function split(method) {
+    const rows = readable(method).split("\n").filter(function (r) { return r.trim(); });
+    if (rows.length > 1 && TITLE.test(rows[0])) rows.shift();
+    if (rows.length === 0) return null;
+    // 동그라미 번호는 줄 가운데에 있어도 번호다. "1."은 날짜일 수 있어 줄 앞에서만 읽는다
+    const lines = rows.flatMap(function (r) { return CIRCLE.test(r.trim()[0]) ? r.split(/\s*(?:->|→|⇒|▶)?\s*(?=[①-⑳➀-➓])/).filter(function (p) { return p.trim(); }) : [r]; });
+    const found = NUMBERED.test(lines[0]) ? byNumber(lines) : byArrow(rows.slice());
+    if (!found || found.all.length < 2) return null;
+    const all = found.all;
+    if (all.some(function (s) { return s.text.length < 2 || !balanced(s.text); }) || OTHERS.test(rows.join("\n"))) return null;
+    if (all.some(function (s) { return TOPIC.test(s.text); }) || all.filter(function (s) { return CHOICE.test(s.text); }).length > 1) return null;
+    let end = all.findIndex(function (s, i) {
+      return OFFICE.test(s.text) || (i > 0 && /^(?:서류 ?)?접수(?:$|\()/.test(s.text) && /신청|제출/.test(all[i - 1].text));
+    });
+    if (end < 0) end = all.length;
+    const mine = all.slice(0, end), rest = all.slice(end);
+    const clear = mine.length > 0 && mine.every(function (s) {
+      const label = /^([^:：(]{1,20})\s?[:：]/.exec(s.text);   // "안성시 : …"처럼 누가 하는지를 적은 글
+      return MINE.test(label ? label[1] : s.text);
+    });
+    if (!clear) return null;
+    return {
+      steps: mine.map(function (s) { return { text: s.text, lines: s.lines.join("\n") || null }; }),
+      after: rest.map(function (s) { return [s.text].concat(s.lines).join("\n"); }).join("\n") || null,
+      notes: found.notes.join("\n") || null
+    };
+  }
+
+  // 메뉴가 적힌 줄이 메뉴뿐인가. 그렇다면 그 줄을 뺀 나머지 글을, 뺐을 때 뜻이 달라질 수 있으면 null 을 준다(원문만 보인다)
+  function withoutMenu(text, path) {
+    const bare = function (t) { return tidy(t).replace(/\([^()]*\)/g, "").replace(/[^가-힣A-Za-z0-9]/g, ""); };
+    const rows = text.split("\n"), want = bare(path);
+    const at = rows.findIndex(function (r) { return chain(r) === path && [r, r.replace(/^[^:：]{1,25}[:：]/, "")].some(function (t) { return bare(t) === want; }); });
+    if (at < 0) return null;
+    const rest = rows.filter(function (r, i) { return i !== at && r.trim(); });
+    // 스스로 '온라인'이라고 밝힌 줄만 다른 글에서 떼어 낸다. 바로 아래에 ※ 가 있으면 그 줄에 딸린 말이다
+    const alone = /온라인|인터넷/.test(rows[at].split(/[:：)]/)[0]) && !NOTE.test(rows[at + 1] || "");
+    return alone || rest.every(function (r) { return NOTE.test(r); }) ? rest.join("\n") : null;
+  }
+
+  function guide(method, route, visit) {
+    const text = readable(method), site = route.site, path = menuPath(text), left = path ? withoutMenu(text, path) : null;
+    let found = split(text);
+    // "복지로 로그인 > 서비스 신청 > …"은 행동이 아니라 메뉴 이름이다
+    if (found && left === "" && !found.steps.some(function (s) { return /접속|검색|클릭|선택|작성|제출|응시/.test(s.text); })) found = null;
+    const nothing = route.modes.length === 1 && route.modes[0] === "NONE";   // 이용자가 신청하는 정책이 아니다
+    const online = !visit && !nothing;
+    const hint = online && site && /로그인/.test(site.loginHint || "") && !/로그인 없이/.test(site.loginHint) ? site.loginHint : null;
+    const open = online && route.url ? { type: "open" } : null;
+    const login = open && hint ? { type: "login", text: hint } : null;
+    const search = open && site && site.searchHint ? { type: "search", text: site.searchHint, copy: /사업명|공고명|이름으로/.test(site.searchHint) } : null;
+    const out = { kind: found ? "steps" : text ? "whole" : "none", items: [], after: null, notes: null };
+
+    if (found) {
+      const steps = found.steps.map(function (s) { return { type: "method", text: s.text, lines: s.lines }; });
+      const name = siteName(site);
+      const first = steps[0].text;
+      let ours = [open, login, !steps.some(function (s) { return /메뉴|검색|선택|클릭|조회|접속|→|>/.test(s.text); }) && search];
+      if (open && name && !steps[0].lines && first.replace(/\([^)]*\)|\s|홈페이지|누리집|사이트|에?접속/g, "") === name.replace(/\s/g, "") && steps.length > 1) steps.shift();   // "고용24 접속"
+      else if (steps.some(function (s) { return /접속/.test(s.text); })) ours[0] = null;
+      const own = steps.find(function (s) { return /로그인/.test(s.text); });
+      if (own || !ours[0] && login) {   // 로그인 방법은 원문의 로그인 · 접속 단계에 붙인다
+        if (login) (own || steps.find(function (s) { return /접속/.test(s.text); })).hint = hint;
+        ours[1] = null;
+      }
+      ours = ours.filter(Boolean);
+      let at = steps.findIndex(function (s) { return /접속|로그인|가입|온라인|인터넷|홈페이지|누리집|플랫폼|포털|시스템|검색|클릭/.test(s.text) || (name && s.text.indexOf(name) >= 0); });
+      if (at < 0) at = Math.max(0, steps.findIndex(function (s) { return /신청|접수|제출|작성/.test(s.text); }));
+      out.items = steps.slice(0, at).concat(ours, steps.slice(at));
+      out.after = found.after;
+      out.notes = found.notes;
+      return out;
+    }
+    if (open && left !== null) {
+      out.items = [open, login, { type: "menu", text: path }, left && { type: "whole", text: left }].filter(Boolean);
+      if (!left) out.kind = "steps";
+      return out;
+    }
+    out.items = [open, login, !path && search, text && { type: "whole", text: text }].filter(Boolean);
+    if (!text && !login && !search && !nothing) out.items.push({ type: "unknown", copy: true });
+    return out;
+  }
+
+  global.ChajagaApply = { menuPath: menuPath, readable: readable, split: split, guide: guide, docSource: docSource, siteName: siteName, object: object, toSubmitted: toSubmitted };
 })(typeof window === "undefined" ? globalThis : window);
