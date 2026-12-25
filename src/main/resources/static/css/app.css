@@ -137,6 +137,9 @@ button.link + button.link { margin-left: 16px; }
 /* 구글 버튼 가이드(밝은 테마): 바탕 #FFFFFF · 테두리 #747775 · 글자 #1F1F1F */
 .btn.google-start { gap: 10px; border: 1px solid #747775; border-radius: 12px; background: #fff; color: #1f1f1f; }
 .btn.google-start:active { background: #f2f2f2; }
+/* 애플 버튼: 검은 바탕에 애플이 준 그림 그대로. 높이 52px 은 다른 버튼과 같다 */
+.btn.apple-start { padding: 0; border-radius: 12px; background: #000; overflow: hidden; }
+.btn.apple-start img { display: block; max-width: 100%; height: auto; }
 .last-login { margin: 0 0 10px; color: var(--ink-soft); font-size: var(--t-sub); text-align: center; }
 
 /* 더보기 · 목록 줄 · 아래 창 */

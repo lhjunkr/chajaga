@@ -1,4 +1,4 @@
-// 로그인 회사의 버튼과, 이 기기에서 마지막에 쓴 로그인. 배경: docs/decisions.md D-085 · D-086 · D-087 · D-088
+// 로그인 회사의 버튼과, 이 기기에서 마지막에 쓴 로그인. 배경: docs/decisions.md D-085 · D-086 · D-087 · D-088 · D-089
 // 어느 회사를 켰는지는 서버가 정한다(GET /api/v1/me 의 loginProviders). 이 표에 없는 회사는 버튼을 보이지 않는다.
 (function (global) {
   "use strict";
@@ -7,7 +7,8 @@
   const ALL = {
     kakao: { name: "카카오", logo: function () { return global.Parts.kakao(); } },
     naver: { name: "네이버", logo: naver },
-    google: { name: "구글", logo: google, start: "Google로 계속하기" }
+    google: { name: "구글", logo: google, start: "Google로 계속하기" },
+    apple: { name: "애플", image: "/img/apple-continue.png", start: "Apple로 계속하기" }
   };
 
   // N 로고. 모양 · 색을 바꿀 수 없고 16px 이상, 글자보다 커야 한다: https://developers.naver.com/docs/login/bi/bi.md
@@ -42,9 +43,10 @@
     return svg;
   }
 
-  // 구글은 앱 안의 웹 화면에서 로그인하는 것을 막는다. 아이폰 앱에서는 앱이 여는 시스템 로그인 창(mobile/ios 의 LoginWindow)을 쓰고,
+  // 구글은 앱 안의 웹 화면에서 로그인하는 것을 막는다. 애플은 막는다는 말이 없지만, 그 창에서는 휴대폰에 등록된 애플 계정을 쓸 수 있다.
+  // 아이폰 앱에서는 두 회사 모두 앱이 여는 시스템 로그인 창(mobile/ios 의 LoginWindow)을 쓰고,
   // 그 창이 없는 옛 앱이면 버튼을 숨긴다
-  const APP_WINDOW = ["google"];
+  const APP_WINDOW = ["google", "apple"];
   function appWindow() {
     const handlers = global.webkit && global.webkit.messageHandlers;
     return (handlers && handlers.chajagaLogin) || null;
@@ -92,8 +94,11 @@
 
   // 시작 화면의 큰 버튼. onclick 은 돌아올 곳을 적은 뒤 go 를 부른다
   function startButton(id, onclick) {
-    return global.Parts.h("button", { type: "button", class: "btn " + id + "-start", onclick: function () { onclick(id); } },
-      ALL[id].logo(), ALL[id].start || ALL[id].name + "로 시작하기");
+    const one = ALL[id], h = global.Parts.h;
+    return h("button", { type: "button", class: "btn " + id + "-start", onclick: function () { onclick(id); } },
+      // 애플은 로고와 글자를 그린 그림을 준다. 애플이 정한 비율이라 따로 만들지 않는다: https://developer.apple.com/documentation/signinwithapplerestapi
+      one.image ? h("img", { src: one.image, alt: one.start, width: "200", height: "52" }) : one.logo(),
+      one.image ? null : one.start || one.name + "로 시작하기");
   }
 
   // 화면 위의 작은 버튼. 카카오만 켜져 있으면 바로 카카오로 가고, 그 밖에는 고르는 화면(/#login)을 연다. 바로 가면 true

@@ -66,6 +66,10 @@ tasks.named('test') {
 	systemProperty 'naver.login.client-secret', ''
 	systemProperty 'google.login.client-id', ''
 	systemProperty 'google.login.client-secret', ''
+	systemProperty 'apple.login.client-id', ''
+	systemProperty 'apple.login.team-id', ''
+	systemProperty 'apple.login.key-id', ''
+	systemProperty 'apple.login.private-key', ''
 	systemProperty 'login.token-key', ''
 	// 테스트는 실제 Resend 로 메일을 보내지 않는다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
 	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 형식은 ResendEmailSenderTest 가 가짜 서버로 확인한다.

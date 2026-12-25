@@ -3,9 +3,13 @@ package kr.hojun.policymatch.auth;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
@@ -53,7 +57,14 @@ final class FakeLoginServer implements AutoCloseable {
             new Oidc("naver", "https://nid.naver.com", "nid.naver.com/oauth2/authorize", "nid.naver.com/oauth2/token",
                     "nid.naver.com/oauth2/jwks", "nid.naver.com/oauth2/revoke"),
             new Oidc("google", "https://accounts.google.com", "accounts.google.com/o/oauth2/v2/auth", "oauth2.googleapis.com/token",
-                    "www.googleapis.com/oauth2/v3/certs", "oauth2.googleapis.com/revoke"));
+                    "www.googleapis.com/oauth2/v3/certs", "oauth2.googleapis.com/revoke"),
+            new Oidc("apple", "https://appleid.apple.com", "appleid.apple.com/auth/authorize", "appleid.apple.com/auth/token",
+                    "appleid.apple.com/auth/keys", "appleid.apple.com/auth/revoke"));
+
+    /** 시험할 때마다 새로 만드는 애플 비공개 키. 설정에 넣는 모양(한 줄)으로 준다. */
+    private static final ECKey APPLE = ec();
+    static final String APPLE_CLIENT_ID = "com.example.fake", APPLE_TEAM_ID = "FAKETEAM01", APPLE_KEY_ID = "FAKEKEY001";
+    static final String APPLE_P8 = p8(APPLE);
 
     record Unlink(String company, String authorization, Map<String, String> form) {}
 
@@ -123,9 +134,14 @@ final class FakeLoginServer implements AutoCloseable {
     /** 동의 화면. 사람이 누르는 대신 정해 둔 답으로 바로 돌려보낸다. */
     private void authorize(HttpExchange ex, String company) throws IOException {
         Map<String, String> q = form(ex.getRequestURI().getRawQuery());
+        // 애플은 범위를 하나라도 요청하면 form_post 만 받는다
+        if (company.equals("apple") && (q.containsKey("scope") || !"query".equals(q.get("response_mode")))) {
+            json(ex, 400, "{\"error\":\"invalid_request\"}");
+            return;
+        }
         String back = q.get("redirect_uri") + "?state=" + URLEncoder.encode(q.get("state"), StandardCharsets.UTF_8);
         if (answer == Answer.CANCEL) {
-            redirect(ex, back + "&error=access_denied&error_description=User+denied+access");
+            redirect(ex, company.equals("apple") ? back + "&error=user_cancelled_authorize" : back + "&error=access_denied&error_description=User+denied+access");
             return;
         }
         String code = UUID.randomUUID().toString();
@@ -139,7 +155,7 @@ final class FakeLoginServer implements AutoCloseable {
         Code code = codes.remove(f.getOrDefault("code", ""));
         boolean ok = answer != Answer.TOKEN_ERROR && code != null && code.company().equals(company)
                 && "authorization_code".equals(f.get("grant_type"))
-                && code.authorize().get("client_id").equals(f.get("client_id")) && !f.getOrDefault("client_secret", "").isEmpty()
+                && code.authorize().get("client_id").equals(f.get("client_id")) && secret(company, f.getOrDefault("client_secret", ""))
                 && code.authorize().get("redirect_uri").equals(f.get("redirect_uri")) && pkce(code.authorize(), f.get("code_verifier"));
         if (!ok) {
             json(ex, 400, "{\"error\":\"invalid_grant\"}");
@@ -161,10 +177,39 @@ final class FakeLoginServer implements AutoCloseable {
     private void unlink(HttpExchange ex, String company) throws IOException {
         unlinks.add(new Unlink(company, ex.getRequestHeaders().getFirst("Authorization"),
                 form(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8))));
+        Unlink last = unlinks.get(unlinks.size() - 1);
+        if (company.equals("apple") && !secret(company, last.form().getOrDefault("client_secret", ""))) {
+            json(ex, 400, "{\"error\":\"invalid_client\"}");
+            return;
+        }
         if (unlinkStatus == 200 && company.equals("google")) {
             agreed.clear();
         }
         json(ex, unlinkStatus, unlinkBody);
+    }
+
+    /** 애플의 비밀값: ES256 으로 서명한 증명서. 문서대로 kid · iss · sub · aud · 만료(6개월 이내)를 본다. */
+    private static boolean secret(String company, String value) {
+        if (!company.equals("apple")) {
+            return !value.isEmpty();
+        }
+        try {
+            SignedJWT jwt = SignedJWT.parse(value);
+            JWTClaimsSet c = jwt.getJWTClaimsSet();
+            Instant exp = c.getExpirationTime().toInstant();
+            return jwt.verify(new ECDSAVerifier(APPLE.toECPublicKey())) && APPLE_KEY_ID.equals(jwt.getHeader().getKeyID())
+                    && APPLE_TEAM_ID.equals(c.getIssuer()) && APPLE_CLIENT_ID.equals(c.getSubject())
+                    && List.of("https://appleid.apple.com").equals(c.getAudience())
+                    && exp.isAfter(Instant.now()) && exp.isBefore(Instant.now().plusSeconds(15777000));
+        } catch (java.text.ParseException | JOSEException | NullPointerException e) {
+            return false;
+        }
+    }
+
+    /** 애플이 보내는 알림. */
+    String notification(String audience, Object events, boolean ours) {
+        return sign(new JWTClaimsSet.Builder().issuer("https://appleid.apple.com").audience(audience).issueTime(new Date())
+                .jwtID(UUID.randomUUID().toString()).claim("events", events).build(), ours ? key : otherKey);
     }
 
     private static boolean pkce(Map<String, String> authorize, String verifier) {
@@ -191,11 +236,31 @@ final class FakeLoginServer implements AutoCloseable {
         if (answer != Answer.NO_MEMBER_NO) {
             claims.subject(memberNo);
         }
+        return sign(claims.build(), answer == Answer.WRONG_KEY ? otherKey : key);
+    }
+
+    /** 공개 키 목록에는 key 만 있다. 다른 키로 서명해도 이름(kid)은 같게 적는다. */
+    private String sign(JWTClaimsSet claims, RSAKey with) {
         try {
-            // 공개 키 목록에는 key 만 있다. 다른 키로 서명해도 이름(kid)은 같게 적는다
-            SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims.build());
-            jwt.sign(new RSASSASigner(answer == Answer.WRONG_KEY ? otherKey : key));
+            SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+            jwt.sign(new RSASSASigner(with));
             return jwt.serialize();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static ECKey ec() {
+        try {
+            return new ECKeyGenerator(Curve.P_256).generate();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String p8(ECKey key) {
+        try {
+            return Base64.getEncoder().encodeToString(key.toECPrivateKey().getEncoded());
         } catch (JOSEException e) {
             throw new IllegalStateException(e);
         }

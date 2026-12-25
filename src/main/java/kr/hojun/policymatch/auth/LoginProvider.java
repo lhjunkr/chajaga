@@ -39,6 +39,11 @@ public interface LoginProvider {
         return false;
     }
 
+    /** 로그인을 시작할 때 범위(scope)를 보내면 안 되는 회사인지. 이유는 AppleLogin 에 있다. */
+    default boolean asksNoScope() {
+        return false;
+    }
+
     /** 켜진 회사가 토큰을 맡겨야 하는데 암호화 키가 없으면 앱을 띄우지 않는다. */
     static void requireVault(LoginProvider provider, LoginTokenVault vault) {
         if (provider.enabled() && !vault.ready()) {

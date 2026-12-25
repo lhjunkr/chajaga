@@ -3,6 +3,7 @@ package kr.hojun.policymatch.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Set;
 import kr.hojun.policymatch.admin.AdminMembers;
 import kr.hojun.policymatch.admin.AdminToken;
 import kr.hojun.policymatch.admin.AdminTokenFilter;
@@ -22,6 +23,8 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -53,7 +56,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086 · D-088
+ * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086 · D-088 · D-089
  */
 @Configuration
 public class SecurityConfig {
@@ -66,10 +69,14 @@ public class SecurityConfig {
             "/api/v1/usage/tab",                 // 탭 클릭 지표(공개)
             "/api/v1/usage/journey",             // 여정 단계 지표(공개)
             "/api/v1/login/app",                 // 아이폰 앱의 로그인 마치기: 쿠키가 아니라 한 번만 쓰는 값이 열쇠다. JSON 만 받는다(AppLoginController)
+            AppleNotificationController.PATH,    // 애플이 보내는 알림: 쿠키가 아니라 애플의 서명으로 확인한다
             "/api/v1/subscriptions",             // 알림 구독 신청(공개, IP 요청 제한 · 확인 메일)
             "/api/v1/subscriptions/confirm",     // 구독 확인: 쿠키가 아니라 메일 속 토큰이 열쇠다. 위조 요청은 토큰을 모른다
             "/api/v1/subscriptions/unsubscribe"  // 수신거부: 메일 앱 서버가 쿠키 없이 POST 한다(RFC 8058). 열쇠는 쿼리의 토큰
     };
+
+    /** 이용자가 취소했을 때 회사가 보내는 이름. 뒤의 것은 애플이 쓴다. */
+    private static final Set<String> CANCELLED = Set.of(OAuth2ErrorCodes.ACCESS_DENIED, "user_cancelled_authorize");
 
     /** ADMIN 역할만 여는 경로: 관리 API 와 관리자 화면(static/admin.html). */
     static final String ADMIN_API = "/api/v1/admin/**";
@@ -130,7 +137,8 @@ public class SecurityConfig {
 
         if (!providers.enabled().isEmpty()) {
             var registrations = new InMemoryClientRegistrationRepository(providers.enabled().stream().map(LoginProvider::registration).toList());
-            var requests = new AppLoginRequests(registrations);
+            var requests = new AppLoginRequests(registrations, providers);
+            var tokens = new RestClientAuthorizationCodeTokenResponseClient();
             http
                     .addFilterBefore(new LoginRateLimitFilter(loginLimiter, providers.enabledIds()), OAuth2AuthorizationRequestRedirectFilter.class)
                     .oauth2Login(oauth -> oauth
@@ -138,6 +146,9 @@ public class SecurityConfig {
                             .loginPage("/")
                             .clientRegistrationRepository(registrations)
                             .authorizationEndpoint(start -> start.authorizationRequestResolver(requests).authorizationRequestRepository(requests))
+                            // 토큰을 받을 때마다 비밀값을 새로 받아 쓴다. 애플의 비밀값은 5분이면 만료된다(AppleLogin)
+                            .tokenEndpoint(token -> token.accessTokenResponseClient(from -> tokens.getTokenResponse(new OAuth2AuthorizationCodeGrantRequest(
+                                    providers.require(from.getClientRegistration().getRegistrationId()).registration(), from.getAuthorizationExchange()))))
                             // 설정으로 주면 스프링이 마지막에 기본값으로 덮어쓴다. 만들어진 필터에 직접 넣는다
                             .withObjectPostProcessor(AppLoginRequests.keepOutOfLoginWindow())
                             .authorizedClientRepository(new LoginTokenRepository(providers))
@@ -151,13 +162,13 @@ public class SecurityConfig {
     }
 
     /**
-     * 로그인하지 못하고 돌아왔을 때 → 첫 화면에서 이유를 알린다. 이용자가 동의 화면에서 취소한 것(access_denied)과 그 밖의 실패만 나눈다.
+     * 로그인하지 못하고 돌아왔을 때 → 첫 화면에서 이유를 알린다. 이용자가 동의 화면에서 취소한 것(CANCELLED)과 그 밖의 실패만 나눈다.
      * 주소에는 정해진 두 낱말만 넣고, 실패 사유를 세션에 적지 않아 세션을 새로 만들지 않는다.
      */
     private static void loginFailed(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
             throws IOException {
         boolean cancelled = e instanceof OAuth2AuthenticationException o
-                && OAuth2ErrorCodes.ACCESS_DENIED.equals(o.getError().getErrorCode());
+                && CANCELLED.contains(o.getError().getErrorCode());
         String to = AppLoginRequests.challenge(request) == null ? "/" : AppLogin.RETURN_TO;
         response.sendRedirect(to + (cancelled ? "?login=cancel" : "?login=error"));
     }

@@ -29,7 +29,7 @@ public final class FakeLoginApp {
         FakeLoginServer company = new FakeLoginServer();
         company.memberNo = "9000000299";
         company.answer = FakeLoginServer.Answer.valueOf(System.getProperty("fake.answer", "AGREE"));
-        String logins = System.getProperty("fake.logins", "kakao,naver,google");
+        String logins = System.getProperty("fake.logins", "kakao,naver,google,apple");
 
         SpringApplication app = new SpringApplication(PolicyMatchApplication.class);
         app.addInitializers(context -> {
@@ -53,6 +53,11 @@ public final class FakeLoginApp {
             s.put(id + ".login.client-id", key);
             s.put(id + ".login.client-secret", key);
         }
+        boolean apple = java.util.List.of(logins.split(",")).contains("apple");
+        s.put("apple.login.client-id", apple ? FakeLoginServer.APPLE_CLIENT_ID : "");
+        s.put("apple.login.team-id", apple ? FakeLoginServer.APPLE_TEAM_ID : "");
+        s.put("apple.login.key-id", apple ? FakeLoginServer.APPLE_KEY_ID : "");
+        s.put("apple.login.private-key", apple ? FakeLoginServer.APPLE_P8 : "");
         return s;
     }
 
