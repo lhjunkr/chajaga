@@ -61,6 +61,10 @@ tasks.named('test') {
 	// 탈퇴 테스트가 실제 카카오 '연결 끊기'를 부르지 않게 어드민 키를 비운다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
 	// 요청 형식은 KakaoUnlinkClientTest 가 가짜 서버로 확인한다.
 	systemProperty 'kakao.login.admin-key', ''
+	// 다른 회사의 로그인은 끈 상태가 기본이다. 로컬 .env 에 진짜 키가 있어도 쓰지 않는다. 켠 상태는 LoginFlowTest 가 가짜 키로 시험한다.
+	systemProperty 'naver.login.client-id', ''
+	systemProperty 'naver.login.client-secret', ''
+	systemProperty 'login.token-key', ''
 	// 테스트는 실제 Resend 로 메일을 보내지 않는다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
 	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 형식은 ResendEmailSenderTest 가 가짜 서버로 확인한다.
 	systemProperty 'mail.resend.api-key', ''
@@ -97,5 +101,19 @@ tasks.register('guidePilot', JavaExec) {
 	}
 	if (project.hasProperty('out')) {
 		systemProperty 'pilot.out', project.property('out')
+	}
+}
+
+// 가짜 로그인 회사를 붙여 앱을 띄운다(http://localhost:8091). 쓰는 법은 FakeLoginApp 의 설명. 테스트 소스라 운영 jar 에 들어가지 않는다.
+tasks.register('fakeLogin', JavaExec) {
+	group = 'verification'
+	description = '가짜 로그인 회사로 앱 띄우기'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'kr.hojun.policymatch.auth.FakeLoginApp'
+	workingDir = projectDir
+	['logins', 'answer'].each { name ->
+		if (project.hasProperty(name)) {
+			systemProperty "fake.$name", project.property(name)
+		}
 	}
 }

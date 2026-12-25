@@ -33,7 +33,7 @@ class MemberOnlyUserServiceTest {
             return ClientRegistration.withClientRegistration(KAKAO.registration()).registrationId("other").build();
         }
         @Override public String memberNo(Map<String, Object> userInfo) { return String.valueOf(userInfo.get("id")); }
-        @Override public boolean disconnect(String memberNo) { return false; }
+        @Override public boolean disconnect(String memberNo, String token) { return false; }
     };
 
     private static OAuth2User load(LoginProvider provider, AdminMembers admins, Map<String, Object> attributes, String nameKey) {

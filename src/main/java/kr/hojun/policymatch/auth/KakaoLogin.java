@@ -85,7 +85,7 @@ public class KakaoLogin implements LoginProvider {
     }
 
     @Override
-    public boolean disconnect(String memberNo) {
+    public boolean disconnect(String memberNo, String token) {
         return unlink.unlink(memberNo);
     }
 }

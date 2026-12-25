@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
  * 로그인 회사 하나. 회사마다 다른 것(주소 · 키 · 회원번호의 모양 · 연결 끊기)만 여기에 적고, 나머지는 모든 회사가 함께 쓴다.
  * 구현을 빈으로 만들면 LoginProviders 가 모은다. 화면에 보이는 순서는 {@code @Order}.
  *
- * 배경: docs/decisions.md D-085
+ * 배경: docs/decisions.md D-085 · D-086
  */
 public interface LoginProvider {
 
@@ -29,9 +29,22 @@ public interface LoginProvider {
     /**
      * 탈퇴한 회원과 우리 앱의 연결을 그 회사에서 끊는다. 우리 쪽 정보를 지운 다음에 부른다.
      *
-     * @return 끊었으면 true, 설정이 없어 부르지 못했으면 false. 회사가 거절하거나 응답이 없으면 예외
+     * @param token keepsToken 인 회사의 갱신 토큰. 맡겨 둔 것이 없으면 null
+     * @return 끊었으면 true, 설정이나 토큰이 없어 부르지 못했으면 false. 회사가 거절하거나 응답이 없으면 예외
      */
-    boolean disconnect(String memberNo);
+    boolean disconnect(String memberNo, String token);
+
+    /** 연결을 끊는 데 이용자의 토큰이 필요한 회사인지. true 면 로그인할 때 갱신 토큰을 암호화해 맡긴다(LoginTokenVault). */
+    default boolean keepsToken() {
+        return false;
+    }
+
+    /** 켜진 회사가 토큰을 맡겨야 하는데 암호화 키가 없으면 앱을 띄우지 않는다. */
+    static void requireVault(LoginProvider provider, LoginTokenVault vault) {
+        if (provider.enabled() && !vault.ready()) {
+            throw new IllegalStateException(provider.label() + " 로그인 설정이 반쪽입니다. 비어 있는 설정: LOGIN_TOKEN_KEY");
+        }
+    }
 
     /**
      * 키가 모두 있으면 true, 모두 비어 있으면 false. 일부만 있으면 설정 실수이므로 앱을 띄우지 않는다(D-020).

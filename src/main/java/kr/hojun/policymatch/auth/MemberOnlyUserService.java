@@ -47,26 +47,29 @@ public class MemberOnlyUserService implements OAuth2UserService<OAuth2UserReques
 
     @Override
     public OAuth2User loadUser(OAuth2UserRequest request) throws OAuth2AuthenticationException {
-        String id = request.getClientRegistration().getRegistrationId();
-        LoginProvider provider = providers.find(id).orElseThrow(() -> new IllegalStateException("모르는 로그인 회사: " + id));
+        LoginProvider provider = providers.require(request.getClientRegistration().getRegistrationId());
         Map<String, Object> userInfo;
         try {
             userInfo = delegate.loadUser(request).getAttributes();
         } catch (IllegalArgumentException e) {
             userInfo = Map.of();   // 기본 구현은 회원번호 자리가 비어 있으면 이 예외를 던진다. 500 대신 로그인 실패로 끝낸다
         }
-        return onlyMemberNo(provider, userInfo, admins);
+        String memberNo = memberNo(provider, userInfo);
+        return new DefaultOAuth2User(roles(provider, memberNo, admins), Map.<String, Object>of(MEMBER_NO, memberNo), MEMBER_NO);
     }
 
-    static OAuth2User onlyMemberNo(LoginProvider provider, Map<String, Object> userInfo, AdminMembers admins) {
+    static String memberNo(LoginProvider provider, Map<String, Object> userInfo) {
         String memberNo = provider.memberNo(userInfo);
         if (memberNo.isEmpty()) {
             throw new OAuth2AuthenticationException(new OAuth2Error("invalid_user_info_response",
                     provider.label() + " 사용자 정보에 회원번호가 없습니다.", null));
         }
-        List<SimpleGrantedAuthority> roles = admins.contains(provider.id(), memberNo)
+        return memberNo;
+    }
+
+    static List<SimpleGrantedAuthority> roles(LoginProvider provider, String memberNo, AdminMembers admins) {
+        return admins.contains(provider.id(), memberNo)
                 ? List.of(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_ADMIN"))
                 : List.of(new SimpleGrantedAuthority("ROLE_USER"));
-        return new DefaultOAuth2User(roles, Map.<String, Object>of(MEMBER_NO, memberNo), MEMBER_NO);
     }
 }

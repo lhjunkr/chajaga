@@ -232,6 +232,7 @@ ORDER BY p.view_count DESC, p.id
 | V23 | `policy_card` (정책 카드) | D-054 |
 | V24 | `question_run` · `policy_question_set` · `policy_question` · `policy_question_direct` (자격 질문) · `median_income` (기준 중위소득) · `screen:question` 스위치 | D-055 |
 | V25 | `member.provider_user_id` · `SPRING_SESSION.PRINCIPAL_NAME` — 대소문자를 구분하고 255자까지(값은 그대로) | D-085 |
+| V26 | `member_login_token` (탈퇴할 때 연결을 끊는 데 쓸 토큰, 암호화) | D-086 |
 
 ## 변경안 (D-029) — 새 데이터원 4개
 

@@ -25,6 +25,7 @@ class LoginMemberTest {
     @Autowired MemberStore members;
     @Autowired JdbcTemplate jdbc;
     @Autowired LoginKeeper keeper;
+    @Autowired LoginTokenVault vault;
 
     private int login(String... roles) throws Exception {
         List<SimpleGrantedAuthority> authorities = List.of(roles).stream().map(SimpleGrantedAuthority::new).toList();
@@ -33,7 +34,7 @@ class LoginMemberTest {
         MockHttpSession session = new MockHttpSession();
         request.setSession(session);
         MockHttpServletResponse response = new MockHttpServletResponse();
-        new LoginSuccessHandler(keeper, members)
+        new LoginSuccessHandler(keeper, members, vault)
                 .onAuthenticationSuccess(request, response, new OAuth2AuthenticationToken(user, user.getAuthorities(), "kakao"));
         assertEquals("/", response.getRedirectedUrl());
         return session.getMaxInactiveInterval();

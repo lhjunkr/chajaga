@@ -1,5 +1,14 @@
 package kr.hojun.policymatch.auth;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -10,7 +19,9 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -28,11 +39,22 @@ import java.util.concurrent.Executors;
 final class FakeLoginServer implements AutoCloseable {
 
     /** 다음 로그인에서 회사가 어떻게 답하는가. */
-    enum Answer { AGREE, CANCEL, TOKEN_ERROR, USER_INFO_ERROR, NO_MEMBER_NO }
+    enum Answer {
+        AGREE, CANCEL, TOKEN_ERROR, USER_INFO_ERROR, NO_MEMBER_NO,
+        /** id_token 이 잘못된 경우: 다른 키로 서명 · 다른 앱에 준 것 · 다른 곳이 만든 것 · 다른 로그인의 것(nonce) · 만료 */
+        WRONG_KEY, WRONG_APP, WRONG_ISSUER, WRONG_NONCE, EXPIRED
+    }
 
-    record Unlink(String host, String authorization, Map<String, String> form) {}
+    /** OpenID Connect 로 로그인하는 회사. 주소는 https:// 뒤의 경로만 적는다. */
+    private record Oidc(String name, String issuer, String authorize, String token, String keys, String revoke) {}
 
-    private record Code(String host, Map<String, String> authorize) {}
+    private static final List<Oidc> OIDC = List.of(
+            new Oidc("naver", "https://nid.naver.com", "nid.naver.com/oauth2/authorize", "nid.naver.com/oauth2/token",
+                    "nid.naver.com/oauth2/jwks", "nid.naver.com/oauth2/revoke"));
+
+    record Unlink(String company, String authorization, Map<String, String> form) {}
+
+    private record Code(String company, Map<String, String> authorize) {}
 
     final List<Unlink> unlinks = new CopyOnWriteArrayList<>();
     volatile Answer answer = Answer.AGREE;
@@ -41,6 +63,7 @@ final class FakeLoginServer implements AutoCloseable {
 
     private final Map<String, Code> codes = new ConcurrentHashMap<>();
     private final Map<String, String> tokens = new ConcurrentHashMap<>();
+    private final RSAKey key = rsa(), otherKey = rsa();
     private final HttpServer server;
 
     FakeLoginServer() {
@@ -50,12 +73,18 @@ final class FakeLoginServer implements AutoCloseable {
             throw new UncheckedIOException(e);
         }
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.createContext("/kauth.kakao.com/oauth/authorize", this::authorize);
-        server.createContext("/kauth.kakao.com/oauth/token", this::token);
-        server.createContext("/kapi.kakao.com/v2/user/me", ex -> userInfo(ex, "kauth.kakao.com", answer == Answer.NO_MEMBER_NO
+        server.createContext("/kauth.kakao.com/oauth/authorize", ex -> authorize(ex, "kakao"));
+        server.createContext("/kauth.kakao.com/oauth/token", ex -> token(ex, "kakao", null));
+        server.createContext("/kapi.kakao.com/v2/user/me", ex -> userInfo(ex, "kakao", answer == Answer.NO_MEMBER_NO
                 ? "{\"connected_at\":\"2026-12-25T00:00:00Z\"}"
                 : "{\"id\":" + memberNo + ",\"properties\":{\"nickname\":\"홍길동\"},\"kakao_account\":{\"email\":\"someone@example.com\"}}"));
-        server.createContext("/kapi.kakao.com/v1/user/unlink", this::unlink);
+        server.createContext("/kapi.kakao.com/v1/user/unlink", ex -> unlink(ex, "kakao"));
+        for (Oidc c : OIDC) {
+            server.createContext("/" + c.authorize(), ex -> authorize(ex, c.name()));
+            server.createContext("/" + c.token(), ex -> token(ex, c.name(), c));
+            server.createContext("/" + c.keys(), ex -> json(ex, 200, new JWKSet(key.toPublicJWK()).toString()));
+            server.createContext("/" + c.revoke(), ex -> unlink(ex, c.name()));
+        }
         server.start();
     }
 
@@ -84,7 +113,7 @@ final class FakeLoginServer implements AutoCloseable {
     }
 
     /** 동의 화면. 사람이 누르는 대신 정해 둔 답으로 바로 돌려보낸다. */
-    private void authorize(HttpExchange ex) throws IOException {
+    private void authorize(HttpExchange ex, String company) throws IOException {
         Map<String, String> q = form(ex.getRequestURI().getRawQuery());
         String back = q.get("redirect_uri") + "?state=" + URLEncoder.encode(q.get("state"), StandardCharsets.UTF_8);
         if (answer == Answer.CANCEL) {
@@ -92,15 +121,15 @@ final class FakeLoginServer implements AutoCloseable {
             return;
         }
         String code = UUID.randomUUID().toString();
-        codes.put(code, new Code(host(ex), q));
+        codes.put(code, new Code(company, q));
         redirect(ex, back + "&code=" + code);
     }
 
     /** 코드는 한 번만 받는다. 시작할 때와 앱 · 돌아갈 주소 · PKCE 가 다르면 거절한다. */
-    private void token(HttpExchange ex) throws IOException {
+    private void token(HttpExchange ex, String company, Oidc oidc) throws IOException {
         Map<String, String> f = form(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
         Code code = codes.remove(f.getOrDefault("code", ""));
-        boolean ok = answer != Answer.TOKEN_ERROR && code != null && code.host().equals(host(ex))
+        boolean ok = answer != Answer.TOKEN_ERROR && code != null && code.company().equals(company)
                 && "authorization_code".equals(f.get("grant_type"))
                 && code.authorize().get("client_id").equals(f.get("client_id")) && !f.getOrDefault("client_secret", "").isEmpty()
                 && code.authorize().get("redirect_uri").equals(f.get("redirect_uri")) && pkce(code.authorize(), f.get("code_verifier"));
@@ -109,19 +138,19 @@ final class FakeLoginServer implements AutoCloseable {
             return;
         }
         String access = "fake-access-" + UUID.randomUUID();
-        tokens.put(access, host(ex));
+        tokens.put(access, company);
         json(ex, 200, "{\"access_token\":\"" + access + "\",\"refresh_token\":\"fake-refresh-" + UUID.randomUUID()
-                + "\",\"token_type\":\"bearer\",\"expires_in\":3600}");
+                + "\",\"token_type\":\"bearer\",\"expires_in\":\"3600\"" + (oidc == null ? "" : ",\"id_token\":\"" + idToken(oidc, code.authorize()) + "\"") + "}");
     }
 
-    private void userInfo(HttpExchange ex, String host, String body) throws IOException {
+    private void userInfo(HttpExchange ex, String company, String body) throws IOException {
         String bearer = String.valueOf(ex.getRequestHeaders().getFirst("Authorization")).replaceFirst("^Bearer ", "");
-        boolean ok = answer != Answer.USER_INFO_ERROR && host.equals(tokens.get(bearer));
+        boolean ok = answer != Answer.USER_INFO_ERROR && company.equals(tokens.get(bearer));
         json(ex, ok ? 200 : 401, ok ? body : "{\"code\":-401}");
     }
 
-    private void unlink(HttpExchange ex) throws IOException {
-        unlinks.add(new Unlink(host(ex), ex.getRequestHeaders().getFirst("Authorization"),
+    private void unlink(HttpExchange ex, String company) throws IOException {
+        unlinks.add(new Unlink(company, ex.getRequestHeaders().getFirst("Authorization"),
                 form(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8))));
         json(ex, unlinkStatus, "{}");
     }
@@ -139,8 +168,33 @@ final class FakeLoginServer implements AutoCloseable {
         }
     }
 
-    private static String host(HttpExchange ex) {
-        return ex.getRequestURI().getPath().split("/")[1];
+    private String idToken(Oidc oidc, Map<String, String> authorize) {
+        Instant now = answer == Answer.EXPIRED ? Instant.now().minusSeconds(7200) : Instant.now();
+        JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
+                .issuer(answer == Answer.WRONG_ISSUER ? "https://evil.example.com" : oidc.issuer())
+                .audience(answer == Answer.WRONG_APP ? "someone-elses-app" : authorize.get("client_id"))
+                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(1800)))
+                .claim("nonce", answer == Answer.WRONG_NONCE ? "other" : authorize.get("nonce"))
+                .claim("email", "someone@example.com").claim("name", "홍길동");
+        if (answer != Answer.NO_MEMBER_NO) {
+            claims.subject(memberNo);
+        }
+        try {
+            // 공개 키 목록에는 key 만 있다. 다른 키로 서명해도 이름(kid)은 같게 적는다
+            SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims.build());
+            jwt.sign(new RSASSASigner(answer == Answer.WRONG_KEY ? otherKey : key));
+            return jwt.serialize();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static RSAKey rsa() {
+        try {
+            return new RSAKeyGenerator(2048).keyID("fake-key").generate();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static Map<String, String> form(String raw) {
