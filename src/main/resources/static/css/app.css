@@ -131,6 +131,7 @@ button.link + button.link { margin-left: 16px; }
 /* 카카오 디자인 가이드: 바탕 #FEE500 · 글자 #000 85% · 모서리 12px */
 .btn.kakao-start { gap: 8px; border-radius: 12px; background: #fee500; color: rgba(0, 0, 0, .85); }
 .btn.kakao-start:active { background: #f2da00; }
+.last-login { margin: 0 0 10px; color: var(--ink-soft); font-size: var(--t-sub); text-align: center; }
 
 /* 더보기 · 목록 줄 · 아래 창 */
 .more { position: relative; }

@@ -47,13 +47,13 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *    관리 API 는 X-Admin-Token 헤더를 단 요청만 예외다(ADMIN_TOKEN_REQUEST). 관리자 화면은 세션 쿠키로 들어오므로 토큰을 싣는다.
  * 2. 인가: 로그인이 필요한 API 는 /api/v1/me/** 아래에만 둔다. 비로그인은 로그인 화면으로 보내지 않고 401 을 준다(화면 fetch 가 처리).
  *    관리 API(/api/v1/admin/**)와 관리자 화면(/admin.html)은 ADMIN 역할만 연다. 비로그인은 401, 로그인한 일반 회원은 403.
- *    ADMIN 은 두 길로 얻는다: 카카오 회원번호가 관리자 목록에 있음(KakaoOAuth2UserService) · X-Admin-Token(AdminTokenFilter).
+ *    ADMIN 은 두 길로 얻는다: 카카오로 로그인했고 회원번호가 관리자 목록에 있음(MemberOnlyUserService) · X-Admin-Token(AdminTokenFilter).
  *    나머지는 모두 공개다. 로그인은 선택 기능이라, 전체를 막고 공개 경로를 나열하면 빠뜨린 경로가 깨진다.
- * 3. 카카오 로그인: 키가 있을 때만 켠다(KakaoLogin). 로그인 시작은 IP 당 1분에 10번까지(LoginRateLimitFilter).
+ * 3. 로그인: 키가 있는 회사만 켠다(LoginProviders). 로그인 시작은 IP 당 1분에 10번까지(LoginRateLimitFilter).
  *
  * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084
+ * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085
  */
 @Configuration
 public class SecurityConfig {
@@ -90,7 +90,7 @@ public class SecurityConfig {
             new RequestHeaderRequestMatcher(AdminTokenFilter.HEADER));
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoLogin kakao, LoginKeeper keeper, LoginRateLimiter loginLimiter,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, LoginProviders providers, LoginKeeper keeper, LoginRateLimiter loginLimiter,
                                             MemberStore members, AdminToken adminToken, AdminMembers adminMembers)
             throws Exception {
         http
@@ -120,21 +120,22 @@ public class SecurityConfig {
                 // 나머지 보안 헤더(nosniff · X-Frame-Options 등)는 Caddy 가 같은 값으로 덮어쓰므로 그대로 둔다.
                 .headers(h -> h.cacheControl(HeadersConfigurer.CacheControlConfig::disable))
                 // POST /logout + CSRF 토큰 → 세션 · 쿠키 삭제 → 204. 화면은 새로고침 없이 버튼만 바꾼다.
-                // 카카오 계정에서까지 로그아웃시키지는 않는다(이 서비스에서만 로그아웃).
+                // 로그인 회사의 계정에서까지 로그아웃시키지는 않는다(이 서비스에서만 로그아웃).
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
                         .deleteCookies("JSESSIONID"));
 
-        if (kakao.enabled()) {
+        if (!providers.enabled().isEmpty()) {
             http
-                    .addFilterBefore(new LoginRateLimitFilter(loginLimiter), OAuth2AuthorizationRequestRedirectFilter.class)
+                    .addFilterBefore(new LoginRateLimitFilter(loginLimiter, providers.enabledIds()), OAuth2AuthorizationRequestRedirectFilter.class)
                     .oauth2Login(oauth -> oauth
                             // 스프링 기본 로그인 화면(/login)은 쓰지 않는다. 로그인 버튼은 첫 화면에 있다
                             .loginPage("/")
-                            .clientRegistrationRepository(new InMemoryClientRegistrationRepository(kakao.registration()))
+                            .clientRegistrationRepository(new InMemoryClientRegistrationRepository(
+                                    providers.enabled().stream().map(LoginProvider::registration).toList()))
                             .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
-                            .userInfoEndpoint(user -> user.userService(new KakaoOAuth2UserService(adminMembers)))
+                            .userInfoEndpoint(user -> user.userService(new MemberOnlyUserService(providers, adminMembers)))
                             .successHandler(new LoginSuccessHandler(keeper, members))
                             .failureHandler(SecurityConfig::loginFailed));
         }
@@ -153,14 +154,14 @@ public class SecurityConfig {
     }
 
     /**
-     * ADMIN 역할이 있고, 카카오 로그인이면 지금도 관리자 목록에 있어야 한다.
+     * ADMIN 역할이 있고, 로그인한 사람이면 카카오 회원이면서 지금도 관리자 목록에 있어야 한다.
      * 역할은 로그인할 때 세션에 적히고 세션은 재시작 뒤에도 남으므로, 역할만 보면 목록에서 뺀 사람이 계속 관리자다.
      */
     static AuthorizationManager<RequestAuthorizationContext> admin(AdminMembers members) {
         return AuthorizationManagers.allOf(
                 AuthorityAuthorizationManager.hasRole("ADMIN"),
                 (authentication, context) -> new AuthorizationDecision(
-                        !(authentication.get() instanceof OAuth2AuthenticationToken token) || members.contains(token.getName())));
+                        !(authentication.get() instanceof OAuth2AuthenticationToken token) || members.contains(token.getAuthorizedClientRegistrationId(), token.getName())));
     }
 
     /**

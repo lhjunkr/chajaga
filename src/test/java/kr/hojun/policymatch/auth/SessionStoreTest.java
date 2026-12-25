@@ -52,21 +52,21 @@ class SessionStoreTest {
     @AfterEach
     void cleanUp() {
         for (String no : List.of(USER, ADMIN, FORMER_ADMIN)) {
-            sessions.deleteAll(no);
+            sessions.deleteAll("kakao", no);
             members.find("kakao", no).ifPresent(members::delete);
         }
     }
 
     private String login(String no, String... roles) {
-        return login(repository, no, roles);
+        return login(repository, "kakao", no, roles);
     }
 
-    private static <S extends Session> String login(FindByIndexNameSessionRepository<S> repository, String no, String... roles) {
+    private static <S extends Session> String login(FindByIndexNameSessionRepository<S> repository, String provider, String no, String... roles) {
         List<SimpleGrantedAuthority> authorities = List.of(roles).stream().map(SimpleGrantedAuthority::new).toList();
         S session = repository.createSession();
         session.setMaxInactiveInterval(Duration.ofHours(1));
         session.setAttribute(CONTEXT, new SecurityContextImpl(new OAuth2AuthenticationToken(
-                new DefaultOAuth2User(authorities, Map.of("id", no), "id"), authorities, "kakao")));
+                new DefaultOAuth2User(authorities, Map.of("id", no), "id"), authorities, provider)));
         repository.save(session);
         return session.getId();
     }
@@ -92,13 +92,26 @@ class SessionStoreTest {
         String laptop = login(USER, "ROLE_USER");
         String other = login(ADMIN, "ROLE_USER");
 
-        assertEquals(2, sessions.deleteAll(USER));
+        assertEquals(2, sessions.deleteAll("kakao", USER));
 
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME = ?", Integer.class, USER));
         for (String id : List.of(phone, laptop)) {
             assertTrue(get("/api/v1/me", id).body().contains("\"loggedIn\":false"));
         }
         assertNotNull(repository.findById(other), "다른 회원의 세션은 그대로다");
+    }
+
+    @Test
+    void 탈퇴해도_다른_회사로_로그인한_같은_번호의_세션은_그대로다() throws Exception {
+        String kakao = login(USER, "ROLE_USER");
+        String naver = login(repository, "naver", USER, "ROLE_USER");
+        try {
+            assertEquals(1, sessions.deleteAll("kakao", USER));
+            assertNull(repository.findById(kakao));
+            assertTrue(get("/api/v1/me", naver).body().contains("\"provider\":\"naver\""));
+        } finally {
+            assertEquals(1, sessions.deleteAll("naver", USER));
+        }
     }
 
     @Test

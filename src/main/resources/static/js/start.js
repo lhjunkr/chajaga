@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084 · D-085
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          처음 화면. 저장한 내 정보가 있으면 필요한 도움부터. 로그인도 둘러보기도 고른 적이 없으면 시작 화면
@@ -32,6 +32,7 @@
   const logo = document.getElementById("logo");
   const Conditions = window.ChajagaConditions;
   const My = window.ChajagaMy;
+  const Logins = window.ChajagaLogins;
 
   const PURPOSES = [["housing", "집 · 월세"], ["welfare", "생활비 · 돈 모으기"], ["jobs", "일자리"], ["education", "배우기"]];
   const SOURCES = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "클린아이 잡플러스" };
@@ -68,14 +69,14 @@
     return;
   }
 
-  let session = null;          // 로그인했을 때 { csrfHeader, csrfToken }
+  let session = null;          // 로그인했을 때 { provider, csrfHeader, csrfToken }
   let profile = null;          // 서버에 저장한 내 정보
   let profileKnown = false;    // 서버에 저장한 것이 있는지 확인했는가. 모르면 묻지 않는다
   let tabOnly = false;         // 브라우저에 저장하지 못해 이 탭에서만 기억하는가
   let sidoList = [], jobList = [];
   let coach = null;            // 지금 보고 있는 정책의 신청 안내
   let loginFailed = null;      // 로그인하러 갔다가 로그인하지 못하고 돌아온 이유
-  let loginReady = false;      // 로그인을 켤 수 있는가(서버에 키가 있는가)
+  let logins = [];             // 켜진 로그인 회사(서버에 키가 있는 곳)
   let atDoor = false;          // 첫 주소(/)로 들어왔는가. 공유 링크 · 정책 · 내 정보로 바로 들어온 사람에게는 시작 화면을 보이지 않는다
   let browsing = false;        // "로그인 없이 둘러보기"를 이번에 골랐는가(저장할 수 없는 브라우저 몫)
   let seq = 0;                 // 늦게 온 응답이 새 화면을 덮지 않게
@@ -275,7 +276,7 @@
   };
 
   function needsStart() {
-    if (!atDoor || session || !loginReady || browsing) return false;
+    if (!atDoor || session || !logins.length || browsing) return false;
     try { return localStorage.getItem(BROWSE_KEY) !== "1"; } catch (e) { return true; }
   }
 
@@ -286,14 +287,15 @@
       h("p", { class: "sub" }, h("a", { href: "/terms.html" }, "이용약관"), " · ", h("a", { href: "/privacy.html" }, "개인정보 처리방침")),
       notGov()
     ], { tab: null, back: false, dock: [
-      h("button", { type: "button", class: "btn kakao-start", onclick: goLogin }, P.kakao(), "카카오로 시작하기"),
+      logins.includes(Logins.last()) && h("p", { class: "last-login" }, "지난번에 " + Logins.name(Logins.last()) + "로 로그인했어요")
+    ].concat(logins.map(function (id) { return Logins.startButton(id, goLogin); }), [
       button("로그인 없이 둘러보기", function () {
         browsing = true;
         try { localStorage.setItem(BROWSE_KEY, "1"); } catch (e) { /* 이번에만 기억한다 */ }
         route();
         arrive();
       }, "link")
-    ] });
+    ]) });
   }
 
   // 처음 화면. 내 조건을 적던 자리로 돌아오거나 새로고침하면 다시 내 조건을 연다
@@ -1207,12 +1209,12 @@
   // ---- 로그인 -----------------------------------------------------------------
   // 로그인하러 가기 전의 주소(# 뒤)를 이 탭에 적어 두었다가 돌아오면 되살린다
 
-  function goLogin() {
+  function goLogin(id) {
     remember("chajaga.loginReturnHash", location.hash);
-    location.assign("/oauth2/authorization/kakao");
+    Logins.go(id);
   }
 
-  loginButton.addEventListener("click", goLogin);
+  loginButton.addEventListener("click", function () { goLogin(logins[0]); });
 
   logoutButton.addEventListener("click", async function () {
     const headers = {};
@@ -1244,14 +1246,16 @@
   }
 
   withdrawButton.addEventListener("click", async function () {
-    if (!window.confirm("회원 탈퇴를 할까요?\n\n서버에 저장된 즐겨찾기 · 신청 여정 · 저장한 조건과 회원 정보(카카오 회원번호)를 바로 지우고, "
-      + "카카오 계정과의 연결도 끊습니다. 되돌릴 수 없습니다.")) return;
+    if (!window.confirm(Logins.withdrawQuestion(session.provider))) return;
     withdrawButton.disabled = true;
     const headers = {};
     headers[session.csrfHeader] = session.csrfToken;
     const response = await fetch("/api/v1/me", { method: "DELETE", headers: headers }).catch(function () { return null; });
     const done = response !== null && response.status === 204;
-    if (done) forget();
+    if (done) {
+      forget();
+      Logins.forget();
+    }
     await login();
     withdrawButton.disabled = false;
     if (done) {
@@ -1269,11 +1273,12 @@
   async function login() {
     let me = { loginAvailable: false, loggedIn: false };
     try { me = await getJson("/api/v1/me"); } catch (e) { /* 상태를 모르면 버튼을 숨긴다. 화면은 로그인 없이도 된다 */ }
-    session = me.loggedIn ? { csrfHeader: me.csrfHeader, csrfToken: me.csrfToken } : null;
+    session = me.loggedIn ? { provider: me.provider, csrfHeader: me.csrfHeader, csrfToken: me.csrfToken } : null;
+    if (session) Logins.remember(session.provider);
     profile = null;
     profileKnown = false;
-    loginReady = me.loginAvailable;
-    loginButton.hidden = !me.loginAvailable || me.loggedIn;
+    logins = Logins.known(me.loginProviders);
+    loginButton.hidden = !logins.length || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
     withdrawButton.hidden = !me.loggedIn;
     const savedReturnHash = recall("chajaga.loginReturnHash");

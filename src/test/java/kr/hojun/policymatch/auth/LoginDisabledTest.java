@@ -38,6 +38,7 @@ class LoginDisabledTest {
         mvc.perform(get("/api/v1/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.loginAvailable").value(false))
+                .andExpect(jsonPath("$.loginProviders").isEmpty())
                 .andExpect(jsonPath("$.loggedIn").value(false));
         // 로그인 시작 주소 자체가 없다
         mvc.perform(get("/oauth2/authorization/kakao")).andExpect(status().isNotFound());

@@ -3,6 +3,7 @@ package kr.hojun.policymatch.admin;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import kr.hojun.policymatch.auth.KakaoLogin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +13,8 @@ import org.springframework.stereotype.Component;
 /**
  * 관리자 화면에 들어갈 수 있는 카카오 회원번호 목록(admin.kakao-member-nos, 쉼표로 구분).
  *
- * 카카오 로그인이 끝날 때 회원번호가 이 목록에 있으면 ROLE_ADMIN 을 함께 준다(KakaoOAuth2UserService).
+ * 카카오 로그인이 끝날 때 회원번호가 이 목록에 있으면 ROLE_ADMIN 을 함께 준다(MemberOnlyUserService).
+ * 다른 회사의 회원번호는 우연히 같거나 일부러 맞춘 값일 수 있으므로, 카카오로 로그인한 경우만 관리자다(D-085).
  * 목록을 DB 가 아니라 서버 설정(.env)에 두는 이유: 관리자는 한 명이고 바뀔 일이 드물다. DB 에 두면 '관리자를 지정하는 화면'이
  * 또 필요하고, 그 화면을 누가 열 수 있는지가 다시 문제가 된다. 설정을 바꾸려면 서버에 들어가야 하므로 그 자체가 잠금이다.
  *
@@ -26,7 +28,7 @@ public class AdminMembers {
 
     private static final Logger log = LoggerFactory.getLogger(AdminMembers.class);
 
-    /** 카카오 회원번호 모양(KakaoOAuth2UserService 와 같은 규칙): 0 으로 시작하지 않는 1~19자리 숫자. */
+    /** 카카오 회원번호 모양(KakaoLogin.memberNo 와 같은 규칙): 0 으로 시작하지 않는 1~19자리 숫자. */
     private static final Pattern MEMBER_NO = Pattern.compile("[1-9][0-9]{0,18}");
 
     private final Set<String> memberNos;
@@ -65,8 +67,8 @@ public class AdminMembers {
         return Set.copyOf(nos);
     }
 
-    public boolean contains(String memberNo) {
-        return memberNo != null && memberNos.contains(memberNo);
+    public boolean contains(String provider, String memberNo) {
+        return KakaoLogin.REGISTRATION_ID.equals(provider) && memberNo != null && memberNos.contains(memberNo);
     }
 
     public int count() {

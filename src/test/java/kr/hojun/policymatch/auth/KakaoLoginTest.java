@@ -13,24 +13,28 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 /** 카카오 로그인 설정 검증. (D-031) */
 class KakaoLoginTest {
 
+    static KakaoLogin kakao(String clientId, String clientSecret) {
+        return new KakaoLogin(clientId, clientSecret, new KakaoUnlinkClient("", "http://127.0.0.1:1/unused"), new LoginAddresses());
+    }
+
     @Test
     void 키가_둘_다_없으면_로그인만_꺼진다() {
-        assertFalse(new KakaoLogin("", "").enabled());
-        assertFalse(new KakaoLogin(null, "  ").enabled());
+        assertFalse(kakao("", "").enabled());
+        assertFalse(kakao(null, "  ").enabled());
     }
 
     @Test
     void 키가_하나만_있으면_앱이_뜨지_않는다() {
-        assertThrows(IllegalStateException.class, () -> new KakaoLogin("client", ""));
-        assertThrows(IllegalStateException.class, () -> new KakaoLogin("", "secret"));
+        assertThrows(IllegalStateException.class, () -> kakao("client", ""));
+        assertThrows(IllegalStateException.class, () -> kakao("", "secret"));
     }
 
     @Test
     void 카카오_등록_정보는_본문으로_인증하고_동의항목을_요청하지_않는다() {
-        KakaoLogin kakao = new KakaoLogin(" client ", "secret");
-        ClientRegistration r = kakao.registration();
+        KakaoLogin login = kakao(" client ", "secret");
+        ClientRegistration r = login.registration();
 
-        assertTrue(kakao.enabled());
+        assertTrue(login.enabled());
         assertEquals("client", r.getClientId());
         assertEquals(ClientAuthenticationMethod.CLIENT_SECRET_POST, r.getClientAuthenticationMethod());
         assertEquals(AuthorizationGrantType.AUTHORIZATION_CODE, r.getAuthorizationGrantType());

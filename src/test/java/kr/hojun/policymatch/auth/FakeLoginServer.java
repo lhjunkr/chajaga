@@ -1,0 +1,171 @@
+package kr.hojun.policymatch.auth;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+
+/**
+ * 가짜 로그인 회사. 진짜 키 없이 로그인 · 취소 · 실패 · 탈퇴를 처음부터 끝까지 시험한다(D-085).
+ *
+ * 테스트 소스에만 있어 운영 jar 에 들어가지 않는다. 앱이 이 서버를 보게 하는 방법도 테스트에서 LoginAddresses 빈을 바꾸는 것뿐이다.
+ * 공식 주소 https://kauth.kakao.com/oauth/token 은 http://127.0.0.1:{port}/kauth.kakao.com/oauth/token 이 된다.
+ */
+final class FakeLoginServer implements AutoCloseable {
+
+    /** 다음 로그인에서 회사가 어떻게 답하는가. */
+    enum Answer { AGREE, CANCEL, TOKEN_ERROR, USER_INFO_ERROR, NO_MEMBER_NO }
+
+    record Unlink(String host, String authorization, Map<String, String> form) {}
+
+    private record Code(String host, Map<String, String> authorize) {}
+
+    final List<Unlink> unlinks = new CopyOnWriteArrayList<>();
+    volatile Answer answer = Answer.AGREE;
+    volatile String memberNo = "9000000201";
+    volatile int unlinkStatus = 200;
+
+    private final Map<String, Code> codes = new ConcurrentHashMap<>();
+    private final Map<String, String> tokens = new ConcurrentHashMap<>();
+    private final HttpServer server;
+
+    FakeLoginServer() {
+        try {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        server.createContext("/kauth.kakao.com/oauth/authorize", this::authorize);
+        server.createContext("/kauth.kakao.com/oauth/token", this::token);
+        server.createContext("/kapi.kakao.com/v2/user/me", ex -> userInfo(ex, "kauth.kakao.com", answer == Answer.NO_MEMBER_NO
+                ? "{\"connected_at\":\"2026-12-25T00:00:00Z\"}"
+                : "{\"id\":" + memberNo + ",\"properties\":{\"nickname\":\"홍길동\"},\"kakao_account\":{\"email\":\"someone@example.com\"}}"));
+        server.createContext("/kapi.kakao.com/v1/user/unlink", this::unlink);
+        server.start();
+    }
+
+    String url(String official) {
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/" + official.substring("https://".length());
+    }
+
+    LoginAddresses addresses() {
+        return new LoginAddresses() {
+            @Override
+            public String of(String official) {
+                return url(official);
+            }
+        };
+    }
+
+    void reset() {
+        answer = Answer.AGREE;
+        unlinkStatus = 200;
+        unlinks.clear();
+    }
+
+    @Override
+    public void close() {
+        server.stop(0);
+    }
+
+    /** 동의 화면. 사람이 누르는 대신 정해 둔 답으로 바로 돌려보낸다. */
+    private void authorize(HttpExchange ex) throws IOException {
+        Map<String, String> q = form(ex.getRequestURI().getRawQuery());
+        String back = q.get("redirect_uri") + "?state=" + URLEncoder.encode(q.get("state"), StandardCharsets.UTF_8);
+        if (answer == Answer.CANCEL) {
+            redirect(ex, back + "&error=access_denied&error_description=User+denied+access");
+            return;
+        }
+        String code = UUID.randomUUID().toString();
+        codes.put(code, new Code(host(ex), q));
+        redirect(ex, back + "&code=" + code);
+    }
+
+    /** 코드는 한 번만 받는다. 시작할 때와 앱 · 돌아갈 주소 · PKCE 가 다르면 거절한다. */
+    private void token(HttpExchange ex) throws IOException {
+        Map<String, String> f = form(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+        Code code = codes.remove(f.getOrDefault("code", ""));
+        boolean ok = answer != Answer.TOKEN_ERROR && code != null && code.host().equals(host(ex))
+                && "authorization_code".equals(f.get("grant_type"))
+                && code.authorize().get("client_id").equals(f.get("client_id")) && !f.getOrDefault("client_secret", "").isEmpty()
+                && code.authorize().get("redirect_uri").equals(f.get("redirect_uri")) && pkce(code.authorize(), f.get("code_verifier"));
+        if (!ok) {
+            json(ex, 400, "{\"error\":\"invalid_grant\"}");
+            return;
+        }
+        String access = "fake-access-" + UUID.randomUUID();
+        tokens.put(access, host(ex));
+        json(ex, 200, "{\"access_token\":\"" + access + "\",\"refresh_token\":\"fake-refresh-" + UUID.randomUUID()
+                + "\",\"token_type\":\"bearer\",\"expires_in\":3600}");
+    }
+
+    private void userInfo(HttpExchange ex, String host, String body) throws IOException {
+        String bearer = String.valueOf(ex.getRequestHeaders().getFirst("Authorization")).replaceFirst("^Bearer ", "");
+        boolean ok = answer != Answer.USER_INFO_ERROR && host.equals(tokens.get(bearer));
+        json(ex, ok ? 200 : 401, ok ? body : "{\"code\":-401}");
+    }
+
+    private void unlink(HttpExchange ex) throws IOException {
+        unlinks.add(new Unlink(host(ex), ex.getRequestHeaders().getFirst("Authorization"),
+                form(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8))));
+        json(ex, unlinkStatus, "{}");
+    }
+
+    private static boolean pkce(Map<String, String> authorize, String verifier) {
+        String challenge = authorize.get("code_challenge");
+        if (challenge == null) {
+            return true;
+        }
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(String.valueOf(verifier).getBytes(StandardCharsets.US_ASCII));
+            return challenge.equals(Base64.getUrlEncoder().withoutPadding().encodeToString(hash));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String host(HttpExchange ex) {
+        return ex.getRequestURI().getPath().split("/")[1];
+    }
+
+    static Map<String, String> form(String raw) {
+        Map<String, String> out = new TreeMap<>();
+        for (String pair : raw == null ? new String[0] : raw.split("&")) {
+            int i = pair.indexOf('=');
+            if (i > 0) {
+                out.put(URLDecoder.decode(pair.substring(0, i), StandardCharsets.UTF_8), URLDecoder.decode(pair.substring(i + 1), StandardCharsets.UTF_8));
+            }
+        }
+        return out;
+    }
+
+    private static void redirect(HttpExchange ex, String to) throws IOException {
+        ex.getResponseHeaders().add("Location", to);
+        ex.sendResponseHeaders(302, -1);
+        ex.close();
+    }
+
+    private static void json(HttpExchange ex, int status, String body) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
+        ex.sendResponseHeaders(status, bytes.length);
+        try (OutputStream out = ex.getResponseBody()) {
+            out.write(bytes);
+        }
+    }
+}
