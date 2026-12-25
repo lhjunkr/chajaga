@@ -118,6 +118,17 @@ class CoachApiTest {
     }
 
     @Test
+    void 예비_주소는_우리_이동_주소와_종류만_준다() throws Exception {
+        coach().andExpect(jsonPath("$.backup").isEmpty());
+        jdbc.update("UPDATE policy SET apply_url = 'https://a.go.kr/x' WHERE id = ?", policy);
+        coach().andExpect(jsonPath("$.route.url").value("/go/" + policy)).andExpect(jsonPath("$.backup.kind").value("HOME"))
+                .andExpect(jsonPath("$.backup.url").value("/go/" + policy + "?to=backup"));
+        jdbc.update("UPDATE policy SET ref_url = 'https://b.go.kr/y' WHERE id = ?", policy);
+        coach().andExpect(jsonPath("$.backup.kind").value("OTHER"))
+                .andExpect(content().string(not(containsString("b.go.kr"))));
+    }
+
+    @Test
     void 없는_정책은_404() throws Exception {
         mvc.perform(get("/api/v1/policies/999999999/coach")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("없는 정책입니다."));

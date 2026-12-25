@@ -16,6 +16,8 @@ public enum UsageMetric {
     APPLY("apply"),
     /** "참고 링크"로 이동(/go/{id}?to=ref). 세부 = 정책 id */
     REF("ref"),
+    /** 예비 주소로 이동(/go/{id}?to=backup). 세부 = 정책 id. 많으면 버튼 주소가 없어졌다는 신호로 읽을 수 있다 */
+    BACKUP("backup"),
     /** 정책 상세 페이지 열기(/p/{id}). 세부 = 정책 id. 미리보기 봇이 연 것은 excluded/page 로 센다 */
     PAGE("page"),
     /** 마감일 캘린더 파일 받기(/p/{id}/deadline.ics). 세부 = 정책 id. (즐겨찾기는 서버를 거치지 않아 세지 않는다) */

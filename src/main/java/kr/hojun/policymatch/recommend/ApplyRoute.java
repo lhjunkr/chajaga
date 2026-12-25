@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import kr.hojun.policymatch.guide.ApplyMode;
 import kr.hojun.policymatch.guide.ApplySite;
 import kr.hojun.policymatch.match.MatchedPolicy;
+import kr.hojun.policymatch.usage.RedirectTarget;
 
 /**
  * 신청하러 가는 경로 3종.
@@ -26,6 +27,28 @@ public record ApplyRoute(Kind kind, String buttonLabel, String url, ApplySite si
                          boolean noRoute, String done, String method) {
 
     public enum Kind { SITE, GUIDE, TEXT }
+
+    /** OTHER 신청 · 참고 주소 가운데 버튼에 쓰지 않은 쪽 · HOME 버튼 주소와 같은 사이트의 첫 화면 */
+    public enum BackupKind { OTHER, HOME }
+
+    /** @param target 실제로 보낼 주소. 화면에는 주지 않는다 */
+    public record Backup(BackupKind kind, String target) {
+    }
+
+    /**
+     * 버튼 주소가 열리지 않을 때 쓸 예비 주소 하나. 저장된 두 주소에서만 정하고 짐작해서 만들지 않는다.
+     *
+     * 배경: docs/decisions.md D-082
+     */
+    public static Optional<Backup> backup(String applyUrl, String refUrl) {
+        boolean apply = Links.host(applyUrl).isPresent();
+        String main = apply ? applyUrl : refUrl;
+        if (apply && Links.host(refUrl).isPresent() && !Links.same(applyUrl, refUrl)) {
+            boolean home = Links.sameSite(applyUrl, refUrl) && Links.isFront(refUrl);
+            return RedirectTarget.of(refUrl).map(t -> new Backup(home ? BackupKind.HOME : BackupKind.OTHER, t));
+        }
+        return Links.front(main).map(t -> new Backup(BackupKind.HOME, t));
+    }
 
     static ApplyRoute of(Candidate c, Function<String, Optional<ApplySite>> sites, Function<Long, String> method) {
         MatchedPolicy p = c.policy();
