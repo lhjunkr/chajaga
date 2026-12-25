@@ -35,6 +35,7 @@ class LoginProviderTest {
         String x = "top-secret-value", key = LoginTokenVaultTest.KEY;
         assertEquals(List.of(), all("", "", "", "", "", "").enabledIds());
         assertEquals(List.of("꺼짐", "꺼짐", "꺼짐", "꺼짐"), states(all("", "", "", "", "", "")));
+        assertTrue(all("", "", "", "", "", "").find("kakao").isPresent(), "키가 없어도 탈퇴할 수 있게 찾을 수는 있다");
         assertEquals(List.of("kakao"), all(x, "", "", "", "", "").enabledIds(), "카카오만이면 암호화 키가 없어도 된다");
         assertEquals(List.of("naver"), all("", x, "", "", key, "").enabledIds());
         assertEquals(List.of("google"), all("", "", x, "", key, "").enabledIds());
