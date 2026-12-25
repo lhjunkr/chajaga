@@ -1,7 +1,7 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
-//   (없음)                          처음 화면. 저장한 내 정보가 있으면 필요한 도움부터
+//   (없음)                          처음 화면. 저장한 내 정보가 있으면 필요한 도움부터. 로그인도 둘러보기도 고른 적이 없으면 시작 화면
 //   #q=me · need                    내 조건 · 필요한 도움. 옛 주소(#q=age 등)는 내 조건을 연다. 답은 주소에 넣지 않고 이 탭의 sessionStorage 에 둔다
 //   #my                             내 정보: 기본 정보 · 내가 신청한 정책
 //   #age=25&sido=11                 추천 3개 (열쇠 이름은 전체 보기 화면과 같다. 옛 주소의 &tab=housing 도 읽는다)
@@ -74,7 +74,10 @@
   let tabOnly = false;         // 브라우저에 저장하지 못해 이 탭에서만 기억하는가
   let sidoList = [], jobList = [];
   let coach = null;            // 지금 보고 있는 정책의 신청 안내
-  let loginFailed = false;     // 로그인하러 갔다가 로그인하지 못하고 돌아왔는가
+  let loginFailed = null;      // 로그인하러 갔다가 로그인하지 못하고 돌아온 이유
+  let loginReady = false;      // 로그인을 켤 수 있는가(서버에 키가 있는가)
+  let atDoor = false;          // 첫 주소(/)로 들어왔는가. 공유 링크 · 정책 · 내 정보로 바로 들어온 사람에게는 시작 화면을 보이지 않는다
+  let browsing = false;        // "로그인 없이 둘러보기"를 이번에 골랐는가(저장할 수 없는 브라우저 몫)
   let seq = 0;                 // 늦게 온 응답이 새 화면을 덮지 않게
   let sentence = "";           // 문장으로 찾기의 문장(가린 뒤). 새로고침하면 사라진다
   let lastAsk = null;          // 같은 조건 · 같은 문장이면 다시 묻지 않는다 { key, data }
@@ -260,6 +263,37 @@
     const q = new URLSearchParams();
     Object.keys(v).forEach(function (k) { if (v[k] !== "") q.set(k, v[k]); });
     remember(DRAFT_KEY, q.toString());
+  }
+
+  // ---- 0. 시작 화면 --------------------------------------------------------------
+  // 로그인하지 않았고 둘러보기를 고른 적이 없는 사람이 첫 주소로 들어왔을 때만
+
+  const BROWSE_KEY = "chajaga.browse";
+  const LOGIN_MESSAGES = {
+    cancel: "로그인을 취소했어요. 다시 하거나 로그인 없이 이용할 수 있어요.",
+    error: "로그인하지 못했어요. 잠시 후 다시 시도해 주세요."
+  };
+
+  function needsStart() {
+    if (!atDoor || session || !loginReady || browsing) return false;
+    try { return localStorage.getItem(BROWSE_KEY) !== "1"; } catch (e) { return true; }
+  }
+
+  function start() {
+    coach = null;
+    show("받을 수 있는 정책,\n신청 끝까지 같이 가요", "로그인하면 다른 기기에서도 이어서 할 수 있어요.", 0, [
+      h("p", { class: "sub" }, "처음 로그인하면 자동으로 가입돼요. 만 18세 이상만 이용할 수 있어요."),
+      h("p", { class: "sub" }, h("a", { href: "/terms.html" }, "이용약관"), " · ", h("a", { href: "/privacy.html" }, "개인정보 처리방침")),
+      notGov()
+    ], { tab: null, back: false, dock: [
+      h("button", { type: "button", class: "btn kakao-start", onclick: goLogin }, P.kakao(), "카카오로 시작하기"),
+      button("로그인 없이 둘러보기", function () {
+        browsing = true;
+        try { localStorage.setItem(BROWSE_KEY, "1"); } catch (e) { /* 이번에만 기억한다 */ }
+        route();
+        arrive();
+      }, "link")
+    ] });
   }
 
   // 처음 화면. 내 조건을 적던 자리로 돌아오거나 새로고침하면 다시 내 조건을 연다
@@ -1164,6 +1198,7 @@
     } else {
       seq++;
       if (q.has("q")) condition(q.get("q"));
+      else if (needsStart()) start();
       else home();
     }
     return shown;
@@ -1172,10 +1207,12 @@
   // ---- 로그인 -----------------------------------------------------------------
   // 로그인하러 가기 전의 주소(# 뒤)를 이 탭에 적어 두었다가 돌아오면 되살린다
 
-  loginButton.addEventListener("click", function () {
+  function goLogin() {
     remember("chajaga.loginReturnHash", location.hash);
     location.assign("/oauth2/authorization/kakao");
-  });
+  }
+
+  loginButton.addEventListener("click", goLogin);
 
   logoutButton.addEventListener("click", async function () {
     const headers = {};
@@ -1191,6 +1228,7 @@
       return;
     }
     forget();
+    atDoor = true;
     go("");
   });
 
@@ -1218,6 +1256,7 @@
     withdrawButton.disabled = false;
     if (done) {
       history.replaceState(null, "", "/");
+      atDoor = true;
       await route();
     }
     view.prepend(done ? h("p", { class: "msg", role: "status" }, "탈퇴했습니다. 회원 정보와 서버의 즐겨찾기 · 신청 여정 · 저장한 조건을 지웠습니다.")
@@ -1233,6 +1272,7 @@
     session = me.loggedIn ? { csrfHeader: me.csrfHeader, csrfToken: me.csrfToken } : null;
     profile = null;
     profileKnown = false;
+    loginReady = me.loginAvailable;
     loginButton.hidden = !me.loginAvailable || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
     withdrawButton.hidden = !me.loggedIn;
@@ -1240,7 +1280,8 @@
     const cameFromLogin = savedReturnHash !== null;
     try { sessionStorage.removeItem("chajaga.loginReturnHash"); } catch (e) { /* 무시 */ }
     const savedHash = cameFromLogin ? savedReturnHash : "";
-    loginFailed = !session && (cameFromLogin || new URLSearchParams(location.search).get("login") === "error");
+    const result = new URLSearchParams(location.search).get("login");
+    loginFailed = session ? null : result === "error" ? "error" : result === "cancel" || cameFromLogin ? "cancel" : null;
     if (location.search || savedHash) history.replaceState(null, "", "/" + (savedHash || location.hash));
     if (!session) return;
     await Promise.all([
@@ -1264,8 +1305,9 @@
       getJson("/api/v1/job-statuses").then(function (list) { jobList = list; }),
       login()
     ]).then(async function () {
+      atDoor = location.hash.length < 2;
       await route();
-      if (loginFailed) view.prepend(errorBox("카카오 로그인이 취소되었거나 실패했습니다. 다시 시도해 주세요."));
+      if (loginFailed) view.prepend(errorBox(LOGIN_MESSAGES[loginFailed]));
     }, function (e) {
       show("화면을 열지 못했어요", null, 0, [errorBox(e.message), button("다시 시도", function () { location.reload(); })]);
     });

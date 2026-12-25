@@ -25,31 +25,20 @@ public class KakaoLogin {
 
     private final String clientId;
     private final String clientSecret;
-    private final int sessionIdleMinutes;
 
     public KakaoLogin(@Value("${kakao.login.client-id:}") String clientId,
-                      @Value("${kakao.login.client-secret:}") String clientSecret,
-                      @Value("${kakao.login.session-idle-minutes:720}") int sessionIdleMinutes) {
+                      @Value("${kakao.login.client-secret:}") String clientSecret) {
         this.clientId = clientId == null ? "" : clientId.strip();
         this.clientSecret = clientSecret == null ? "" : clientSecret.strip();
-        this.sessionIdleMinutes = sessionIdleMinutes;
         if (this.clientId.isEmpty() != this.clientSecret.isEmpty()) {
             throw new IllegalStateException("카카오 로그인 설정이 반쪽입니다: "
                     + "KAKAO_CLIENT_ID 와 KAKAO_CLIENT_SECRET 은 둘 다 넣거나 둘 다 비워야 합니다.");
-        }
-        if (sessionIdleMinutes < 1) {
-            throw new IllegalStateException("kakao.login.session-idle-minutes 는 1 이상이어야 합니다.");
         }
     }
 
     /** 키가 설정돼 있어 로그인을 켤 수 있는지. */
     public boolean enabled() {
         return !clientId.isEmpty();
-    }
-
-    /** 로그인을 마친 세션이 요청 없이 유지되는 시간(초). */
-    int sessionIdleSeconds() {
-        return sessionIdleMinutes * 60;
     }
 
     ClientRegistration registration() {

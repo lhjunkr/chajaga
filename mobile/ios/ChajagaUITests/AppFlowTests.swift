@@ -94,6 +94,7 @@ final class AppFlowTests: XCTestCase {
 
     func test카카오_로그인_화면() {
         app.launch()
+        browse()
         web.links.matching(NSPredicate(format: "label BEGINSWITH '내 정보'")).firstMatch.tap()
         XCTAssertTrue(button("카카오 로그인").exists)
         sleep(1)
@@ -106,6 +107,7 @@ final class AppFlowTests: XCTestCase {
 
     func test전체_보기와_메일_주소() {
         app.launch()
+        browse()
         web.links["전체"].firstMatch.tap()
         XCTAssertTrue(web.links["이용약관"].firstMatch.waitForExistence(timeout: 10))
         sleep(2)
@@ -142,6 +144,7 @@ final class AppFlowTests: XCTestCase {
     }
 
     private func recommend(_ place: String = "서울") {
+        browse()
         let age = web.textFields["만 나이"]
         XCTAssertTrue(age.waitForExistence(timeout: 20))
         shot("01-조건")
@@ -153,10 +156,16 @@ final class AppFlowTests: XCTestCase {
         choose("사는 곳", place)
         choose("취업 상태", "미취업자")
         shot("03-조건-입력")
-        button("다음").tap()
+        button("저장하고 다음").tap()
         button("정책 찾기").tap()
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         sleep(1)
+    }
+
+    /// 처음 여는 앱은 시작 화면이다. 둘러보기를 고른 적이 있으면 나오지 않는다.
+    private func browse() {
+        let skip = web.buttons["로그인 없이 둘러보기"].firstMatch
+        if skip.waitForExistence(timeout: 15) { skip.tap() }
     }
 
     /// 화면 제목. 질문 화면에서는 질문이다.
