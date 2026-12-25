@@ -31,4 +31,8 @@ public class LoginProviders {
     public Optional<LoginProvider> find(String id) {
         return all.stream().filter(p -> p.id().equals(id)).findFirst();
     }
+
+    LoginProvider require(String id) {
+        return find(id).orElseThrow(() -> new IllegalStateException("모르는 로그인 회사: " + id));
+    }
 }

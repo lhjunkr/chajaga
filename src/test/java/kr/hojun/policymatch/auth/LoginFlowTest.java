@@ -2,6 +2,7 @@ package kr.hojun.policymatch.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.CookieManager;
@@ -18,6 +19,8 @@ import kr.hojun.policymatch.member.MemberStore;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.FieldSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,13 +31,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085) */
+/** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085 · D-086) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"kakao.login.admin-key=test-admin-key", "admin.kakao-member-nos=9000000202"})
+        properties = {"kakao.login.admin-key=test-admin-key", "admin.kakao-member-nos=9000000202",
+                "naver.login.client-id=test-naver-client", "naver.login.client-secret=test-naver-secret",
+                "login.token-key=" + LoginTokenVaultTest.KEY})
 class LoginFlowTest {
 
     static final FakeLoginServer COMPANY = new FakeLoginServer();
-    static final List<String> NOS = List.of("9000000201", "9000000202");
+    static final List<String> NOS = List.of("9000000201", "9000000202", "aB+/9000000203=_-");
+    static final List<String> COMPANIES = List.of("kakao", "naver");
 
     @TestConfiguration
     static class ToFakeServer {
@@ -54,6 +60,7 @@ class LoginFlowTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MemberStore members;
     @Autowired MemberSessions sessions;
+    @Autowired LoginTokenVault vault;
 
     private static int ip = 0;
 
@@ -106,8 +113,10 @@ class LoginFlowTest {
         COMPANY.reset();
         COMPANY.memberNo = NOS.get(0);
         for (String no : NOS) {
-            sessions.deleteAll("kakao", no);
-            members.find("kakao", no).ifPresent(members::delete);
+            for (String company : COMPANIES) {
+                sessions.deleteAll(company, no);
+                members.find(company, no).ifPresent(members::delete);
+            }
         }
     }
 
@@ -116,33 +125,40 @@ class LoginFlowTest {
         COMPANY.close();
     }
 
-    @Test
-    void 카카오로_로그인하면_회원번호만_남는다() throws Exception {
+    @ParameterizedTest
+    @FieldSource("COMPANIES")
+    void 로그인하면_회원번호만_남는다(String company) throws Exception {
+        COMPANY.memberNo = company.equals("naver") ? NOS.get(2) : NOS.get(0);
         Browser phone = new Browser();
-        assertEquals("/", phone.login("kakao"));
+        assertEquals("/", phone.login(company));
 
         String me = phone.me();
-        assertTrue(me.contains("\"loggedIn\":true") && me.contains("\"provider\":\"kakao\""), me);
+        assertTrue(me.contains("\"loggedIn\":true") && me.contains("\"provider\":\"" + company + "\""), me);
         assertFalse(me.contains(COMPANY.memberNo), "회원번호는 화면에 주지 않는다");
-        assertEquals(Map.of("provider", "kakao", "provider_user_id", COMPANY.memberNo),
+        assertEquals(Map.of("provider", company, "provider_user_id", COMPANY.memberNo),
                 jdbc.queryForMap("SELECT provider, provider_user_id FROM member WHERE provider_user_id = ?", COMPANY.memberNo));
         // 세션에도 이름 · 이메일 · 토큰이 남지 않는다
         for (byte[] saved : jdbc.queryForList("""
                 SELECT a.ATTRIBUTE_BYTES FROM SPRING_SESSION_ATTRIBUTES a JOIN SPRING_SESSION s ON s.PRIMARY_ID = a.SESSION_PRIMARY_ID
                 WHERE s.PRINCIPAL_NAME = ?""", byte[].class, COMPANY.memberNo)) {
             String text = new String(saved, StandardCharsets.UTF_8);
-            for (String secret : List.of("홍길동", "someone@example.com", "fake-access-", "fake-refresh-")) {
+            for (String secret : List.of("홍길동", "someone@example.com", "fake-access-", "fake-refresh-", "eyJ")) {
                 assertFalse(text.contains(secret), secret);
             }
         }
     }
 
-    @Test
-    void 취소와_실패는_이유를_나눠_돌려보내고_회원을_만들지_않는다() throws Exception {
-        for (Answer answer : List.of(Answer.CANCEL, Answer.TOKEN_ERROR, Answer.USER_INFO_ERROR, Answer.NO_MEMBER_NO)) {
+    @ParameterizedTest
+    @FieldSource("COMPANIES")
+    void 취소와_실패는_이유를_나눠_돌려보내고_회원을_만들지_않는다(String company) throws Exception {
+        for (Answer answer : Answer.values()) {
+            boolean kakaoOnly = answer == Answer.USER_INFO_ERROR, oidcOnly = answer.compareTo(Answer.WRONG_KEY) >= 0;
+            if (answer == Answer.AGREE || (company.equals("kakao") ? oidcOnly : kakaoOnly)) {
+                continue;
+            }
             COMPANY.answer = answer;
             Browser phone = new Browser();
-            assertEquals(answer == Answer.CANCEL ? "/?login=cancel" : "/?login=error", phone.login("kakao"), answer.name());
+            assertEquals(answer == Answer.CANCEL ? "/?login=cancel" : "/?login=error", phone.login(company), answer.name());
             assertTrue(phone.me().contains("\"loggedIn\":false"), answer.name());
             assertEquals(0, rows(COMPANY.memberNo), answer.name());
         }
@@ -174,10 +190,72 @@ class LoginFlowTest {
     }
 
     @Test
-    void 연결_끊기가_실패해도_탈퇴된다() throws Exception {
+    void 네이버를_탈퇴하면_맡겨_둔_토큰으로_연결을_끊고_토큰도_지운다() throws Exception {
+        Browser phone = new Browser();
+        phone.login("naver");
+        long id = members.find("naver", COMPANY.memberNo).orElseThrow();
+        byte[] first = vault.sealed(id).orElseThrow();
+        assertFalse(new String(first, StandardCharsets.ISO_8859_1).contains("fake-refresh-"), "암호화해 둔다");
+        new Browser().login("naver");
+        String token = vault.open("naver", id, vault.sealed(id).orElseThrow());
+        assertNotEquals(vault.open("naver", id, first), token, "다시 로그인하면 새 토큰으로 바꾼다");
+
+        assertEquals(204, phone.withdraw());
+
+        assertEquals(0, rows(COMPANY.memberNo));
+        assertTrue(vault.sealed(id).isEmpty());
+        assertEquals(1, COMPANY.unlinks.size());
+        assertEquals("naver", COMPANY.unlinks.get(0).company());
+        assertEquals(Map.of("client_id", "test-naver-client", "client_secret", "test-naver-secret", "token", token, "token_type_hint", "refresh_token"),
+                COMPANY.unlinks.get(0).form());
+    }
+
+    @Test
+    void 카카오의_토큰은_맡지_않는다() throws Exception {
+        new Browser().login("kakao");
+        assertTrue(vault.sealed(members.find("kakao", COMPANY.memberNo).orElseThrow()).isEmpty());
+    }
+
+    @Test
+    void 맡겨_둔_토큰을_풀_수_없어도_탈퇴된다() throws Exception {
+        Browser phone = new Browser();
+        phone.login("naver");
+        jdbc.update("UPDATE member_login_token SET token = 'broken-broken-broken' WHERE member_id = ?", members.find("naver", COMPANY.memberNo).orElseThrow());
+        assertEquals(204, phone.withdraw());
+        assertEquals(0, rows(COMPANY.memberNo));
+        assertTrue(COMPANY.unlinks.isEmpty());
+    }
+
+    @Test
+    void 같은_번호라도_네이버로_로그인하면_다른_회원이고_관리자가_아니다() throws Exception {
+        COMPANY.memberNo = NOS.get(1);
+        Browser kakao = new Browser(), naver = new Browser();
+        kakao.login("kakao");
+        naver.login("naver");
+        assertEquals(2, rows(COMPANY.memberNo));
+        assertEquals(200, kakao.send("GET", app("/admin.html")).statusCode());
+        assertEquals(403, naver.send("GET", app("/admin.html")).statusCode());
+        assertEquals(204, naver.withdraw());
+        assertTrue(kakao.me().contains("\"loggedIn\":true"), "다른 회사의 회원은 그대로다");
+    }
+
+    @Test
+    void 네이버에는_회원번호만_요청한다() throws Exception {
+        String to = location(new Browser().send("GET", app("/oauth2/authorization/naver")));
+        Map<String, String> q = FakeLoginServer.form(URI.create(to).getRawQuery());
+        assertTrue(to.startsWith(COMPANY.url("https://nid.naver.com/oauth2/authorize?")), to);
+        assertEquals("openid", q.get("scope"));
+        assertEquals(app("/login/oauth2/code/naver"), q.get("redirect_uri"));
+        assertEquals("S256", q.get("code_challenge_method"));
+        assertFalse(q.getOrDefault("nonce", "").isEmpty());
+    }
+
+    @ParameterizedTest
+    @FieldSource("COMPANIES")
+    void 연결_끊기가_실패해도_탈퇴된다(String company) throws Exception {
         COMPANY.unlinkStatus = 500;
         Browser phone = new Browser();
-        phone.login("kakao");
+        phone.login(company);
         assertEquals(204, phone.withdraw());
         assertEquals(1, COMPANY.unlinks.size());
         assertEquals(0, rows(COMPANY.memberNo));

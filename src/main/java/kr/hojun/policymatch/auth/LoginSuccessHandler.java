@@ -23,6 +23,7 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
  *
  * [회원 등록]
  * 이 시점에 회원 행을 만든다(이미 있으면 그대로, MemberStore.ensure). 로그인이 필요한 API 는 이 행이 있어야 동작한다.
+ * 연결을 끊는 데 토큰이 필요한 회사면 갱신 토큰도 이때 암호화해 맡긴다(LoginTokenVault, D-086).
  * 다른 기기에서 탈퇴해 행이 없어진 세션은 다음 요청 때 끊긴다(CurrentMember).
  *
  * 세션 ID 는 이 처리 전에 스프링 시큐리티가 새로 바꾼다(세션 고정 공격 방지, 기본 동작). 여기서 따로 하지 않는다.
@@ -33,19 +34,25 @@ public class LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
     private final LoginKeeper keeper;
     private final MemberStore members;
+    private final LoginTokenVault vault;
 
-    public LoginSuccessHandler(LoginKeeper keeper, MemberStore members) {
+    public LoginSuccessHandler(LoginKeeper keeper, MemberStore members, LoginTokenVault vault) {
         super("/");
         setAlwaysUseDefaultTargetUrl(true);
         this.keeper = keeper;
         this.members = members;
+        this.vault = vault;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
         if (authentication instanceof OAuth2AuthenticationToken token) {
-            members.ensure(token.getAuthorizedClientRegistrationId(), token.getName());
+            String provider = token.getAuthorizedClientRegistrationId();
+            long memberId = members.ensure(provider, token.getName());
+            if (request.getAttribute(LoginTokenRepository.REFRESH_TOKEN) instanceof String refreshToken) {
+                vault.save(provider, memberId, refreshToken);
+            }
         }
         HttpSession session = request.getSession(false);
         if (session != null) {

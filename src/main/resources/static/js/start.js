@@ -1,8 +1,9 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084 · D-085
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084 · D-085 · D-086
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          처음 화면. 저장한 내 정보가 있으면 필요한 도움부터. 로그인도 둘러보기도 고른 적이 없으면 시작 화면
 //   #q=me · need                    내 조건 · 필요한 도움. 옛 주소(#q=age 등)는 내 조건을 연다. 답은 주소에 넣지 않고 이 탭의 sessionStorage 에 둔다
+//   #login                          로그인 회사 고르기(회사가 둘 이상일 때 로그인 버튼이 연다)
 //   #my                             내 정보: 기본 정보 · 내가 신청한 정책
 //   #age=25&sido=11                 추천 3개 (열쇠 이름은 전체 보기 화면과 같다. 옛 주소의 &tab=housing 도 읽는다)
 //   #age=25&sido=11&ask=1           문장으로 찾기 결과. 문장은 주소 · 저장소에 넣지 않고 이 화면의 변수에만 둔다
@@ -55,9 +56,17 @@
 
   // 로그인이 끝나면 서버는 항상 이 화면(/)으로 보낸다. 전체 보기에서 로그인하러 갔으면 그 화면으로 돌려보낸다(주소는 정해진 하나만).
   // 전체 보기가 첫 화면이던 때의 공유 링크(/#age=…&tab=recruit&sort=deadline)도 그 화면이 연다.
+  // 전체 보기에서 회사를 고르러 온 것이면(/#login) 돌려보내지 않고 기억했다가, 로그인하러 갈 때 다시 적는다.
+  let returnPage = null, returnHash = "";
   const goingTo = (function () {
     const page = recall("chajaga.loginReturnPage");
     try { sessionStorage.removeItem("chajaga.loginReturnPage"); } catch (e) { /* 무시 */ }
+    if (page === "/all.html" && location.hash === "#login") {
+      returnPage = page;
+      returnHash = recall("chajaga.loginReturnHash") || "";
+      try { sessionStorage.removeItem("chajaga.loginReturnHash"); } catch (e) { /* 무시 */ }
+      return null;
+    }
     if (page === "/all.html") return page + location.search + (recall("chajaga.loginReturnHash") || "");
     const q = new URLSearchParams(location.hash.slice(1));
     const listOnly = ["chip", "sort", "q"].some(function (key) { return q.has(key); })
@@ -280,18 +289,20 @@
     try { return localStorage.getItem(BROWSE_KEY) !== "1"; } catch (e) { return true; }
   }
 
-  function start() {
+  // choosing: 로그인 버튼을 눌러 연 것. 뒤로 갈 수 있다
+  function start(choosing) {
     coach = null;
     show("받을 수 있는 정책,\n신청 끝까지 같이 가요", "로그인하면 다른 기기에서도 이어서 할 수 있어요.", 0, [
       h("p", { class: "sub" }, "처음 로그인하면 자동으로 가입돼요. 만 18세 이상만 이용할 수 있어요."),
       h("p", { class: "sub" }, h("a", { href: "/terms.html" }, "이용약관"), " · ", h("a", { href: "/privacy.html" }, "개인정보 처리방침")),
       notGov()
-    ], { tab: null, back: false, dock: [
+    ], { tab: null, back: choosing === true, dock: [
       logins.includes(Logins.last()) && h("p", { class: "last-login" }, "지난번에 " + Logins.name(Logins.last()) + "로 로그인했어요")
     ].concat(logins.map(function (id) { return Logins.startButton(id, goLogin); }), [
       button("로그인 없이 둘러보기", function () {
         browsing = true;
         try { localStorage.setItem(BROWSE_KEY, "1"); } catch (e) { /* 이번에만 기억한다 */ }
+        if (choosing) { go(""); return; }
         route();
         arrive();
       }, "link")
@@ -1183,6 +1194,9 @@
     mark();
     if (Number.isSafeInteger(id) && id > 0) {
       shown = journey(id, q.get("step"));
+    } else if (q.has("login") && logins.length && !session) {
+      seq++;
+      start(true);
     } else if (q.has("my")) {
       seq++;
       my();
@@ -1210,11 +1224,16 @@
   // 로그인하러 가기 전의 주소(# 뒤)를 이 탭에 적어 두었다가 돌아오면 되살린다
 
   function goLogin(id) {
-    remember("chajaga.loginReturnHash", location.hash);
+    if (returnPage) remember("chajaga.loginReturnPage", returnPage);
+    remember("chajaga.loginReturnHash", location.hash === "#login" ? returnHash : location.hash);
     Logins.go(id);
   }
 
-  loginButton.addEventListener("click", function () { goLogin(logins[0]); });
+  loginButton.addEventListener("click", function () {
+    if (Logins.dress(loginButton, logins)) { goLogin("kakao"); return; }
+    returnHash = location.hash;
+    go("login");
+  });
 
   logoutButton.addEventListener("click", async function () {
     const headers = {};
@@ -1278,6 +1297,7 @@
     profile = null;
     profileKnown = false;
     logins = Logins.known(me.loginProviders);
+    Logins.dress(loginButton, logins);
     loginButton.hidden = !logins.length || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
     withdrawButton.hidden = !me.loggedIn;

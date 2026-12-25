@@ -53,7 +53,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085
+ * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086
  */
 @Configuration
 public class SecurityConfig {
@@ -91,7 +91,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginProviders providers, LoginKeeper keeper, LoginRateLimiter loginLimiter,
-                                            MemberStore members, AdminToken adminToken, AdminMembers adminMembers)
+                                            MemberStore members, LoginTokenVault vault, AdminToken adminToken, AdminMembers adminMembers)
             throws Exception {
         http
                 // 토큰은 세션이 이미 있을 때만 저장한다. 비로그인 POST 가 403 을 받으면서 세션까지 만들지 않게 하려는 것이다
@@ -134,9 +134,11 @@ public class SecurityConfig {
                             .loginPage("/")
                             .clientRegistrationRepository(new InMemoryClientRegistrationRepository(
                                     providers.enabled().stream().map(LoginProvider::registration).toList()))
-                            .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
-                            .userInfoEndpoint(user -> user.userService(new MemberOnlyUserService(providers, adminMembers)))
-                            .successHandler(new LoginSuccessHandler(keeper, members))
+                            .authorizedClientRepository(new LoginTokenRepository(providers))
+                            .userInfoEndpoint(user -> user
+                                    .userService(new MemberOnlyUserService(providers, adminMembers))
+                                    .oidcUserService(new MemberOnlyOidcUserService(providers, adminMembers)))
+                            .successHandler(new LoginSuccessHandler(keeper, members, vault))
                             .failureHandler(SecurityConfig::loginFailed));
         }
         return http.build();

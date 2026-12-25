@@ -13,6 +13,7 @@ import kr.hojun.policymatch.auth.KakaoLogin;
 import kr.hojun.policymatch.auth.KakaoUnlinkClient;
 import kr.hojun.policymatch.auth.LoginAddresses;
 import kr.hojun.policymatch.auth.LoginProviders;
+import kr.hojun.policymatch.auth.LoginTokenVault;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +32,7 @@ class WithdrawalServiceTest {
     @Autowired MemberStore members;
     @Autowired FavoriteStore favorites;
     @Autowired MemberSessions sessions;
+    @Autowired LoginTokenVault vault;
 
     /** 연결 끊기를 흉내 낸다. fail 이면 카카오 오류처럼 예외를 던진다. */
     private static LoginProviders fakeUnlink(boolean fail) {
@@ -52,7 +54,7 @@ class WithdrawalServiceTest {
         favorites.add(memberId, insertPolicy(jdbc, "T-WS1", "T-WS 1", "2099-12-31"));
         FakeAlertSender alert = new FakeAlertSender();
 
-        WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(true), alert).withdraw("kakao", NO);
+        WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(true), vault, alert).withdraw("kakao", NO);
 
         assertEquals(1, result.deletedMembers());
         assertFalse(result.unlinked());
@@ -67,7 +69,7 @@ class WithdrawalServiceTest {
         members.ensure("kakao", NO);
         FakeAlertSender alert = new FakeAlertSender();
 
-        WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(false), alert).withdraw("kakao", NO);
+        WithdrawalService.Result result = new WithdrawalService(members, sessions, fakeUnlink(false), vault, alert).withdraw("kakao", NO);
 
         assertEquals(1, result.deletedMembers());
         assertTrue(result.unlinked());
@@ -80,7 +82,7 @@ class WithdrawalServiceTest {
         long naver = members.ensure("naver", NO);
         assertNotEquals(kakao, naver);
 
-        new WithdrawalService(members, sessions, fakeUnlink(false), new FakeAlertSender()).withdraw("naver", NO);
+        new WithdrawalService(members, sessions, fakeUnlink(false), vault, new FakeAlertSender()).withdraw("naver", NO);
 
         assertEquals(kakao, members.find("kakao", NO).orElseThrow());
         assertTrue(members.find("naver", NO).isEmpty());
