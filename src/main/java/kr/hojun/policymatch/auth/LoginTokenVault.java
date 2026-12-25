@@ -71,6 +71,11 @@ public class LoginTokenVault {
         return jdbc.queryForList("SELECT token FROM member_login_token WHERE member_id = ?", byte[].class, memberId).stream().findFirst();
     }
 
+    /** 회사에서 이미 무효가 된 토큰을 지운다. */
+    void forget(long memberId) {
+        jdbc.update("DELETE FROM member_login_token WHERE member_id = ?", memberId);
+    }
+
     private byte[] seal(String provider, long memberId, String token) {
         byte[] iv = new byte[IV];
         random.nextBytes(iv);

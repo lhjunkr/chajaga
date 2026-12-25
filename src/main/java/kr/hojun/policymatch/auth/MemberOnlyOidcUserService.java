@@ -10,7 +10,7 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * OpenID Connect 로 로그인하는 회사(네이버 · 구글)의 id_token 에서 회원번호 하나만 남긴다. MemberOnlyUserService 와 같은 일이다.
+ * OpenID Connect 로 로그인하는 회사(네이버 · 구글 · 애플)의 id_token 에서 회원번호 하나만 남긴다. MemberOnlyUserService 와 같은 일이다.
  *
  * 여기 오기 전에 스프링이 id_token 의 서명 · 만든 곳(iss) · 받는 앱(aud) · 만료 · nonce 를 확인한다.
  * 기본 구현은 id_token 원문을 사용자 정보에 넣어 세션까지 가져가므로, 회원번호만 든 것으로 새로 만든다.

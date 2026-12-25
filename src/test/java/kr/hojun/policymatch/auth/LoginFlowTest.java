@@ -33,17 +33,19 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClientException;
 
-/** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085 ~ D-088) */
+/** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085 ~ D-089) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"kakao.login.admin-key=test-admin-key", "admin.kakao-member-nos=9000000202",
                 "naver.login.client-id=test-naver-client", "naver.login.client-secret=test-naver-secret",
                 "google.login.client-id=test-google-client", "google.login.client-secret=test-google-secret",
+                "apple.login.client-id=" + FakeLoginServer.APPLE_CLIENT_ID, "apple.login.team-id=" + FakeLoginServer.APPLE_TEAM_ID,
+                "apple.login.key-id=" + FakeLoginServer.APPLE_KEY_ID,
                 "login.token-key=" + LoginTokenVaultTest.KEY})
 class LoginFlowTest {
 
     static final FakeLoginServer COMPANY = new FakeLoginServer();
     static final List<String> NOS = List.of("9000000201", "9000000202", "aB+/9000000203=_-");
-    static final List<String> COMPANIES = List.of("kakao", "naver", "google");
+    static final List<String> COMPANIES = List.of("kakao", "naver", "google", "apple");
 
     @TestConfiguration
     static class ToFakeServer {
@@ -56,6 +58,7 @@ class LoginFlowTest {
 
     @DynamicPropertySource
     static void unlinkToFakeServer(DynamicPropertyRegistry registry) {
+        registry.add("apple.login.private-key", () -> FakeLoginServer.APPLE_P8);
         registry.add("kakao.login.unlink-url", () -> COMPANY.url("https://kapi.kakao.com/v1/user/unlink"));
     }
 
@@ -65,6 +68,7 @@ class LoginFlowTest {
     @Autowired MemberSessions sessions;
     @Autowired LoginTokenVault vault;
     @Autowired GoogleLogin google;
+    @Autowired AppleLogin apple;
 
     private static int ip = 0;
 
@@ -272,6 +276,71 @@ class LoginFlowTest {
     }
 
     @Test
+    void 애플에는_범위를_보내지_않고_비밀값은_그때그때_만든다() throws Exception {
+        String to = location(new Browser().send("GET", app("/oauth2/authorization/apple")));
+        Map<String, String> q = FakeLoginServer.form(URI.create(to).getRawQuery());
+        assertTrue(to.startsWith(COMPANY.url("https://appleid.apple.com/auth/authorize?")), to);
+        assertEquals(java.util.Set.of("response_type", "client_id", "state", "redirect_uri", "nonce", "response_mode"), q.keySet(), "문서에 있는 값만");
+        assertEquals("query", q.get("response_mode"));
+        assertEquals(app("/login/oauth2/code/apple"), q.get("redirect_uri"));
+
+        // 앱을 띄운 채 시간이 흘러도 만료되지 않게: 부를 때마다 새로 만든다
+        var secrets = java.util.Set.of(apple.registration().getClientSecret(), apple.registration().getClientSecret());
+        assertEquals(2, secrets.size());
+    }
+
+    @Test
+    void 애플에서_탈퇴하면_암호화해_둔_토큰으로_연결을_끊는다() throws Exception {
+        Browser phone = new Browser();
+        phone.login("apple");
+        long id = members.find("apple", COMPANY.memberNo).orElseThrow();
+        String token = vault.open("apple", id, vault.sealed(id).orElseThrow());
+        assertEquals(204, phone.withdraw());
+        Map<String, String> sent = COMPANY.unlinks.get(0).form();
+        assertEquals(java.util.Set.of("client_id", "client_secret", "token", "token_type_hint"), sent.keySet());
+        assertEquals(token, sent.get("token"));
+        assertTrue(vault.sealed(id).isEmpty());
+    }
+
+    @Test
+    void 애플의_연결_끊김_알림은_로그인만_끝내고_회원은_그대로_둔다() throws Exception {
+        for (String type : List.of("consent-revoked", "account-deleted")) {
+            for (boolean asText : List.of(true, false)) {
+                Browser phone = new Browser(), kakao = new Browser();
+                phone.login("apple");
+                kakao.login("kakao");   // 번호가 같은 다른 회사의 회원
+                long id = members.find("apple", COMPANY.memberNo).orElseThrow();
+                Object events = asText ? "{\"type\":\"" + type + "\",\"sub\":\"" + COMPANY.memberNo + "\",\"event_time\":1}"
+                        : Map.of("type", type, "sub", COMPANY.memberNo, "event_time", 1);
+                assertEquals(200, notify(COMPANY.notification(FakeLoginServer.APPLE_CLIENT_ID, events, true)));
+                assertTrue(phone.me().contains("\"loggedIn\":false"), type);
+                assertTrue(kakao.me().contains("\"loggedIn\":true"), type);
+                assertTrue(vault.sealed(id).isEmpty());
+                assertEquals(id, members.find("apple", COMPANY.memberNo).orElseThrow(), "회원 정보는 지우지 않는다");
+            }
+        }
+    }
+
+    @Test
+    void 애플이_보내지_않은_알림은_버린다() throws Exception {
+        Browser phone = new Browser();
+        phone.login("apple");
+        Map<String, Object> events = Map.of("type", "consent-revoked", "sub", COMPANY.memberNo);
+        assertEquals(400, notify(COMPANY.notification(FakeLoginServer.APPLE_CLIENT_ID, events, false)), "다른 키");
+        assertEquals(400, notify(COMPANY.notification("com.example.other", events, true)), "다른 앱의 알림");
+        assertEquals(400, notify("a.b.c"));
+        assertEquals(200, notify(COMPANY.notification(FakeLoginServer.APPLE_CLIENT_ID, Map.of("type", "email-disabled", "sub", COMPANY.memberNo), true)));
+        assertEquals(400, notify(COMPANY.notification(FakeLoginServer.APPLE_CLIENT_ID, "{깨진 글", true)));
+        assertTrue(phone.me().contains("\"loggedIn\":true"));
+    }
+
+    private int notify(String payload) throws Exception {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(app(AppleNotificationController.PATH)))
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"payload\":\"" + payload + "\"}")).build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode();
+    }
+
+    @Test
     void 앱의_로그인_창에서_로그인하면_앱의_웹_화면만_로그인된다() throws Exception {
         Browser window = new Browser(), web = new Browser(), other = new Browser();
         String back = window.loginWindow("google", "V");
@@ -343,6 +412,7 @@ class LoginFlowTest {
     void 앱_로그인의_취소와_실패도_앱으로_돌아간다() throws Exception {
         COMPANY.answer = Answer.CANCEL;
         assertEquals("com.chajaga.app://login?login=cancel", new Browser().loginWindow("google", "V"));
+        assertEquals("com.chajaga.app://login?login=cancel", new Browser().loginWindow("apple", "V"));
         COMPANY.answer = Answer.WRONG_NONCE;
         assertEquals("com.chajaga.app://login?login=error", new Browser().loginWindow("google", "V"));
         assertEquals(0, rows(COMPANY.memberNo));

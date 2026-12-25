@@ -83,6 +83,25 @@ class LoginTokenVaultTest {
         assertTrue(assertThrows(IllegalStateException.class, () -> google("", "secret", KEY)).getMessage().contains("GOOGLE_CLIENT_ID"));
     }
 
+    @Test
+    void 애플은_키가_모두_맞아야_하고_오류에_값을_적지_않는다() {
+        String p8 = FakeLoginServer.APPLE_P8;
+        assertFalse(apple("", "", "", "", "").enabled());
+        assertTrue(apple("c", "t", "k", p8, KEY).enabled());
+        assertTrue(apple("c", "t", "k", "-----BEGIN PRIVATE KEY-----\n" + p8.substring(0, 64) + "\n" + p8.substring(64) + "\n-----END PRIVATE KEY-----\n", KEY).enabled(), "파일 그대로");
+        assertTrue(apple("c", "t", "k", "-----BEGIN PRIVATE KEY-----\\n" + p8 + "\\n-----END PRIVATE KEY-----", KEY).enabled(), "줄바꿈을 글자로 적은 것");
+        assertTrue(assertThrows(IllegalStateException.class, () -> apple("c", "t", "k", p8, "")).getMessage().contains("LOGIN_TOKEN_KEY"));
+        assertTrue(assertThrows(IllegalStateException.class, () -> apple("c", "", "k", p8, KEY)).getMessage().contains("APPLE_TEAM_ID"));
+        for (String wrong : new String[] {"secret-value", p8.substring(8), "한글"}) {
+            IllegalStateException e = assertThrows(IllegalStateException.class, () -> apple("c", "t", "k", wrong, KEY));
+            assertTrue(e.getMessage().contains("APPLE_PRIVATE_KEY") && !e.getMessage().contains(wrong) && e.getCause() == null, e.getMessage());
+        }
+    }
+
+    private AppleLogin apple(String id, String team, String keyId, String p8, String key) {
+        return new AppleLogin(id, team, keyId, p8, new LoginTokenVault(key, jdbc), new TokenRevoker(), new LoginAddresses());
+    }
+
     private GoogleLogin google(String id, String secret, String key) {
         return new GoogleLogin(id, secret, new LoginTokenVault(key, jdbc), new TokenRevoker(), new LoginAddresses());
     }

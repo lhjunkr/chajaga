@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authoriza
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 
@@ -20,7 +21,9 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
  * 세션에 따로 적으면, 앱에서 시작했다가 그만둔 뒤 같은 브라우저에서 한 보통 로그인까지 앱 로그인으로 잘못 본다.
  * 그래서 스프링이 state 와 함께 보관하는 요청 정보에 넣고, 회사가 돌려보냈을 때 꺼내 요청 속성으로 넘긴다. 주소로는 바꿀 수 없다.
  *
- * 배경: docs/decisions.md D-088
+ * 범위를 보내면 안 되는 회사(애플)의 범위도 여기서 뺀다.
+ *
+ * 배경: docs/decisions.md D-088 · D-089
  */
 final class AppLoginRequests implements OAuth2AuthorizationRequestResolver, AuthorizationRequestRepository<OAuth2AuthorizationRequest> {
 
@@ -30,7 +33,10 @@ final class AppLoginRequests implements OAuth2AuthorizationRequestResolver, Auth
     private final OAuth2AuthorizationRequestResolver resolver;
     private final AuthorizationRequestRepository<OAuth2AuthorizationRequest> saved = new HttpSessionOAuth2AuthorizationRequestRepository();
 
-    AppLoginRequests(ClientRegistrationRepository registrations) {
+    private final LoginProviders providers;
+
+    AppLoginRequests(ClientRegistrationRepository registrations, LoginProviders providers) {
+        this.providers = providers;
         this.resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
     }
 
@@ -41,12 +47,18 @@ final class AppLoginRequests implements OAuth2AuthorizationRequestResolver, Auth
 
     @Override
     public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-        return withChallenge(request, resolver.resolve(request));
+        return withoutScope(withChallenge(request, resolver.resolve(request)));
     }
 
     @Override
     public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
-        return withChallenge(request, resolver.resolve(request, clientRegistrationId));
+        return withoutScope(withChallenge(request, resolver.resolve(request, clientRegistrationId)));
+    }
+
+    /** 주소에서만 뺀다. 요청 정보에는 남아 있어야 스프링이 id_token 을 확인한다. 요청을 다시 만들면 되살아나므로 마지막에 한다. */
+    private OAuth2AuthorizationRequest withoutScope(OAuth2AuthorizationRequest to) {
+        return to == null || !providers.require(to.getAttribute(OAuth2ParameterNames.REGISTRATION_ID)).asksNoScope() ? to
+                : OAuth2AuthorizationRequest.from(to).parameters(p -> p.remove(OAuth2ParameterNames.SCOPE)).build();
     }
 
     private static OAuth2AuthorizationRequest withChallenge(HttpServletRequest request, OAuth2AuthorizationRequest to) {
