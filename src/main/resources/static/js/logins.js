@@ -1,4 +1,4 @@
-// 로그인 회사의 버튼과, 이 기기에서 마지막에 쓴 로그인. 배경: docs/decisions.md D-085 · D-086 · D-087
+// 로그인 회사의 버튼과, 이 기기에서 마지막에 쓴 로그인. 배경: docs/decisions.md D-085 · D-086 · D-087 · D-088
 // 어느 회사를 켰는지는 서버가 정한다(GET /api/v1/me 의 loginProviders). 이 표에 없는 회사는 버튼을 보이지 않는다.
 (function (global) {
   "use strict";
@@ -42,9 +42,15 @@
     return svg;
   }
 
-  // 구글은 앱 안의 웹 화면에서 로그인하는 것을 막는다. 아이폰 앱(mobile/ios)에서는 앱용 로그인을 만들 때까지 버튼을 숨긴다
+  // 구글은 앱 안의 웹 화면에서 로그인하는 것을 막는다. 아이폰 앱에서는 앱이 여는 시스템 로그인 창(mobile/ios 의 LoginWindow)을 쓰고,
+  // 그 창이 없는 옛 앱이면 버튼을 숨긴다
+  const APP_WINDOW = ["google"];
+  function appWindow() {
+    const handlers = global.webkit && global.webkit.messageHandlers;
+    return (handlers && handlers.chajagaLogin) || null;
+  }
   function usable(id) {
-    return Object.hasOwn(ALL, id) && !(id === "google" && /ChajagaApp/.test(navigator.userAgent));
+    return Object.hasOwn(ALL, id) && !(APP_WINDOW.includes(id) && /ChajagaApp/.test(navigator.userAgent) && !appWindow());
   }
 
   function known(ids) {
@@ -53,7 +59,36 @@
 
   function name(id) { return Object.hasOwn(ALL, id) ? ALL[id].name : null; }
 
-  function go(id) { location.assign("/oauth2/authorization/" + id); }
+  function go(id) {
+    if (APP_WINDOW.includes(id) && appWindow()) appLogin(id);
+    else location.assign("/oauth2/authorization/" + id);
+  }
+
+  function base64(bytes) {
+    return btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  // 앱의 로그인 창에서 로그인하고 결과를 이 화면으로 받는다. verifier 는 이 화면만 알고 밖으로는 해시만 나간다.
+  // 그래서 돌아온 code 를 누가 보더라도 이 화면에서만 쓸 수 있다. 서버 쪽: AppLogin, 배경: D-088
+  let busy = false;
+  async function appLogin(id) {
+    if (busy) return;
+    busy = true;
+    let failed = "error";
+    try {
+      const verifier = base64(crypto.getRandomValues(new Uint8Array(32)));
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const reply = await appWindow().postMessage({ provider: id, challenge: base64(new Uint8Array(hash)) });
+      if (reply.login === "cancel") failed = "cancel";
+      else if (reply.code) {
+        const response = await fetch("/api/v1/login/app", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: reply.code, verifier: verifier }) });
+        if (response.ok) failed = null;
+      }
+    } catch (e) { /* 실패로 알린다 */ }
+    busy = false;
+    location.assign(failed ? "/?login=" + failed : "/");
+  }
 
   // 시작 화면의 큰 버튼. onclick 은 돌아올 곳을 적은 뒤 go 를 부른다
   function startButton(id, onclick) {

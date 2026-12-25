@@ -17,6 +17,7 @@ final class WebViewController: UIViewController {
         self.start = start
         configuration = WKWebViewConfiguration()
         configuration.applicationNameForUserAgent = Self.agent
+        configuration.userContentController.addScriptMessageHandler(LoginWindow(), contentWorld: .page, name: LoginWindow.name)
         #if DEBUG
         // 끊김 시험: 컴퓨터의 시험용 프록시(offline-proxy.py)를 거치게 해, 프록시를 끄면 앱만 인터넷이 끊긴다
         if #available(iOS 17, *), ProcessInfo.processInfo.environment["CHAJAGA_PROXY"] != nil {
