@@ -67,4 +67,9 @@ assert.deepEqual(off("직접 방문 또는 우편 제출"), ["방문 · 우편",
 assert.deepEqual(off("□ 온라인 신청: 기금e든든 홈페이지\n□ 은행 방문 신청", ["ONLINE", "OFFLINE"]), ["방문", false]);
 assert.deepEqual(off("방문 또는 이메일 접수(a@korea.kr)"), ["방문", false]);
 for (const t of ["온라인 신청만 가능(방문접수 불가)", "이메일, 우편, 방문접수 및 기타 방법을 통한 지원 불인정", "전자우편 제출", "온라인 신청 및 방문 이용", null]) assert.deepEqual(off(t), [null, false], t);
+// parts.js 의 숫자 굵게. 화면 없이 굵은 글만 모은다
+const page = {}, tag = () => ({ kids: [], setAttribute() {}, append(c) { this.kids.push(c); } });
+new Function("window", "document", readFileSync(new URL("../../main/resources/static/js/parts.js", import.meta.url), "utf8"))(page, { createElement: tag });
+const strong = (t) => page.Parts.bold(t).filter((p) => typeof p !== "string").map((p) => p.kids.join("").trim());
+for (const [t, want] of [["12:00~13:00 점심시간 제외", ["12", "00~13", "00"]], ["3 점검", ["3"]], ["2점포", ["2"]], ["80점", ["80점"]], ["80점 이상", ["80점"]], ["80점을 넘으면", ["80점"]], ["80점이상", ["80점"]], ["4,500만원", ["4,500만원"]]]) assert.deepEqual(strong(t), want, t);
 console.log("plain-rules OK");
