@@ -500,11 +500,10 @@
     return P.row("조건에 맞는 정책 전체 보기", null, "/all.html#" + new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask"; })));
   }
 
-  // 1순위는 큰 카드, 2 ~ 3순위는 목록 줄. pairs = [[정책, 추천 이유]]
+  // 추천된 정책은 순위와 상관없이 모두 같은 카드. pairs = [[정책, 추천 이유]]
   function picks(pairs, byAi) {
     const ai = byAi || pairs.some(function (p) { return p[0].card || p[0].annualKrw; });
-    return [bestCard(pairs[0][0], pairs[0][1]),
-      pairs.length > 1 && h("div", { class: "rows" }, pairs.slice(1).map(function (p) { return pickRow(p[0], p[1]); })),
+    return [pairs.map(function (p) { return bestCard(p[0], p[1]); }),
       ai && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요."),
       h("p", { class: "sub" }, "찾아가는 정부 기관이 아니에요. 최종 자격은 신청처에서 확인하세요.")];
   }
@@ -592,7 +591,7 @@
     const card = item.card, checks = item.checks.map(function (c) { return CHECKS[c]; });
     return h("section", { class: "card best" },
       h("h2", { class: "two-lines" }, item.title),
-      card && (card.amount || !item.annualKrw) ? moneyBox(card, item.title) : what(item) && money([what(item)]),
+      card && (card.amount || !item.annualKrw) ? moneyBox(card, item.title).filter(function (line) { return line && line.textContent; }) : what(item) && money([what(item)]),
       reason && h("p", null, reason),
       card && h("p", { class: "sub" }, [card.kinds.join(" · "), "대상: " + (card.target || "") + (card.targetCheck ? (card.target ? " (확인 필요)" : "확인 필요") : "")].filter(Boolean).join(", ")),
       h("p", { class: "sub" }, [item.org, "출처 " + (SOURCES[item.source] || item.source)].filter(Boolean).join(", ")),
@@ -600,17 +599,6 @@
       due(item.applyStartDate, item.applyEndDate, item.checks.indexOf("PERIOD") >= 0),
       cautions(item).map(function (t) { return h("p", { class: "box" }, t); }),
       act(journeys.get(item.policyId) ? "이어서 하기" : "자격 확인하기", function () { return begin(item); }));
-  }
-
-  function pickRow(item, reason) {
-    const amount = what(item), box = h("div");
-    const near = item.applyEndDate && due(item.applyStartDate, item.applyEndDate, false);
-    box.append(P.row(h("span", { class: "two-lines" }, item.title), [amount && h("span", null, amount), reason || (item.card && item.card.summary),
-      near && near.classList.contains("soon") && near, cautions(item)], async function () {
-      const result = await begin(item);
-      if (!result.ok) box.prepend(errorBox(result.message));
-    }));
-    return box;
   }
 
   // ---- 3 ~ 6. 고른 정책 ----------------------------------------------------------
