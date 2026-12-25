@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -22,11 +21,10 @@ import org.springframework.web.context.WebApplicationContext;
         "naver.login.client-id=top-secret-2", "naver.login.client-secret=top-secret-2",
         "google.login.client-id=top-secret-3", "google.login.client-secret=top-secret-3",
         "apple.login.client-id=top-secret-4", "apple.login.team-id=top-secret-4", "apple.login.key-id=top-secret-4", "apple.login.private-key=top-secret-4",
-        "login.token-key=" + LoginTokenVaultTest.KEY, "login.off=naver"})
+        "login.token-key=" + LoginTokenVaultTest.KEY, "login.off=naver", "admin.token=test-admin-token"})
 class LoginSomeKeysTest {
 
     @Autowired WebApplicationContext context;
-    @Value("${admin.token}") String adminToken;
     MockMvc mvc;
 
     @BeforeEach
@@ -48,7 +46,7 @@ class LoginSomeKeysTest {
     @Test
     void 관리자만_회사별_상태를_보고_키의_값은_보이지_않는다() throws Exception {
         mvc.perform(get("/api/v1/admin/logins")).andExpect(status().isUnauthorized());
-        String body = mvc.perform(get("/api/v1/admin/logins").header("X-Admin-Token", adminToken))
+        String body = mvc.perform(get("/api/v1/admin/logins").header("X-Admin-Token", "test-admin-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].state").value("설정 오류")).andExpect(jsonPath("$[0].problem").value("비어 있는 설정: KAKAO_CLIENT_SECRET"))
                 .andExpect(jsonPath("$[1].state").value("꺼짐"))

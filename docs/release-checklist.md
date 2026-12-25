@@ -13,7 +13,7 @@
 | 기능 | 켜는 데 필요한 서버 설정 (`~/policy/.env` · 서버 `docker-compose.yml`) | 외부 설정 |
 |---|---|---|
 | 카카오 로그인 · 즐겨찾기 서버 저장 · 탈퇴 | `KAKAO_CLIENT_ID` · `KAKAO_CLIENT_SECRET` · `KAKAO_ADMIN_KEY` | Kakao Developers → 카카오 로그인 → Redirect URI에 `https://chajaga.com/login/oauth2/code/kakao` |
-| 네이버 · 구글 · 애플 로그인 | [`login-setup.md`](login-setup.md) 3장 | 같은 문서의 회사별 절차 |
+| 네이버 · 구글 · 애플 로그인 | [`login-setup.md`](login-setup.md) 4장 | 같은 문서의 회사별 절차 |
 | 관리자 화면 | 카카오 3개 + `ADMIN_KAKAO_MEMBER_NOS` | — |
 | 알림 구독 | `RESEND_API_KEY` (운영용 키) | Resend 도메인 `mail.chajaga.com` 인증 완료 상태 |
 
