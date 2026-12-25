@@ -1,4 +1,4 @@
-// 로그인 회사의 버튼과, 이 기기에서 마지막에 쓴 로그인. 배경: docs/decisions.md D-085 · D-086
+// 로그인 회사의 버튼과, 이 기기에서 마지막에 쓴 로그인. 배경: docs/decisions.md D-085 · D-086 · D-087
 // 어느 회사를 켰는지는 서버가 정한다(GET /api/v1/me 의 loginProviders). 이 표에 없는 회사는 버튼을 보이지 않는다.
 (function (global) {
   "use strict";
@@ -6,7 +6,8 @@
   const LAST_KEY = "chajaga.lastLogin";
   const ALL = {
     kakao: { name: "카카오", logo: function () { return global.Parts.kakao(); } },
-    naver: { name: "네이버", logo: naver }
+    naver: { name: "네이버", logo: naver },
+    google: { name: "구글", logo: google, start: "Google로 계속하기" }
   };
 
   // N 로고. 모양 · 색을 바꿀 수 없고 16px 이상, 글자보다 커야 한다: https://developers.naver.com/docs/login/bi/bi.md
@@ -20,8 +21,34 @@
     return svg;
   }
 
+  // G 로고. 네 가지 색과 비율을 바꿀 수 없고 흰 바탕에 둔다. 문구는 권장 문구 "Continue with Google"을 옮긴 것: https://developers.google.com/identity/branding-guidelines
+  function google() {
+    const svg = global.Parts.icon("back"), path = svg.firstChild;
+    svg.setAttribute("viewBox", "0 0 48 48");
+    svg.setAttribute("width", 20);
+    svg.setAttribute("height", 20);
+    svg.setAttribute("stroke", "none");
+    svg.replaceChildren.apply(svg, [
+      ["#EA4335", "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"],
+      ["#4285F4", "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"],
+      ["#FBBC05", "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"],
+      ["#34A853", "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"]
+    ].map(function (p) {
+      const one = path.cloneNode();
+      one.setAttribute("fill", p[0]);
+      one.setAttribute("d", p[1]);
+      return one;
+    }));
+    return svg;
+  }
+
+  // 구글은 앱 안의 웹 화면에서 로그인하는 것을 막는다. 아이폰 앱(mobile/ios)에서는 앱용 로그인을 만들 때까지 버튼을 숨긴다
+  function usable(id) {
+    return Object.hasOwn(ALL, id) && !(id === "google" && /ChajagaApp/.test(navigator.userAgent));
+  }
+
   function known(ids) {
-    return (Array.isArray(ids) ? ids : []).filter(function (id) { return Object.hasOwn(ALL, id); });
+    return (Array.isArray(ids) ? ids : []).filter(usable);
   }
 
   function name(id) { return Object.hasOwn(ALL, id) ? ALL[id].name : null; }
@@ -31,7 +58,7 @@
   // 시작 화면의 큰 버튼. onclick 은 돌아올 곳을 적은 뒤 go 를 부른다
   function startButton(id, onclick) {
     return global.Parts.h("button", { type: "button", class: "btn " + id + "-start", onclick: function () { onclick(id); } },
-      ALL[id].logo(), ALL[id].name + "로 시작하기");
+      ALL[id].logo(), ALL[id].start || ALL[id].name + "로 시작하기");
   }
 
   // 화면 위의 작은 버튼. 카카오만 켜져 있으면 바로 카카오로 가고, 그 밖에는 고르는 화면(/#login)을 연다. 바로 가면 true

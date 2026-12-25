@@ -75,6 +75,18 @@ class LoginTokenVaultTest {
         assertTrue(assertThrows(IllegalStateException.class, () -> naver("id", "", KEY)).getMessage().contains("NAVER_CLIENT_SECRET"));
     }
 
+    @Test
+    void 구글도_키_세_개가_모두_있어야_한다() {
+        assertFalse(google("", "", "").enabled());
+        assertTrue(google("id", "secret", KEY).enabled());
+        assertTrue(assertThrows(IllegalStateException.class, () -> google("id", "secret", "")).getMessage().contains("LOGIN_TOKEN_KEY"));
+        assertTrue(assertThrows(IllegalStateException.class, () -> google("", "secret", KEY)).getMessage().contains("GOOGLE_CLIENT_ID"));
+    }
+
+    private GoogleLogin google(String id, String secret, String key) {
+        return new GoogleLogin(id, secret, new LoginTokenVault(key, jdbc), new TokenRevoker(), new LoginAddresses());
+    }
+
     private NaverLogin naver(String id, String secret, String key) {
         return new NaverLogin(id, secret, new LoginTokenVault(key, jdbc), new TokenRevoker(), new LoginAddresses());
     }

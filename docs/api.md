@@ -22,7 +22,7 @@
 | `GET` | `/api/v1/policies/{id}/coach` | 고른 정책의 신청 안내: 조건 · 신청 경로 · `ai`(표시 기준을 넘은 칸만) · `documents` · `original`(원문). `questions`(자격 질문 · 직접 확인할 문장, 없거나 원문이 바뀌었으면 `null`) · `medianIncome`. 질문의 답은 받지 않음(D-055). 상세 조회와 합쳐 1분 30번 (D-050) |
 | `POST` | `/api/v1/usage/journey?step=MOVED` | 여정 단계 도달 · 막힘(`BLOCKED.LOGIN` 등) 횟수에 1 더하기(비회원 포함, `204`). 정책 번호는 받지 않음 (D-048) |
 | `GET` | `/api/v1/me` | 로그인 상태 `{loginAvailable, loginProviders, loggedIn}` — `loginProviders`는 켜진 로그인 회사(지금은 `kakao`). 로그인했을 때만 로그인한 회사(`provider`)와 CSRF 토큰(`csrfHeader` · `csrfToken`)을 함께 줌. 비로그인에게는 세션 · 쿠키를 만들지 않음 (D-031) |
-| `GET` | `/oauth2/authorization/{kakao · naver}` | 로그인 시작(그 회사로 `302`). 켜지 않은 회사면 `/?login=error`. 같은 IP에서 1분에 10번까지. 로그인이 끝나면 `/`로 돌아옴 |
+| `GET` | `/oauth2/authorization/{kakao · naver · google}` | 로그인 시작(그 회사로 `302`). 켜지 않은 회사면 `/?login=error`. 같은 IP에서 1분에 10번까지. 로그인이 끝나면 `/`로 돌아옴 |
 | `POST` | `/logout` | 로그아웃(`204`). `X-CSRF-TOKEN` 헤더 필수 — 값은 `GET /api/v1/me`에서 받음 |
 | `GET` | `/api/v1/me/favorites` | (로그인) 서버에 저장된 즐겨찾기 — 지금의 제목 · 분류 · 마감일 `{items, max}` |
 | `PUT` · `DELETE` | `/api/v1/me/favorites/{policyId}` | (로그인 · CSRF) 저장 · 해제 `204`. 없는 정책 `404`, 200개 넘으면 `409`, 건강 관련 정책은 저장하지 않고 `422`(브라우저에만, D-047) |

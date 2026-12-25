@@ -64,6 +64,8 @@ tasks.named('test') {
 	// 다른 회사의 로그인은 끈 상태가 기본이다. 로컬 .env 에 진짜 키가 있어도 쓰지 않는다. 켠 상태는 LoginFlowTest 가 가짜 키로 시험한다.
 	systemProperty 'naver.login.client-id', ''
 	systemProperty 'naver.login.client-secret', ''
+	systemProperty 'google.login.client-id', ''
+	systemProperty 'google.login.client-secret', ''
 	systemProperty 'login.token-key', ''
 	// 테스트는 실제 Resend 로 메일을 보내지 않는다. 로컬 .env 의 실제 키보다 이 값이 우선한다.
 	// 신청 · 확인 흐름은 SubscriptionApiTest 가 가짜 발송기(FakeEmailSender)로, 요청 형식은 ResendEmailSenderTest 가 가짜 서버로 확인한다.

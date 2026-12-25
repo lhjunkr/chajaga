@@ -3,6 +3,7 @@ package kr.hojun.policymatch.auth;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.CookieManager;
@@ -30,17 +31,19 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.client.RestClientException;
 
 /** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085 · D-086) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"kakao.login.admin-key=test-admin-key", "admin.kakao-member-nos=9000000202",
                 "naver.login.client-id=test-naver-client", "naver.login.client-secret=test-naver-secret",
+                "google.login.client-id=test-google-client", "google.login.client-secret=test-google-secret",
                 "login.token-key=" + LoginTokenVaultTest.KEY})
 class LoginFlowTest {
 
     static final FakeLoginServer COMPANY = new FakeLoginServer();
     static final List<String> NOS = List.of("9000000201", "9000000202", "aB+/9000000203=_-");
-    static final List<String> COMPANIES = List.of("kakao", "naver");
+    static final List<String> COMPANIES = List.of("kakao", "naver", "google");
 
     @TestConfiguration
     static class ToFakeServer {
@@ -61,6 +64,7 @@ class LoginFlowTest {
     @Autowired MemberStore members;
     @Autowired MemberSessions sessions;
     @Autowired LoginTokenVault vault;
+    @Autowired GoogleLogin google;
 
     private static int ip = 0;
 
@@ -208,6 +212,47 @@ class LoginFlowTest {
         assertEquals("naver", COMPANY.unlinks.get(0).company());
         assertEquals(Map.of("client_id", "test-naver-client", "client_secret", "test-naver-secret", "token", token, "token_type_hint", "refresh_token"),
                 COMPANY.unlinks.get(0).form());
+    }
+
+    @Test
+    void 구글은_처음_한_번만_토큰을_주므로_다시_로그인해도_맡겨_둔_것으로_끊는다() throws Exception {
+        Browser phone = new Browser();
+        phone.login("google");
+        long id = members.find("google", COMPANY.memberNo).orElseThrow();
+        String token = vault.open("google", id, vault.sealed(id).orElseThrow());
+        phone.login("google");
+        assertEquals(token, vault.open("google", id, vault.sealed(id).orElseThrow()));
+
+        assertEquals(204, phone.withdraw());
+
+        assertTrue(vault.sealed(id).isEmpty());
+        assertEquals(1, COMPANY.unlinks.size());
+        assertEquals("google", COMPANY.unlinks.get(0).company());
+        assertEquals(Map.of("token", token), COMPANY.unlinks.get(0).form());
+        phone.login("google");
+        assertTrue(vault.sealed(members.find("google", COMPANY.memberNo).orElseThrow()).isPresent(), "끊은 뒤 다시 가입하면 새 토큰을 받는다");
+    }
+
+    @Test
+    void 이용자가_구글에서_먼저_끊었으면_실패로_보지_않는다() {
+        COMPANY.unlinkStatus = 400;
+        COMPANY.unlinkBody = "{\"error\":\"invalid_token\"}";
+        assertTrue(google.disconnect("1", "t"));
+        COMPANY.unlinkBody = "{\"error\":\"invalid_request\"}";
+        assertThrows(RestClientException.class, () -> google.disconnect("1", "t"));
+        assertFalse(google.disconnect("1", null), "맡겨 둔 토큰이 없으면 부르지 않는다");
+    }
+
+    @Test
+    void 구글에는_회원번호만_요청하고_갱신_토큰을_달라고_한다() throws Exception {
+        String to = location(new Browser().send("GET", app("/oauth2/authorization/google")));
+        Map<String, String> q = FakeLoginServer.form(URI.create(to).getRawQuery());
+        assertTrue(to.startsWith(COMPANY.url("https://accounts.google.com/o/oauth2/v2/auth?")), to);
+        assertEquals("openid", q.get("scope"));
+        assertEquals("offline", q.get("access_type"));
+        assertEquals(app("/login/oauth2/code/google"), q.get("redirect_uri"));
+        assertEquals("S256", q.get("code_challenge_method"));
+        assertFalse(q.getOrDefault("nonce", "").isEmpty());
     }
 
     @Test
