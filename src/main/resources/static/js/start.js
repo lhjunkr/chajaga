@@ -474,7 +474,7 @@
         { chip: conditionChip(), dock: button("조건 바꾸기", function () { go("q=me"); }) });
       return;
     }
-    show("이 정책부터\n신청해 보세요", null, 1, picks(data.items.map(function (item) { return [item, null]; }), data.excluded, false),
+    show("이 정책부터\n신청해 보세요", null, 1, picks(data.items.map(function (item) { return [item, null]; }), false),
       { chip: conditionChip(), menu: reportMenu("추천", data.items.map(function (p) { return p.title + " (정책 " + p.policyId + ")"; })) });
   }
 
@@ -495,11 +495,10 @@
   }
 
   // 1순위는 큰 카드, 2 ~ 3순위는 목록 줄. pairs = [[정책, 추천 이유]]
-  function picks(pairs, excluded, byAi) {
+  function picks(pairs, byAi) {
     const ai = byAi || pairs.some(function (p) { return p[0].card || p[0].annualKrw; });
     return [bestCard(pairs[0][0], pairs[0][1]),
       pairs.length > 1 && h("div", { class: "rows" }, pairs.slice(1).map(function (p) { return pickRow(p[0], p[1]); })),
-      excludedBox(excluded),
       ai && h("p", { class: "sub" }, P.grade("ai"), " 원문과 다르면 원문이 맞아요."),
       h("p", { class: "sub" }, "찾아가는 정부 기관이 아니에요. 최종 자격은 신청처에서 확인하세요.")];
   }
@@ -539,24 +538,13 @@
     ];
     if (data.items.length === 0) {
       show("맞는 정책을 못 찾았어요", "넣은 조건 안에는 적어 주신 문장에 맞는 정책이 없어요.", 1, [notes, h("div", { class: "rows plain" },
-        P.row("나이 · 사는 곳 바꾸기", null, function () { go("q=me"); }), allRow(query)), excludedBox(data.excluded)],
+        P.row("나이 · 사는 곳 바꾸기", null, function () { go("q=me"); }), allRow(query))],
         { chip: asked, dock: button("다르게 적어 보기", function () { go("q=need"); }) });
       return;
     }
     show(data.near ? "가장 가까운 정책 " + data.items.length + "개" : "이 정책부터\n신청해 보세요", data.near ? "딱 맞는 정책은 없지만, 도움이 될 수 있어요" : null, 1,
-      [notes, picks(data.items.map(function (p) { return [p.policy, p.reason]; }), data.excluded, data.mode === "AI")],
+      [notes, picks(data.items.map(function (p) { return [p.policy, p.reason]; }), data.mode === "AI")],
       { chip: asked, menu: reportMenu("추천", data.items.map(function (p) { return p.policy.title + " (정책 " + p.policy.policyId + ")"; })) });
-  }
-
-  // 신청 대상이 달라 뺀 정책. 잘못 뺀 것을 사용자가 찾을 수 있게 목록을 열어 볼 수 있다
-  function excludedBox(excluded) {
-    if (!excluded || excluded.count === 0) return null;
-    return h("details", { class: "excluded" },
-      h("summary", null, "신청 대상이 달라 뺀 정책 " + excluded.count + "건 보기"),
-      h("ul", null, excluded.items.map(function (e) {
-        return h("li", null, h("a", { href: "/p/" + e.policyId, target: "_blank", rel: "noopener" }, e.title), h("span", { class: "sub" }, " " + e.target + "만"));
-      })),
-      excluded.count > excluded.items.length && h("p", { class: "sub" }, "앞의 " + excluded.items.length + "건만 보여요."));
   }
 
   function reportMenu(where, options) {
