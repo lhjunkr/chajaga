@@ -1,9 +1,9 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
-//   (없음)                          처음 화면. 전에 넣은 조건이 다 있으면 필요한 도움부터
+//   (없음)                          처음 화면. 저장한 내 정보가 있으면 필요한 도움부터
 //   #q=me · need                    내 조건 · 필요한 도움. 옛 주소(#q=age 등)는 내 조건을 연다. 답은 주소에 넣지 않고 이 탭의 sessionStorage 에 둔다
-//   #my                             진행 중인 신청 · 끝난 신청
+//   #my                             내 정보: 기본 정보 · 내가 신청한 정책
 //   #age=25&sido=11                 추천 3개 (열쇠 이름은 전체 보기 화면과 같다. 옛 주소의 &tab=housing 도 읽는다)
 //   #age=25&sido=11&ask=1           문장으로 찾기 결과. 문장은 주소 · 저장소에 넣지 않고 이 화면의 변수에만 둔다
 //   #p=123  ·  #p=123&step=docs     고른 정책. step 이 없으면 여정의 상태가 화면을 정한다
@@ -31,6 +31,7 @@
   const backButton = document.getElementById("back");
   const logo = document.getElementById("logo");
   const Conditions = window.ChajagaConditions;
+  const My = window.ChajagaMy;
 
   const PURPOSES = [["housing", "집 · 월세"], ["welfare", "생활비 · 돈 모으기"], ["jobs", "일자리"], ["education", "배우기"]];
   const SOURCES = { youth: "온통청년", kstartup: "K-Startup", myhome: "마이홈", alio: "잡알리오", cleaneye: "클린아이 잡플러스" };
@@ -68,7 +69,9 @@
   }
 
   let session = null;          // 로그인했을 때 { csrfHeader, csrfToken }
-  let profile = null;          // 서버에 저장한 조건
+  let profile = null;          // 서버에 저장한 내 정보
+  let profileKnown = false;    // 서버에 저장한 것이 있는지 확인했는가. 모르면 묻지 않는다
+  let tabOnly = false;         // 브라우저에 저장하지 못해 이 탭에서만 기억하는가
   let sidoList = [], jobList = [];
   let coach = null;            // 지금 보고 있는 정책의 신청 안내
   let loginFailed = false;     // 로그인하러 갔다가 로그인하지 못하고 돌아왔는가
@@ -90,6 +93,10 @@
     try { return sessionStorage.getItem(key); } catch (e) { return null; }
   }
 
+  function drop() {
+    Array.from(arguments).forEach(function (key) { try { sessionStorage.removeItem(key); } catch (e) { /* 저장공간을 쓸 수 없는 브라우저 */ } });
+  }
+
   async function getJson(url) {
     let response;
     try {
@@ -102,7 +109,7 @@
     return data;
   }
 
-  // step: 0 조건 · 1 추천 · 2 ~ 4 고른 정책 · null 진행 중인 신청
+  // step: 0 조건 · 1 추천 · 2 ~ 4 고른 정책 · null 내 정보
   // more: { kicker 제목 위 작은 글, chip 제목 위 눌러서 고치는 글, dock 아래 고정 버튼, meter [지금, 전체, 읽을 글], white 흰 바탕,
   //         tab 하단 메뉴 칸, back 화살표, menu 더보기에 넣을 버튼,
   //         compact 낮은 화면에서 위쪽을 줄임 }
@@ -221,19 +228,26 @@
     return out;
   }
 
-  // 내 조건 화면에 적힌 그대로 { age, sido, job, income }. 이 탭에서 답한 것 → 마지막 추천 → 서버에 저장한 것
+  // 저장한 내 정보. 로그인해서 서버에 있으면 그것, 아니면 이 브라우저의 것
+  function saved() {
+    return profile || My.read();
+  }
+
+  // 내 조건 화면에 적힌 그대로 { age, sido, job, income }. 이 탭에서 적던 것 → 저장한 내 정보 → 마지막 추천
   function written() {
-    const from = [recall(DRAFT_KEY), recall(PICK_KEY)].find(Boolean);
-    const q = new URLSearchParams(from || ""), old = from ? {} : profile || {}, out = {};
-    Conditions.FIELDS.forEach(function (key) {
-      out[key] = q.get(key) || (old[key] === null || old[key] === undefined ? "" : String(old[key]));
-    });
+    const own = saved(), draft = recall(DRAFT_KEY);
+    return fields(draft || !own ? new URLSearchParams(draft || recall(PICK_KEY) || "") : new URLSearchParams(own));
+  }
+
+  function fields(q) {
+    const out = {};
+    Conditions.FIELDS.forEach(function (key) { out[key] = q.get(key) || ""; });
     return out;
   }
 
   // 그중 쓸 수 있는 값만. 틀리게 적은 칸과 목록에 없는 코드는 빈칸으로 본다
-  function values() {
-    const out = written();
+  function values(from) {
+    const out = from || written();
     Conditions.FIELDS.forEach(function (key) {
       const known = key === "sido" ? nameOf(sidoList, out[key]) : key === "job" ? nameOf(jobList, out[key]) : true;
       out[key] = known && Conditions.read(key, out[key]).value || "";
@@ -256,10 +270,11 @@
   // 조건 두 화면 가운데 하나. 꼭 필요한 조건이 비어 있으면 내 조건을 연다
   function condition(want, message) {
     coach = null;
+    if (want === "need" && saved()) drop(DRAFT_KEY);   // 저장하지 않고 고치다 만 값은 쓰지 않는다
     const v = values(), step = Conditions.open(want, v), first = !new URLSearchParams(location.hash.slice(1)).has("q");
     const at = Conditions.STEPS.indexOf(step) + 1, total = Conditions.STEPS.length, screen = CONDITIONS[step](v);
     if (first && step === "me") history.replaceState({ n: here, step: "me" }, "");
-    show(screen.title, screen.lead, 0, [message && errorBox(message), screen.body, first && notGov()], {
+    show(screen.title, screen.lead, 0, [message && errorBox(message), step === "need" && askSave(), screen.body, first && notGov()], {
       kicker: first && step === "me" && "받을 수 있는 정책, 신청 끝까지 같이 가요",
       meter: [at, total, total + "단계 중 " + at + "단계, " + screen.name],
       dock: screen.dock, tab: first ? "find" : null, back: !first, compact: step === "me"
@@ -321,7 +336,8 @@
         entry("job", "취업 상태", select(jobList, v.job)),
         entry("income", "연소득", numberInput(typed.income, "예: 2400 (비워도 돼요)"), "만원", true)
       ];
-      const form = h("form", { id: "me", class: "entries", novalidate: true, onsubmit: function (event) {
+      const next = h("button", { type: "submit", class: "btn", form: "me" }, "저장하고 다음");
+      const form = h("form", { id: "me", class: "entries", novalidate: true, onsubmit: async function (event) {
         event.preventDefault();
         const good = {};
         let wrong = null;
@@ -336,9 +352,14 @@
           return;
         }
         put(good);
-        go("q=need");
+        next.disabled = true;
+        const result = await saveInfo(good);
+        next.disabled = false;
+        dock.querySelectorAll("[role=alert]").forEach(function (e) { e.remove(); });
+        if (result.ok) go("q=need");
+        else next.before(errorBox(result.message));
       } }, entries.map(function (e) { return e.row; }));
-      return { name: "내 조건", title: "나에 대해 알려 주세요", body: form, dock: h("button", { type: "submit", class: "btn", form: form.id }, "다음") };
+      return { name: "내 조건", title: "나에 대해 알려 주세요", lead: savedWhere(), body: form, dock: next };
     },
     need: function (v) {
       const ask = h("textarea", { class: "need", rows: 3, maxlength: 200, placeholder: "예: 취준 중인데 생활비가 부족해요", "aria-labelledby": "heading", "aria-describedby": "ask-note" });
@@ -356,26 +377,31 @@
         if (sentence) q.set("ask", "1");
         go(q.toString());
       };
-      const old = profile && profile.updatedOn && profile.updatedOn.slice(0, 4) !== todayKst().slice(0, 4);
+      const own = saved(), old = own && own.updatedOn && own.updatedOn.slice(0, 4) !== todayKst().slice(0, 4);
       return { name: "필요한 도움", title: "어떤 도움이 필요하세요?", lead: "편하게 한 문장으로 적어 주세요. 비워 두면 조건만으로 골라요.", body: [
         h("button", { type: "button", class: "mine", onclick: function () { go("q=me"); } },
           h("span", null, Conditions.summary(v, function (kind, code) { return nameOf(kind === "sido" ? sidoList : jobList, code); })), h("b", null, "수정")),
+        tabOnly && h("p", { class: "sub" }, "이 브라우저에는 저장할 수 없어, 이 탭을 닫으면 내 정보가 지워져요."),
         old && h("p", { class: "msg" }, "지난해에 저장한 나이입니다. 생일이 지났으면 고쳐 주세요."),
         ask,
         h("div", { class: "examples", role: "group", "aria-label": "예시. 누르면 위에 적혀요" }, ["생활비", "월세", "자격증", "일자리"].map(function (t) {
           return button(t, function () { ask.value = t; ask.focus(); }, "example");
         })),
         h("p", { id: "ask-note", class: "sub" }, "적은 문장은 저장하지 않아요. 정책을 고를 때만 AI(Google, 미국)로 보내요. 이름 · 연락처는 적지 마세요. ",
-          h("a", { href: "/privacy.html#ai" }, "처리방침 보기")),
-        session && profileButtons(query)
+          h("a", { href: "/privacy.html#ai" }, "처리방침 보기"))
       ], dock: button("정책 찾기", find) };
     }
   };
 
-  // 추천을 본 조건을 적어 둔다. 고치던 답(draft)도 같은 값으로 맞춘다
+  // 추천을 본 조건을 적어 둔다. 저장한 내 정보가 없으면 고치던 답(draft)도 같은 값으로 맞춘다.
+  // 있으면 그대로 둔다 → 남이 보낸 추천 주소를 열어도 내 정보가 바뀌지 않는다
   function keep(query) {
     remember(PICK_KEY, query.toString());
-    remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString());
+    redraft(query);
+  }
+
+  function redraft(query) {
+    if (!saved()) remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString());
   }
 
   // 서버의 SentencePrivacy 와 같은 규칙. 보내기 전에 브라우저에서 먼저 가린다
@@ -386,25 +412,59 @@
       .replace(/(^|\D)(?:\+?82[-.\s]?0?|0)\d{1,2}[-.\s)]?\d{3,4}[-.\s]?\d{4}(?!\d)/g, "$1[전화번호]");
   }
 
-  // ---- 1'. 진행 중인 신청 --------------------------------------------------------
+  // ---- 1'. 내 정보 ---------------------------------------------------------------
   // 로그인하지 않아도 이 브라우저의 기록으로 보인다
 
   function isDone(item) {
     return DONE.indexOf(item.state) >= 0;
   }
 
-  function progress() {
+  function my() {
     coach = null;
-    const items = journeys.list();
-    const running = items.filter(function (i) { return !isDone(i); }), done = items.filter(isDone);
-    show("진행 중인 신청", running.length > 0 ? "이어서 할 신청을 고르세요." : "아직 시작한 신청이 없어요.", null, [
-      running.length > 0 && h("div", { class: "rows" }, running.map(journeyRow)),
-      done.length > 0 && h("details", null, h("summary", null, "끝난 신청 " + done.length + "개"), h("div", { class: "rows" }, done.map(journeyRow))),
+    const items = journeys.list(), g = My.groups(items), none = items.length === g.stopped.length;
+    const group = function (name, list) {
+      return [h("h3", null, name + " " + list.length), list.length > 0 && h("div", { class: "rows" }, list.map(journeyRow))];
+    };
+    show("내 정보", null, null, [
+      askSave(),
+      basics(),
+      h("h2", null, "내가 신청한 정책"),
+      none ? h("p", { class: "sub" }, "아직 신청한 정책이 없어요.") : [group("진행 중", g.running), group("선정", g.approved), group("미선정", g.rejected)],
       !session && items.length > 0 && h("p", { class: "sub" }, "진행 상황은 이 브라우저에만 저장돼 있습니다."
         + (loginButton.hidden ? "" : " 로그인하면 다른 기기에서도 이어서 할 수 있습니다.")),
-      window.ChajagaInstall.guide(!session && running.length > 0),
+      window.ChajagaInstall.guide(!session && g.running.length > 0),
+      g.stopped.length > 0 && h("details", null, h("summary", null, "그만둔 신청 " + g.stopped.length), h("div", { class: "rows" }, g.stopped.map(journeyRow))),
       notGov()
-    ], { dock: running.length === 0 && button("신청할 정책 찾기", function () { go(""); }) });
+    ], { dock: g.running.length === 0 && button("신청할 정책 찾기", function () { go(""); }) });
+  }
+
+  // 기본 정보 카드: 저장한 값 · 어디에 있는지 · 수정 · 지우기
+  function basics() {
+    const own = saved();
+    if (!own) {
+      return h("section", { class: "card" }, h("h2", null, "기본 정보"),
+        h("p", { class: "sub" }, session && !profileKnown ? "저장한 정보를 불러오지 못했어요. 새로고침해 주세요." : "아직 저장한 정보가 없어요."),
+        button("입력하기", function () { go("q=me"); }, "link"));
+    }
+    const line = function (name, value) { return [h("dt", null, name), h("dd", null, value || "적지 않음")]; };
+    const error = h("div");
+    return h("section", { class: "card" }, h("h2", null, "기본 정보"),
+      h("dl", { class: "facts" }, line("만 나이", own.age + "세"), line("사는 곳", nameOf(sidoList, own.sido)), line("취업 상태", nameOf(jobList, own.job)),
+        line("연소득", own.income && Number(own.income).toLocaleString("ko-KR") + "만원")),
+      h("p", { class: "sub" }, profile ? "내 계정에 저장돼 있어요." : "이 브라우저에만 저장돼 있어요."),
+      error,
+      h("div", null, button("수정", function () { drop(DRAFT_KEY); go("q=me"); }, "link"),
+        button("지우기", async function (event) {
+          const b = event.currentTarget;
+          b.disabled = true;
+          const result = profile ? await sendInfo("DELETE") : { ok: true };
+          b.disabled = false;
+          if (!result.ok) { error.replaceChildren(errorBox(result.message)); return; }
+          profile = null;
+          forgetInfo();
+          my();
+          arrive();
+        }, "link quiet")));
   }
 
   function journeyRow(item) {
@@ -412,43 +472,64 @@
       [STATES[item.state][2], !isDone(item) && item.state !== "SUBMITTED" && due(null, item.end, false)], function () { go("p=" + item.policyId); });
   }
 
-  // 조건은 누른 경우에만 서버에 저장한다(처리방침 1항)
-  function profileButtons(query) {
-    const save = async function (method, body) {
-      const headers = { "Content-Type": "application/json" };
-      headers[session.csrfHeader] = session.csrfToken;
-      try {
-        const response = await fetch("/api/v1/me/profile", { method: method, headers: headers, body: body && JSON.stringify(body) });
-        if (response.ok) return { ok: true };
-        const data = await response.json().catch(function () { return null; });
-        return { ok: false, message: data && data.message ? data.message : "저장하지 못했습니다. 다시 로그인해 주세요." };
-      } catch (e) {
-        return { ok: false, message: "서버에 연결할 수 없습니다. 잠시 후 다시 눌러 주세요." };
-      }
-    };
-    const box = h("div");
-    const status = h("p", { class: "sub", role: "status" });
-    box.append(status, act("내 조건 저장", async function () {
-      const q = query();
-      if (!q) return null;
-      const body = { age: Number(q.get("age")), sido: q.get("sido") };
-      if (q.has("income")) body.income = Number(q.get("income"));
-      if (q.has("job")) body.job = q.get("job");
-      const result = await save("PUT", body);
-      if (result.ok) {
-        profile = Object.assign({ updatedOn: todayKst() }, body);
-        status.textContent = "저장했습니다. 다음에 로그인하면 채워 드립니다.";
-      }
-      return result;
-    }, "link"));
-    if (profile) {
-      box.append(" ", act("저장한 조건 지우기", async function () {
-        const result = await save("DELETE");
-        if (result.ok) { profile = null; home(); }
-        return result;
-      }, "link quiet"));
+  function savedWhere() {
+    return session ? "내 계정에 저장돼요. 내 정보에서 지울 수 있어요." : "이 브라우저에만 저장돼요. 내 정보에서 지울 수 있어요.";
+  }
+
+  // 저장: 로그인했으면 서버에만, 아니면 이 브라우저에만(처리방침 1항)
+  async function saveInfo(values) {
+    if (!session) {
+      tabOnly = !My.write(values, todayKst());
+      if (tabOnly) My.clear();   // 옛 값이 남아 있으면 그 값이 쓰인다
+      return { ok: true };
     }
-    return box;
+    const result = await sendInfo("PUT", My.body(values));
+    if (result.ok) {
+      profile = My.fromServer(Object.assign({}, values, { updatedOn: todayKst() }));
+      profileKnown = true;
+      My.clear();
+    }
+    return result;
+  }
+
+  async function sendInfo(method, body) {
+    const headers = { "Content-Type": "application/json" };
+    headers[session.csrfHeader] = session.csrfToken;
+    let response;
+    try {
+      response = await fetch("/api/v1/me/profile", { method: method, headers: headers, body: body && JSON.stringify(body) });
+    } catch (e) {
+      return { ok: false, message: "서버에 연결할 수 없습니다. 잠시 후 다시 눌러 주세요." };
+    }
+    if (response.ok) return { ok: true };
+    if (response.status === 401 || response.status === 403) {
+      await login();   // 로그인이 끝났거나 토큰이 낡았다
+      return { ok: false, message: session ? "처리하지 못했습니다. 한 번 더 눌러 주세요."
+        : method === "PUT" ? "로그인이 끝났어요. 다시 누르면 이 브라우저에만 저장해요." : "로그인이 끝났어요. 다시 로그인한 뒤 지워 주세요." };
+    }
+    const data = await response.json().catch(function () { return null; });
+    return { ok: false, message: data && data.message ? data.message : "처리하지 못했습니다. 잠시 후 다시 눌러 주세요." };
+  }
+
+  // 로그인했는데 서버에는 없고 이 브라우저에만 있으면 계정에 저장할지 묻는다. 묻기 전에는 보내지 않는다
+  function askSave() {
+    const own = My.read();
+    if (!session || !profileKnown || profile || !own || own.declined) return null;
+    return h("section", { class: "card" }, h("h2", null, "이 브라우저의 내 정보를 계정에도 저장할까요?"),
+      h("p", { class: "sub" }, "저장하면 다른 기기에서도 쓸 수 있어요."),
+      act("저장하기", async function () {
+        const result = await saveInfo(own);
+        if (result.ok) route();
+        return result;
+      }, "btn line"),
+      button("저장하지 않기", function () { My.decline(true); route(); }, "link quiet"));
+  }
+
+  // 이 브라우저에 남은 내 정보와 이 탭에 적어 둔 조건을 지운다
+  function forgetInfo() {
+    My.clear();
+    drop(DRAFT_KEY, PICK_KEY);
+    tabOnly = false;
   }
 
   // ---- 2. 추천 3개 -------------------------------------------------------------
@@ -483,7 +564,7 @@
   }
 
   function summaryText() {
-    return Conditions.summary(values(), function (kind, code) { return nameOf(kind === "sido" ? sidoList : jobList, code); });
+    return Conditions.summary(values(fields(new URLSearchParams(recall(PICK_KEY) || ""))), function (kind, code) { return nameOf(kind === "sido" ? sidoList : jobList, code); });
   }
 
   // arrive()는 응답이 온 뒤에 실행된다. 기다리는 동안에도 제목이 보이게 바로 맨 위로 올린다
@@ -712,8 +793,8 @@
   // 넣은 조건 { age, sido, job }. 모르면 null
   function me() {
     const pick = new URLSearchParams(recall(PICK_KEY) || "");
-    const old = profile || {};
-    return { age: Number(pick.get("age")) || old.age || null, sido: pick.get("sido") || old.sido || null, job: pick.get("job") || old.job || null };
+    const old = saved() || {};
+    return { age: Number(pick.get("age")) || Number(old.age) || null, sido: pick.get("sido") || old.sido || null, job: pick.get("job") || old.job || null };
   }
 
   function nameOf(list, code) {
@@ -1068,14 +1149,14 @@
       shown = journey(id, q.get("step"));
     } else if (q.has("my")) {
       seq++;
-      progress();
+      my();
     } else if (q.has("age") || q.has("sido")) {
       const query = readQuery();
       if (query && query.has("ask")) {
         if (sentence) shown = findBySentence(query);
         else {
           seq++;
-          remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString());
+          redraft(query);
           condition("need", "새로고침하면 적은 문장은 지워집니다(저장하지 않아요). 다시 적어 주세요.");
         }
       } else if (query) shown = recommend(query);
@@ -1116,9 +1197,10 @@
   // 공용 컴퓨터에서 다음 사람이 보지 않게 이 브라우저의 사본을 지운다
   function forget() {
     journeys.clear();
+    forgetInfo();
     if (window.ChajagaFavorites) window.ChajagaFavorites.disconnect(true);
     try {
-      Object.keys(sessionStorage).filter(function (k) { return k === PICK_KEY || k === DRAFT_KEY || k.indexOf(ANSWER_KEY) === 0; })
+      Object.keys(sessionStorage).filter(function (k) { return k.indexOf(ANSWER_KEY) === 0; })
         .forEach(function (k) { sessionStorage.removeItem(k); });
     } catch (e) { /* 무시 */ }
   }
@@ -1150,6 +1232,7 @@
     try { me = await getJson("/api/v1/me"); } catch (e) { /* 상태를 모르면 버튼을 숨긴다. 화면은 로그인 없이도 된다 */ }
     session = me.loggedIn ? { csrfHeader: me.csrfHeader, csrfToken: me.csrfToken } : null;
     profile = null;
+    profileKnown = false;
     loginButton.hidden = !me.loginAvailable || me.loggedIn;
     logoutButton.hidden = !me.loggedIn;
     withdrawButton.hidden = !me.loggedIn;
@@ -1162,7 +1245,12 @@
     if (!session) return;
     await Promise.all([
       journeys.connect(session),
-      getJson("/api/v1/me/profile").then(function (p) { profile = p; }, function () {}),
+      getJson("/api/v1/me/profile").then(function (p) {
+        profile = My.fromServer(p);
+        profileKnown = true;
+        if (profile) My.clear();
+        else if (cameFromLogin) My.decline(false);
+      }, function () { /* 모르면 이 브라우저의 것을 쓰고 묻지 않는다 */ }),
       cameFromLogin && window.ChajagaFavorites && window.ChajagaFavorites.available()
         ? window.ChajagaFavorites.connect({ csrfHeader: session.csrfHeader, csrfToken: session.csrfToken, merge: true }) : null
     ]);
