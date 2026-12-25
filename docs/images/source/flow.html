@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>동작 과정</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.five .card { padding: 12px; }
+.five .pill { margin: 3px 0 5px; }
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.chips span { padding: 3px 0; border: 1px solid var(--purple); border-radius: 7px; background: var(--purple-bg); text-align: center; }
+.small { margin-top: 6px; font-size: 12.5px; }
+.until { border-color: var(--green) !important; }
+.under { position: relative; height: 98px; }
+.under > * { position: absolute; }
+#ai { left: 62px; top: 22px; padding: 3px 12px; border: 1px dashed var(--arrow); border-radius: 8px; background: var(--card); white-space: nowrap; }
+#rule { left: 14px; top: 68px; }
+#finish { left: 360px; right: 0; top: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--green); background: var(--green-bg); color: var(--green-text); font-weight: 700; text-align: center; }
+#office { left: 360px; right: 0; top: 68px; text-align: center; }
+</style>
+</head>
+<body>
+<section class="stage">
+  <div class="head"><span class="no blue">1</span><h2>수집 · 정리</h2><span class="sub">매일 새벽 04:10 ~ 04:32</span></div>
+  <div class="row">
+    <div class="card"><div class="title"><h3>공공 데이터 5곳</h3><span class="pill">RestClient</span></div>
+      <p>온통청년 · K-Startup · 마이홈<br>잡알리오 · 지방공공기관<br>출처마다 따로 받음</p></div>
+    <div class="to"></div>
+    <div class="card"><div class="title"><h3>원본 저장</h3><span class="pill">MySQL</span></div>
+      <p>받은 내용을 그대로 보관<br>같은 공고는 새 내용으로 덮어씀</p></div>
+    <div class="to"></div>
+    <div class="card"><div class="title"><h3>정규화</h3><span class="pill">JdbcTemplate</span></div>
+      <p>나이 · 지역 · 소득을<br>비교할 수 있는 값으로 정리<br>많은 정책이 갑자기 빠지면 중단</p></div>
+  </div>
+</section>
+<div class="down">새로 들어오거나 바뀐 정책</div>
+<section class="stage">
+  <div class="head"><span class="no purple">2</span><h2>AI 정리 · 검증</h2><span class="sub">수집이 끝난 뒤, 새로 들어오거나 바뀐 정책만</span></div>
+  <div class="row">
+    <div class="card"><div class="title"><h3>AI 정리</h3><span class="pill">Gemini</span></div>
+      <div class="chips"><span>정책 카드</span><span>필요 태그</span><span>신청 안내</span><span>자격 질문</span></div>
+      <p class="small">자격 질문은 일부 정책에만 만듦</p></div>
+    <div class="to"></div>
+    <div class="card" id="check"><div class="title"><h3>코드 검증</h3><span class="pill">Java</span></div>
+      <p>정해진 형식인지<br>근거가 원문에 있는지<br>숫자가 원문과 같은지</p></div>
+    <div class="to"></div>
+    <div class="card"><div class="title"><h3>DB 저장</h3><span class="pill">MySQL</span></div>
+      <p>통과한 값만 화면에 사용<br>원문이 그대로면<br>AI를 다시 부르지 않음</p></div>
+  </div>
+  <div style="text-align:center;margin-top:26px"><span class="warn" id="orig">통과하지 못한 AI 결과는 쓰지 않고 원문을 보여 줌</span></div>
+</section>
+<div class="down">검증을 통과한 값과 원문</div>
+<section class="stage">
+  <div class="head"><span class="no green">3</span><h2>추천 · 신청</h2><span class="sub">사용자가 요청할 때</span></div>
+  <div class="row five">
+    <div class="card" id="filter"><h3>조건 거르기</h3><span class="pill">MySQL · Caffeine</span><p>나이 · 사는 곳<br>취업 상태 · 소득</p></div>
+    <div class="to"></div>
+    <div class="card" id="pick"><h3>추천 최대 3개</h3><span class="pill">Java</span><p>마감일 · 금액 등<br>정해진 규칙 순서</p></div>
+    <div class="to"></div>
+    <div class="card until" id="ask"><h3>자격 질문</h3><span class="pill">JavaScript</span><p>조건을 하나씩 묻고<br>확인할 것을 안내</p></div>
+    <div class="to"></div>
+    <div class="card until"><h3>서류 · 신청 안내</h3><span class="pill">JavaScript</span><p>준비할 서류와<br>신청 순서</p></div>
+    <div class="to"></div>
+    <div class="card until"><h3>신청 기록 · 결과</h3><span class="pill">브라우저 · MySQL</span><p>제출했는지와<br>결과를 기록</p></div>
+  </div>
+  <div class="under">
+    <div id="ai">문장으로 찾을 때만 Gemini 호출</div>
+    <span class="warn" id="rule">5초를 넘기거나 실패하면 규칙으로 고름</span>
+    <div id="finish">추천에서 끝나지 않고, 신청을 마칠 때까지 단계마다 안내</div>
+    <p id="office" class="sub">최종 자격은 각 정책의 신청처가 정한다</p>
+  </div>
+</section>
+<script src="draw.js"></script>
+<script>
+document.fonts.ready.then(() => {
+  const gray = "var(--arrow)", orange = "var(--orange)";
+  const check = box("check"), orig = box("orig"), filter = box("filter"), pick = box("pick"), ai = box("ai"), rule = box("rule");
+  wire([[check.x, check.b], [check.x, orig.t]], orange, { dashed: true });
+  wire([[filter.x, filter.b], [filter.x, ai.t]], gray, { dashed: true });
+  wire([[pick.l + 26, ai.t], [pick.l + 26, pick.b]], gray, { dashed: true });
+  wire([[ai.x, ai.b], [ai.x, rule.t]], orange, { dashed: true });
+  wire([[rule.r, rule.y], [pick.r - 22, rule.y], [pick.r - 22, pick.b]], orange, { dashed: true });
+  window.drawn = true;
+});
+</script>
+</body>
+</html>
