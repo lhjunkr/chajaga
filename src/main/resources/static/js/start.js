@@ -942,17 +942,17 @@
       const some = listed || !found || found.items.length > 0;
       const elsewhere = !some && found.elsewhere, inMethod = !some && !elsewhere && window.ChajagaPlain.papersIn(coach.original.method);
       return { title: some ? "이런 서류가 필요해요" : elsewhere ? "서류 목록이\n공고문에만 있어요" : inMethod ? "서류는 신청 방법에\n함께 적혀 있어요" : "공고에 적힌\n서류가 없어요",
-        lead: some ? null : elsewhere ? "공고문을 열어 서류를 확인하세요." : inMethod ? "다음 화면에서 확인하세요." : "신청할 때 서류를 요청받을 수 있어요.",
+        lead: some ? null : elsewhere ? (coach.route.url ? "다음 화면에서 기관 홈페이지를 열어 공고문을 확인하세요." : "담당 기관에 필요한 서류를 물어보세요.") : inMethod ? "다음 화면에서 확인하세요." : "신청할 때 서류를 요청받을 수 있어요.",
         parts: [some && ["필요한 서류", listed], aiPart("attach_caution", "첨부할 때 주의")], body: [
           listed ? numbered(coach.documents.map(documentRow)) : found ? found.items.length > 0 && numbered(found.items.map(paperRow))
             : h("section", { class: "card" }, P.lines(window.ChajagaApply.readable(coach.original.documents))),
           P.ai("첨부할 때 주의", coach.ai.attach_caution),
           found && found.more && h("p", { class: "sub" }, found.more === "ask" ? "심사할 때 서류를 더 요구할 수 있어요." : "이 밖에 더 내는 서류가 있을 수 있어요.")
-        ], dock: [elsewhere && notice("btn line"), act("다음", async function () {
+        ], dock: act("다음", async function () {
           const result = item.state === "CHECKED" ? await journeys.move(coach.policyId, "PREPARED") : null;
           if (!result || result.ok) open("apply");
           return result;
-        })] };
+        }) };
     },
 
     // 신청 방법을 이 화면에서 끝까지 읽고 버튼을 누른다. 접거나 창으로 띄우지 않는다
@@ -977,7 +977,7 @@
         search: function (i) { return [h("h3", null, "신청할 곳을 찾아요"), h("p", null, i.text)]; },
         method: function (i) { return [h(i.text.length <= 40 ? "h3" : "p", null, P.nums(i.text)), i.lines && P.lines(i.lines), i.hint && h("p", { class: "sub" }, i.hint)]; },
         whole: function (i) { return [h("h3", null, "공고에 적힌 대로 " + (using ? "이용해요" : "신청해요")), P.lines(i.text)]; },
-        unknown: function () { return h("p", null, "공고에 신청 방법이 적혀 있지 않아요. 홈페이지에서 정책 이름으로 찾아보세요."); }
+        unknown: function () { return h("p", null, "공고에 신청 방법이 적혀 있지 않아요. " + (route.url ? "홈페이지에서 정책 이름으로 찾아보세요." : "담당 기관에 정책 이름을 말하고 물어보세요.")); }
       };
       return { title: title,
         parts: [["신청 링크", false], ["신청 방법", false], aiPart("form_tip", "입력칸 설명"), aiPart("pre_submit", "내기 전에 확인"), contact && ["문의할 곳", true]],
