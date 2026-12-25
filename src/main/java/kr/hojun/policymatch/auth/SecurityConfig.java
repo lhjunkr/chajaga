@@ -53,7 +53,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * 세션은 DB 에 둔다(Spring Session, V21). 배포해도 로그인이 유지된다. 세션 · 쿠키 설정은 application.properties 의 server.servlet.session.* 에 있다.
  *
- * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086
+ * 배경: docs/decisions.md D-031 · D-036 · D-049 · D-084 · D-085 · D-086 · D-088
  */
 @Configuration
 public class SecurityConfig {
@@ -65,6 +65,7 @@ public class SecurityConfig {
             "/api/v1/feedback",                  // 의견 보내기(공개, IP 요청 제한)
             "/api/v1/usage/tab",                 // 탭 클릭 지표(공개)
             "/api/v1/usage/journey",             // 여정 단계 지표(공개)
+            "/api/v1/login/app",                 // 아이폰 앱의 로그인 마치기: 쿠키가 아니라 한 번만 쓰는 값이 열쇠다. JSON 만 받는다(AppLoginController)
             "/api/v1/subscriptions",             // 알림 구독 신청(공개, IP 요청 제한 · 확인 메일)
             "/api/v1/subscriptions/confirm",     // 구독 확인: 쿠키가 아니라 메일 속 토큰이 열쇠다. 위조 요청은 토큰을 모른다
             "/api/v1/subscriptions/unsubscribe"  // 수신거부: 메일 앱 서버가 쿠키 없이 POST 한다(RFC 8058). 열쇠는 쿼리의 토큰
@@ -91,7 +92,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginProviders providers, LoginKeeper keeper, LoginRateLimiter loginLimiter,
-                                            MemberStore members, LoginTokenVault vault, AdminToken adminToken, AdminMembers adminMembers)
+                                            MemberStore members, LoginTokenVault vault, AppLogin appLogin,
+                                            AdminToken adminToken, AdminMembers adminMembers)
             throws Exception {
         http
                 // 토큰은 세션이 이미 있을 때만 저장한다. 비로그인 POST 가 403 을 받으면서 세션까지 만들지 않게 하려는 것이다
@@ -127,18 +129,22 @@ public class SecurityConfig {
                         .deleteCookies("JSESSIONID"));
 
         if (!providers.enabled().isEmpty()) {
+            var registrations = new InMemoryClientRegistrationRepository(providers.enabled().stream().map(LoginProvider::registration).toList());
+            var requests = new AppLoginRequests(registrations);
             http
                     .addFilterBefore(new LoginRateLimitFilter(loginLimiter, providers.enabledIds()), OAuth2AuthorizationRequestRedirectFilter.class)
                     .oauth2Login(oauth -> oauth
                             // 스프링 기본 로그인 화면(/login)은 쓰지 않는다. 로그인 버튼은 첫 화면에 있다
                             .loginPage("/")
-                            .clientRegistrationRepository(new InMemoryClientRegistrationRepository(
-                                    providers.enabled().stream().map(LoginProvider::registration).toList()))
+                            .clientRegistrationRepository(registrations)
+                            .authorizationEndpoint(start -> start.authorizationRequestResolver(requests).authorizationRequestRepository(requests))
+                            // 설정으로 주면 스프링이 마지막에 기본값으로 덮어쓴다. 만들어진 필터에 직접 넣는다
+                            .withObjectPostProcessor(AppLoginRequests.keepOutOfLoginWindow())
                             .authorizedClientRepository(new LoginTokenRepository(providers))
                             .userInfoEndpoint(user -> user
                                     .userService(new MemberOnlyUserService(providers, adminMembers))
                                     .oidcUserService(new MemberOnlyOidcUserService(providers, adminMembers)))
-                            .successHandler(new LoginSuccessHandler(keeper, members, vault))
+                            .successHandler(new LoginSuccessHandler(keeper, members, vault, appLogin))
                             .failureHandler(SecurityConfig::loginFailed));
         }
         return http.build();
@@ -152,7 +158,8 @@ public class SecurityConfig {
             throws IOException {
         boolean cancelled = e instanceof OAuth2AuthenticationException o
                 && OAuth2ErrorCodes.ACCESS_DENIED.equals(o.getError().getErrorCode());
-        response.sendRedirect(cancelled ? "/?login=cancel" : "/?login=error");
+        String to = AppLoginRequests.challenge(request) == null ? "/" : AppLogin.RETURN_TO;
+        response.sendRedirect(to + (cancelled ? "?login=cancel" : "?login=error"));
     }
 
     /**

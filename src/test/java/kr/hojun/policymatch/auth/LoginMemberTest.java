@@ -34,7 +34,7 @@ class LoginMemberTest {
         MockHttpSession session = new MockHttpSession();
         request.setSession(session);
         MockHttpServletResponse response = new MockHttpServletResponse();
-        new LoginSuccessHandler(keeper, members, vault)
+        new LoginSuccessHandler(keeper, members, vault, new AppLogin())
                 .onAuthenticationSuccess(request, response, new OAuth2AuthenticationToken(user, user.getAuthorities(), "kakao"));
         assertEquals("/", response.getRedirectedUrl());
         return session.getMaxInactiveInterval();

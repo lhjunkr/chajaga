@@ -45,6 +45,12 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             response.sendRedirect("/?login=error");
             return;
         }
+        // 앱에서 시작한 로그인의 값(AppLogin). 모양이 틀리면 끝까지 가도 앱이 쓸 수 없으므로 여기서 멈춘다
+        String app = request.getParameter(AppLoginRequests.PARAM);
+        if (app != null && !AppLogin.isChallenge(app)) {
+            response.sendRedirect("/?login=error");
+            return;
+        }
         // 프록시(Caddy) 뒤에서도 getRemoteAddr() 는 사용자 IP 다(forward-headers-strategy=native)
         if (limiter.tryAcquire(request.getRemoteAddr())) {
             chain.doFilter(request, response);

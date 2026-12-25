@@ -33,7 +33,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClientException;
 
-/** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085 · D-086) */
+/** 로그인 버튼을 누른 때부터 탈퇴까지, 실제 톰캣과 가짜 로그인 회사로 확인한다. (D-085 ~ D-088) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"kakao.login.admin-key=test-admin-key", "admin.kakao-member-nos=9000000202",
                 "naver.login.client-id=test-naver-client", "naver.login.client-secret=test-naver-secret",
@@ -88,6 +88,22 @@ class LoginFlowTest {
             assertEquals(302, start.statusCode());
             String callback = location(send("GET", location(start)));
             return URI.create(location(send("GET", callback))).toString().replace(app(""), "");
+        }
+
+        /** 아이폰 앱의 로그인 창: 로그인 버튼 → 회사 → 콜백. 앱으로 돌아가는 주소를 돌려준다. */
+        String loginWindow(String provider, String verifier) throws Exception {
+            HttpResponse<String> start = send("GET", app("/oauth2/authorization/" + provider + "?app=" + AppLogin.challengeOf(verifier)));
+            return location(send("GET", location(send("GET", location(start)))));
+        }
+
+        /** 앱의 웹 화면이 결과를 받아 로그인을 마친다. */
+        HttpResponse<String> finish(String back, String verifier) throws Exception {
+            return post("application/json", "{\"code\":\"" + back.replace("com.chajaga.app://login?code=", "") + "\",\"verifier\":\"" + verifier + "\"}");
+        }
+
+        HttpResponse<String> post(String type, String body) throws Exception {
+            return http.send(HttpRequest.newBuilder(URI.create(app("/api/v1/login/app"))).header("Content-Type", type).header("X-Forwarded-For", from)
+                    .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
         }
 
         String me() throws Exception {
@@ -253,6 +269,96 @@ class LoginFlowTest {
         assertEquals(app("/login/oauth2/code/google"), q.get("redirect_uri"));
         assertEquals("S256", q.get("code_challenge_method"));
         assertFalse(q.getOrDefault("nonce", "").isEmpty());
+    }
+
+    @Test
+    void 앱의_로그인_창에서_로그인하면_앱의_웹_화면만_로그인된다() throws Exception {
+        Browser window = new Browser(), web = new Browser(), other = new Browser();
+        String back = window.loginWindow("google", "V");
+
+        assertTrue(back.matches("com\\.chajaga\\.app://login\\?code=[A-Za-z0-9_-]{43}"), back);
+        assertTrue(window.me().contains("\"loggedIn\":false"), "로그인 창에는 남지 않는다");
+        assertEquals(1, rows(COMPANY.memberNo));
+        assertTrue(vault.sealed(members.find("google", COMPANY.memberNo).orElseThrow()).isPresent());
+
+        assertEquals(204, web.finish(back, "V").statusCode());
+        assertTrue(web.me().contains("\"provider\":\"google\""));
+        assertEquals(400, other.finish(back, "V").statusCode(), "다시 쓸 수 없다");
+        assertTrue(other.me().contains("\"loggedIn\":false"));
+        assertEquals(30 * 24 * 60 * 60, jdbc.queryForObject("SELECT MAX_INACTIVE_INTERVAL FROM SPRING_SESSION WHERE PRINCIPAL_NAME = ?",
+                Integer.class, COMPANY.memberNo), "보통 로그인처럼 30일");
+        assertEquals(204, web.withdraw(), "앱에서도 탈퇴된다");
+        assertEquals(1, COMPANY.unlinks.size());
+    }
+
+    @Test
+    void 다른_기기에서는_앱_로그인을_마칠_수_없다() throws Exception {
+        String back = new Browser().loginWindow("google", "V");
+        Browser thief = new Browser();
+        assertEquals(400, thief.finish(back, "다른 값").statusCode());
+        assertTrue(thief.me().contains("\"loggedIn\":false"));
+        assertEquals(400, new Browser().finish(back, "V").statusCode(), "틀린 뒤에는 맞는 값도 통하지 않는다");
+    }
+
+    @Test
+    void 다른_사이트의_화면이_보낼_수_있는_모양은_받지_않는다() throws Exception {
+        String back = new Browser().loginWindow("google", "V");
+        String body = "{\"code\":\"" + back.replaceAll(".*code=", "") + "\",\"verifier\":\"V\"}";
+        for (String type : List.of("text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x")) {
+            Browser victim = new Browser();
+            assertTrue(victim.post(type, body).statusCode() >= 400, type);
+            assertTrue(victim.me().contains("\"loggedIn\":false"), type);
+        }
+        HttpResponse<String> preflight = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(app("/api/v1/login/app")))
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).header("Access-Control-Request-Headers", "content-type").build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertTrue(preflight.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+        assertEquals(400, new Browser().post("application/json", "{}").statusCode());
+    }
+
+    @Test
+    void 앱에서_로그인해도_사파리에서_하던_로그인은_그대로다() throws Exception {
+        COMPANY.memberNo = NOS.get(0);
+        Browser safari = new Browser();
+        safari.login("kakao");
+        COMPANY.memberNo = NOS.get(1);
+        String back = safari.loginWindow("google", "V");   // 로그인 창은 사파리와 쿠키를 나눈다
+        assertTrue(back.contains("?code="), back);
+        assertTrue(safari.me().contains("\"provider\":\"kakao\""), safari.me());
+
+        Browser web = new Browser();
+        web.finish(back, "V");
+        assertTrue(web.me().contains("\"provider\":\"google\""));
+    }
+
+    @Test
+    void 앱에서_그만둔_뒤의_보통_로그인은_앱으로_가지_않는다() throws Exception {
+        Browser safari = new Browser();
+        safari.send("GET", app("/oauth2/authorization/google?app=" + AppLogin.challengeOf("V")));
+        assertEquals("/", safari.login("google"));
+        assertTrue(safari.me().contains("\"loggedIn\":true"));
+    }
+
+    @Test
+    void 앱_로그인의_취소와_실패도_앱으로_돌아간다() throws Exception {
+        COMPANY.answer = Answer.CANCEL;
+        assertEquals("com.chajaga.app://login?login=cancel", new Browser().loginWindow("google", "V"));
+        COMPANY.answer = Answer.WRONG_NONCE;
+        assertEquals("com.chajaga.app://login?login=error", new Browser().loginWindow("google", "V"));
+        assertEquals(0, rows(COMPANY.memberNo));
+        assertEquals("/?login=error", URI.create(location(new Browser().send("GET", app("/oauth2/authorization/google?app=%3Cscript%3E")))).toString().replace(app(""), ""));
+    }
+
+    @Test
+    void 앱_로그인을_마치면_세션_번호가_바뀌고_앞_사람의_로그인은_끝난다() throws Exception {
+        Browser web = new Browser();
+        COMPANY.memberNo = NOS.get(0);
+        web.login("kakao");
+        String before = jdbc.queryForObject("SELECT SESSION_ID FROM SPRING_SESSION WHERE PRINCIPAL_NAME = ?", String.class, NOS.get(0));
+        COMPANY.memberNo = NOS.get(1);
+        web.finish(new Browser().loginWindow("google", "V"), "V");
+        assertTrue(web.me().contains("\"provider\":\"google\""));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION WHERE SESSION_ID = ?", Integer.class, before));
     }
 
     @Test

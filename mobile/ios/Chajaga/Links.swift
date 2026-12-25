@@ -2,7 +2,13 @@ import Foundation
 
 /// 누른 주소를 어디에서 열지 정한다. 화면을 띄우는 일은 WebViewController 가 한다.
 enum Links {
-    static let home = URL(string: "https://chajaga.com/")!
+    static let home: URL = {
+        #if DEBUG
+        // 로그인 시험: 가짜 로그인 회사를 붙인 로컬 서버(./gradlew fakeLogin)를 연다
+        if let local = ProcessInfo.processInfo.environment["CHAJAGA_HOME"].flatMap(URL.init(string:)) { return local }
+        #endif
+        return URL(string: "https://chajaga.com/")!
+    }()
 
     enum Place: Equatable {
         case inside      // 앱 안에서 그대로
@@ -17,7 +23,7 @@ enum Links {
 
     static func place(of url: URL) -> Place {
         switch url.scheme?.lowercased() {
-        case "https" where url.host == home.host:
+        case home.scheme where url.host == home.host:
             if url.path.hasPrefix("/go/") { return .safari }        // 신청 사이트로 넘기는 주소
             if url.pathExtension == "ics" { return .otherApp }      // 캘린더에 넣기는 사파리 앱만 한다(앱 안의 사파리 화면은 빈 화면)
             return .inside

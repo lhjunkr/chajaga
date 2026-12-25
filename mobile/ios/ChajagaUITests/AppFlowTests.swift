@@ -105,6 +105,31 @@ final class AppFlowTests: XCTestCase {
         shot("31-카카오-로그인")
     }
 
+    /// 가짜 구글로 로그인 창을 열고 돌아온다. 먼저 `./gradlew fakeLogin` 을 켜 둔다. 꺼져 있으면 건너뛴다.
+    func test구글_로그인_창() throws {
+        let home = "http://localhost:8091/"
+        try XCTSkipUnless((try? Data(contentsOf: URL(string: home + "health")!)) != nil, "./gradlew fakeLogin 이 꺼져 있다")
+        app.launchEnvironment["CHAJAGA_HOME"] = home
+        app.launch()
+        button("Google로 계속하기").tap()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 10), "시스템이 로그인 창을 열지 묻는다")
+        shot("70-로그인-묻기")
+        sleep(1)   // 뜨는 도중에 누르면 듣지 않는다
+        ask.buttons["취소"].tap()
+        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS '취소했어요'")).firstMatch.waitForExistence(timeout: 10), "그만두면 취소로 알린다")
+        shot("71-취소")
+        button("Google로 계속하기").tap()
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        sleep(1)
+        ask.buttons["계속"].tap()
+        XCTAssertTrue(web.textFields["만 나이"].waitForExistence(timeout: 20), "로그인하면 내 조건")
+        web.links.matching(NSPredicate(format: "label BEGINSWITH '내 정보'")).firstMatch.tap()
+        XCTAssertTrue(button("로그아웃").exists)
+        shot("72-로그인됨")
+        button("로그아웃").tap()
+    }
+
     func test전체_보기와_메일_주소() {
         app.launch()
         browse()
