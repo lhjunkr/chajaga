@@ -53,6 +53,9 @@ for (const t of ["공고문 참조", "☞ 자세한 내용은 붙임파일을 �
 for (const t of ["해당없음", "-", "", null]) assert.deepEqual(docs(t), [[], null, false]);
 for (const t of ["○ 공통서류 : 지원신청서\n - 재학증명서", "통장사본 또는 신분증 중 택 1부", "참여신청서, 완납증명서 6. 주민등록 초본 7. 과세표준증명", "(필수) 신청서, 졸업증명서, (선택) 증빙서류"]) assert.equal(P.documents(t), null, "나눌 수 없으면 원문: " + t);
 
+for (const t of ["○ 방문 신청\n제출서류 : 지원금 신청서, 통장사본", "4. 구비서류\n - 신분증", "❍ 제출서류\\r\n ① 신청서"]) assert.equal(P.papersIn(t), true, t);
+for (const t of ["온라인 신청서 작성 및 제출서류 업로드", "① 신청서류 접수(읍면동)", "구비서류 제출", null]) assert.equal(P.papersIn(t), false, t);
+
 const dictionary = [{ name: "주민등록등본" }, { name: "가족관계증명서" }];
 assert.equal(P.sameDocument("주민등록 등본 1부", dictionary), dictionary[0]);
 assert.equal(P.sameDocument("가족관계증명서(상세)", dictionary), dictionary[1]);

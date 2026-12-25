@@ -184,7 +184,6 @@ body:not(.gray) .app .card .copy { background: var(--paper); }
 .entries { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .entry, .entry input, .entry select { scroll-margin: 40px 0 calc(var(--tabs) + var(--keyboard, 0px) + 110px); }
 .entry label { display: block; margin-bottom: 4px; font-size: var(--t-sub); line-height: var(--lh-body); font-weight: 700; }
-.entry label span { color: var(--ink-soft); font-weight: 400; }
 .entry-box { position: relative; display: flex; align-items: center; min-height: var(--button); border: 2px solid transparent; border-radius: 16px; background: var(--fill); }
 .entry-box:has([aria-invalid]) { border-color: var(--alert); }
 .entry-box:focus-within { border-color: var(--accent); }
@@ -267,6 +266,8 @@ legend { padding: 0 0 6px; font-size: var(--t-sub); font-weight: 700; }
 .lines li { position: relative; padding-left: 14px; }
 .lines li::before { content: ""; position: absolute; left: 2px; top: .72em; width: 5px; height: 5px; border-radius: 50%; background: var(--edge); }
 .lines li + li { margin-top: 6px; }
+.steps .lines li:only-child { margin-left: 0; padding-left: 0; }
+.steps .lines li:only-child::before { display: none; }
 .lines .h { padding-left: 0; font-weight: 700; }
 .lines .h::before { display: none; }
 .lines .in { margin-left: 14px; }

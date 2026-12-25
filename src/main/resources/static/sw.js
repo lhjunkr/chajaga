@@ -6,12 +6,12 @@
 //  - 없애려면 파일을 지우지 말고, 저장한 것을 비우고 registration.unregister() 를 부르는 내용으로 바꾼다.
 "use strict";
 
-const VERSION = 4;
+const VERSION = 5;
 const CACHE = "chajaga-offline-" + VERSION;
 const OFFLINE = "/offline.html";
 const FILES = [
   OFFLINE,
-  "/css/app.css?v=10",
+  "/css/app.css?v=11",
   "/fonts/Pretendard-Regular.subset.woff2",
   "/fonts/Pretendard-Bold.subset.woff2"
 ];
