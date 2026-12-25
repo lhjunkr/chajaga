@@ -2,7 +2,19 @@
 
 [![CI](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml/badge.svg)](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml)
 
-나이와 사는 곳을 넣으면 청년 정책과 지원 공고를 최대 3개 추천하고, 자격 확인부터 신청 방법까지 차례로 안내하는 서비스다.
+**내 상황에 맞는 지원을 찾아, 실제로 받을 수 있게 신청 끝까지 돕는 서비스다.**
+
+정책을 소개하는 데서 끝나지 않는다. 받을 수 있는지 확인하고, 서류를 챙기고, 신청을 마칠 때까지 단계마다 안내한다.
+
+<p>
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-437291?logo=openjdk&logoColor=white">
+  <img alt="Spring Boot 4.1.1" src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?logo=springboot&logoColor=white">
+  <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white">
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white">
+  <img alt="Google Gemini" src="https://img.shields.io/badge/Google_Gemini-8E75B2?logo=googlegemini&logoColor=white">
+  <img alt="Oracle Cloud" src="https://img.shields.io/badge/Oracle_Cloud-C74634">
+</p>
 
 **https://chajaga.com** (2026-09-15 첫 공개, 운영 중)
 
@@ -19,32 +31,12 @@
 | 추천 대상 정책 · 공고 | 공공 데이터 5곳, **5,009건** | 12/22 · [operations-log](docs/operations-log.md) |
 | 자동 테스트 | **812개** 통과 (실제 MySQL) | 12/26 · [CI](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml) |
 
-## 데이터 파이프라인
+## 동작 과정
 
-```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 8}}}%%
-flowchart TB
-    subgraph batch ["매일 새벽에 도는 배치"]
-        direction TB
-        src["공공 데이터 5곳"] --> collect["수집"]
-        collect --> raw[("원본 저장")]
-        raw --> norm["정규화 후 DB 저장"]
-        norm --> ai["AI 배치"]
-        ai --> check{{"코드 검증"}}
-        check -->|통과| ok[("DB에 저장")]
-        check -->|탈락| orig["원문을 보여 줌"]
-    end
-    subgraph request ["사용자가 요청할 때"]
-        direction TB
-        filter["자격 · 지역 거르기"] -->|문장 입력| live["AI 호출"]
-        filter -->|조건만| pick["추천 최대 3개"]
-        live -->|성공| pick
-        live -.->|실패: 규칙으로| pick
-        pick --> ask["자격 질문"]
-        ask --> apply["신청 안내"]
-    end
-    batch --> request
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.png">
+  <img src="docs/images/flow.png" alt="동작 과정. 1 수집·정리: 매일 새벽 공공 데이터 5곳에서 받아 원본을 저장하고 정규화한다. 2 AI 정리·검증: 새로 들어오거나 바뀐 정책만 Gemini로 정리하고 코드로 검증해 저장하며, 통과하지 못하면 원문을 보여 준다. 3 추천·신청: 조건으로 거르고 최대 3개를 추천한 뒤 자격 질문, 서류와 신청 안내, 신청 기록까지 이어진다.">
+</picture>
 
 - **원본을 따로 보관한다.** 정리하는 규칙을 바꿔도 다시 수집하지 않고 정규화만 다시 돌리면 된다.
 - **다시 돌려도 결과가 같다.** 같은 정책은 고유 키로 덮어쓰고, 원문이 그대로면 AI를 다시 부르지 않는다.
@@ -78,23 +70,12 @@ flowchart TB
 
 자격을 확정하지 않는다. 최종 자격은 각 정책의 신청처가 정한다.
 
-## 서버 구조
+## 실행 환경
 
-```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 36}}}%%
-flowchart TB
-    user(["웹 · 앱 사용자"]) -->|HTTPS| appvm
-    gha["GitHub Actions"] -->|배포| appvm
-    subgraph appvm ["앱 서버 (Oracle Cloud)"]
-        direction TB
-        caddy["Caddy"] --> app["Spring Boot"]
-    end
-    subgraph dbvm ["DB 서버 (Oracle Cloud)"]
-        mysql[("MySQL")]
-    end
-    appvm -->|사설망| dbvm
-    dbvm -->|매일 암호화 백업| backup[("외부 저장소")]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/runtime-dark.png">
+  <img src="docs/images/runtime.png" alt="실행 환경. GitHub Actions가 테스트, 이미지 만들기, 배포를 차례로 한다. Oracle Cloud의 앱 서버에서 Caddy와 Spring Boot가, 비공개 DB 서버에서 MySQL이 돈다. 앱은 공공 API, Gemini, 카카오 로그인, Resend 메일, Discord 알림을 쓰고, DB 서버는 암호화한 사본을 외부 저장소에 백업한다.">
+</picture>
 
 - **앱과 DB를 나눴다.** 메모리 1GB 서버 한 대에 함께 두면 한쪽 부하가 다른 쪽까지 멈춘다.
 - **밖에서는 Caddy로만 들어온다.** HTTPS를 한곳에서 처리하고, 앱 포트와 DB는 인터넷에 열지 않는다.

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>실행 환경</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.cols { display: flex; justify-content: space-between; }
+.left { width: 470px; } .right { width: 350px; display: flex; flex-direction: column; gap: 14px; }
+.right h2 { padding: 16px 0 0; }
+.right .card { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.right .title { margin-bottom: 3px; }
+.head { margin-bottom: 11px; }
+.steps .card { padding: 10px 11px; }
+.server { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.server > .sub { margin-bottom: 8px; }
+.server .down { height: 32px; }
+#app { border-color: var(--purple); }
+#app ol { list-style: none; padding: 0; margin-top: 8px; display: grid; gap: 7px; }
+#app li { display: flex; align-items: center; gap: 9px; }
+</style>
+</head>
+<body>
+<div class="cols">
+  <div class="left">
+    <section class="stage">
+      <div class="head"><h2>GitHub Actions</h2><span class="sub">main에 머지하면 차례로 실행</span></div>
+      <div class="row steps">
+        <div class="card"><h3>테스트</h3><p>실제 MySQL로<br>자동 테스트</p></div>
+        <div class="to"></div>
+        <div class="card"><h3>이미지 만들기</h3><p>Docker 이미지<br>버전 = 커밋</p></div>
+        <div class="to"></div>
+        <div class="card"><h3>배포</h3><p>새 이미지 실행<br>공개 주소 확인</p></div>
+      </div>
+    </section>
+    <div class="down">통과한 이미지만 배포</div>
+    <section class="stage">
+      <div class="head"><h2>Oracle Cloud</h2><span class="sub">서버 2대</span></div>
+      <div class="server">
+        <p class="sub">앱 서버</p>
+        <div class="card"><h3>Caddy <span class="tag open">공개</span></h3><p>웹 · 앱 사용자의 HTTPS 접속을 받는 유일한 입구</p></div>
+        <div class="down"></div>
+        <div class="card" id="app"><div class="title"><h3>Spring Boot</h3><span class="sub">화면 · API · 매일 배치</span></div>
+          <ol>
+            <li><span class="no purple">1</span>매일 새벽 정책 · 공고 수집</li>
+            <li><span class="no purple">2</span>정책 정리와 문장으로 찾기</li>
+            <li><span class="no purple">3</span>로그인과 탈퇴</li>
+            <li><span class="no purple">4</span>새 정책 알림 메일 보내기</li>
+            <li><span class="no purple">5</span>실패와 새 의견 알리기</li>
+          </ol></div>
+      </div>
+      <div class="down">사설망으로만 연결</div>
+      <div class="server">
+        <p class="sub">DB 서버</p>
+        <div class="card" id="db"><h3>MySQL 8.4 <span class="tag closed">비공개</span></h3><p>정책 · 신청 기록 · 로그인 세션<br>매일 새벽 스스로 백업</p></div>
+      </div>
+    </section>
+  </div>
+  <div class="right">
+    <h2>외부 서비스</h2>
+    <div class="card" id="s1"><div class="title"><h3>공공 API 5곳</h3><span class="no purple">1</span></div><p>온통청년과 공공데이터포털 4곳의 정책 · 공고</p></div>
+    <div class="card" id="s2"><div class="title"><h3>Google Gemini</h3><span class="no purple">2</span></div><p>정책 내용 정리, 사용자가 적은 문장 이해</p></div>
+    <div class="card" id="s3"><div class="title"><h3>카카오 로그인</h3><span class="no purple">3</span></div><p>선택 사항, 회원번호만 받음</p></div>
+    <div class="card" id="s4"><div class="title"><h3>Resend 메일</h3><span class="no purple">4</span></div><p>구독 확인 메일과 주간 알림 메일</p></div>
+    <div class="card" id="s5"><div class="title"><h3>Discord 알림</h3><span class="no purple">5</span></div><p>수집 · AI 배치 실패, 새 의견을 운영자에게</p></div>
+    <div class="card" id="s6"><h3>백업 저장소 <span class="tag closed">비공개</span></h3><p>암호화한 DB 사본을 7일 보관</p></div>
+  </div>
+</div>
+<script src="draw.js"></script>
+<script>
+document.fonts.ready.then(() => {
+  const app = box("app"), db = box("db"), purple = "var(--purple)", gray = "var(--arrow)";
+  const bus = 530, first = box("s1"), last = box("s5"), out = box("s4").y;
+  wire([[app.r, out], [bus, out]], purple, { arrow: false });
+  wire([[bus, first.y], [bus, last.y]], purple, { arrow: false });
+  ["s1", "s2", "s3", "s4", "s5"].forEach(id => { const s = box(id); wire([[bus - 1, s.y], [s.l - 3, s.y]], purple); });
+  const s6 = box("s6");
+  wire([[db.r, s6.y], [s6.l - 3, s6.y]], gray);
+  window.drawn = true;
+});
+</script>
+</body>
+</html>
