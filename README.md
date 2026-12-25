@@ -17,11 +17,10 @@
 
 ## 개발 방식
 
-- **내가 한 일** — 문제 정의: 직접 써 보고 서비스의 중심을 검색에서 신청 안내로 바꿈([D-039](docs/decisions.md)) · 설계 선택: AI 문구를 화면에 켜는 기준을 채점 전에 정함(D-040), AI 배치 방식(D-044) · 운영: 서버 명령 실행, 휴대폰 · 로그인 · 메일 점검([12/7 기록](docs/operations-log.md))
-- **AI 도구(Claude Code)가 한 일** — 코드 · 테스트 · 문서 초안 작성. 커밋의 `Co-Authored-By`와 PR에 표시했고, 표시가 없는 초기 커밋에도 AI가 쓴 코드가 있음([회고 4-1](docs/retrospective.md)). AI 결과의 정답 세트와 정확도 판정도 AI가 함([작성 경위](docs/guide-gold/README.md))
-- **검수 방법** — PR마다 자동 테스트와 CI([ci.yml](.github/workflows/ci.yml), 9/21부터) · 실제 화면 확인([출시 전 점검표](docs/release-checklist.md)) · 결정마다 이유와 대가 기록([decisions](docs/decisions.md), 90건)
-- **핵심 코드 검수** — 6곳을 정해 두고 직접 검수한 곳만 [code-review](docs/code-review.md)에 기록. 아직 검수한 곳 없음
-- **[확인 필요]** 요구사항 작성과 배포(머지) 결정 — 이슈와 PR은 내 계정이지만 AI도 같은 계정을 써서 기록만으로는 구분되지 않음. 화면 개편은 머지까지 AI에 맡김([지시 기록](docs/design/handoff.md))
+- **내가 한 일** — 문제 정의, 요구사항과 수정 방향 결정, 직접 써 보며 문제 찾기([D-039](docs/decisions.md)), AI 문구를 화면에 켜는 기준 결정([D-040](docs/decisions.md)), 배포와 운영([12/7 기록](docs/operations-log.md))
+- **AI 도구(Claude Code)가 한 일** — 코드 · 테스트 · 문서 초안 작성. 커밋의 `Co-Authored-By`와 PR에 표시했고, 표시가 없는 초기 커밋에도 AI가 쓴 코드가 있음([회고 4-1](docs/retrospective.md))
+- **배포 결정** — 머지는 대부분 내가 결정했고, 화면 개편과 로그인 작업은 조건을 정해 AI에 맡겼다
+- **검수 방법** — 자동 테스트와 CI([ci.yml](.github/workflows/ci.yml)), 실제 화면 확인([점검표](docs/release-checklist.md)), 결정 기록([decisions](docs/decisions.md))
 
 ## 문제 해결 사례
 
@@ -176,7 +175,7 @@ docker compose up -d
 | [project-summary](docs/project-summary.md) | 한 장 요약 — 기능 · 수치 · 타임라인 · 사건 · 결정 |
 | [architecture](docs/architecture.md) | 설계 상세 — 문제 · 기능 · 구조 · 결정 · 한계 |
 | [decisions](docs/decisions.md) | 설계 결정 기록 D-001 ~ D-090 |
-| [code-review](docs/code-review.md) | 핵심 코드 6곳의 직접 검수 기록 |
+| [code-review](docs/code-review.md) | 핵심 코드 6곳의 읽는 순서와 확인할 질문 |
 | [api](docs/api.md) | API 전체 · 요청 · 응답 예시 |
 | [deployment](docs/deployment.md) | 로컬 실행 · 환경 변수 · 배포 |
 | [mobile](docs/mobile.md) | 아이폰 · 안드로이드 앱 — 구조 · 빌드 · 설치 · 스토어 전에 남은 일 |
