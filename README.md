@@ -1,175 +1,153 @@
-# 찾아가 — 청년 정책 · 지원 공고 찾기
+# 찾아가
 
 [![CI](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml/badge.svg)](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml)
 
-나이 · 사는 지역 · 취업 상태 · 연소득을 넣으면, 공공 출처 5곳의 청년 정책 · 창업 지원 · 공공주택 · 공공기관 채용 공고 가운데 **나에게 해당될 수 있는 것만** 좁혀 보여 주는 서비스입니다.
+나이와 사는 곳을 넣으면 청년 정책과 지원 공고를 최대 3개 추천하고, 자격 확인부터 신청 방법까지 차례로 안내하는 서비스다.
 
-**https://chajaga.com**
+**https://chajaga.com** (2026-09-15 첫 공개, 운영 중)
 
-> 자격을 판정하지 않습니다. 후보를 좁혀 줄 뿐이며, 최종 자격은 각 정책의 신청처에서 확인해야 합니다.
+| 1. 내 정보 입력 | 2. 추천 (최대 3개) | 3. 신청 방법 |
+|:---:|:---:|:---:|
+| <img src="docs/images/screen-info.webp" width="240" alt="만 나이, 사는 곳, 취업 상태, 연소득을 넣는 화면"> | <img src="docs/images/screen-recommend.webp" width="240" alt="조건에 맞는 정책을 카드로 추천하는 화면"> | <img src="docs/images/screen-apply.webp" width="240" alt="신청 순서를 번호로 안내하는 화면"> |
 
-| 2026-12-07 기준 | |
-|---|---|
-| 데이터 | 공공 출처 5곳 · 정책 · 공고 **5,470건** · 매일 새벽 자동 갱신 |
-| 예: 25세 · 서울 | **767건**으로 좁힘 |
-| 성능 | 응답 1.17초 → **0.35초** · 동시 처리량 **7.7배** |
-| 품질 | 테스트 **489개**(실제 MySQL) · 설계 결정 38건 기록 |
-| 운영 | 2026-09-15 공개 · 자동 배포 · 디스코드 알림 · 백업 3곳 · 출시 전 점검 전 항목 통과 |
+## 핵심 숫자
 
-## 문제와 해결
+| 항목 | 값 | 측정한 날 · 출처 |
+|---|---|---|
+| 첫 방문 검색 응답 (중앙값) | 1.17초 → **0.35초** | 11/10 → 11/22 · [performance](docs/performance.md) |
+| 동시 5명 처리량 | 초당 1.37건 → **10.5건** | 11/10 → 11/22 · [performance](docs/performance.md) |
+| 추천 대상 정책 · 공고 | 공공 데이터 5곳, **5,009건** | 12/22 · [operations-log](docs/operations-log.md) |
+| 자동 테스트 | **812개** 통과 (실제 MySQL) | 12/26 · [CI](https://github.com/lhjunkr/chajaga/actions/workflows/ci.yml) |
 
-공공 데이터의 자격 조건은 바로 비교할 수 없는 모양입니다. 직접 수집해 잰 결과입니다.
+## 데이터 파이프라인
 
-- **지역** — 정책 하나에 시군구 코드가 콤마로 평균 55개
-- **나이** — '제한 여부' 표시와 실제 값이 어긋남 (742건 중 172건)
-- **소득** — 원 · 만원 단위가 섞이고, 35.7%는 기준이 글로만 적혀 있음
-- **원본 API** — 정상 키로도 가끔 `400` · `403`
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 8}}}%%
+flowchart TB
+    subgraph batch ["매일 새벽에 도는 배치"]
+        direction TB
+        src["공공 데이터 5곳"] --> collect["수집"]
+        collect --> raw[("원본 저장")]
+        raw --> norm["정규화 후 DB 저장"]
+        norm --> ai["AI 배치"]
+        ai --> check{{"코드 검증"}}
+        check -->|통과| ok[("DB에 저장")]
+        check -->|탈락| orig["원문을 보여 줌"]
+    end
+    subgraph request ["사용자가 요청할 때"]
+        direction TB
+        filter["자격 · 지역 거르기"] -->|문장 입력| live["AI 호출"]
+        filter -->|조건만| pick["추천 최대 3개"]
+        live -->|성공| pick
+        live -.->|실패: 규칙으로| pick
+        pick --> ask["자격 질문"]
+        ask --> apply["신청 안내"]
+    end
+    batch --> request
+```
 
-그래서 원본을 매일 수집해 비교할 수 있는 형태로 정규화하고, 나이 · 시도 · 취업 상태 · 소득으로 한 번에 좁힙니다. 원칙은 **판정하지 않고 좁힌다**입니다. 비교할 수 없는 조건은 빼지 않고 `판단불가` · '추가 자격 확인 필요'로 남깁니다. 받을 수 있는 정책을 잘못 빼는 것이 더 나쁘기 때문입니다.
+- **원본을 따로 보관한다.** 정리하는 규칙을 바꿔도 다시 수집하지 않고 정규화만 다시 돌리면 된다.
+- **다시 돌려도 결과가 같다.** 같은 정책은 고유 키로 덮어쓰고, 원문이 그대로면 AI를 다시 부르지 않는다.
+- **AI 결과를 코드로 검증한다.** AI는 없는 금액이나 조건을 지어낼 수 있어서, 원문의 근거 · 숫자와 맞지 않는 값은 버린다.
 
-→ 조건별 해결 방법: [설계 상세](docs/architecture.md#2-문제별-해결) · 측정 방법과 원문 대조: [quality-check](docs/quality-check.md)
+## 문제 해결 사례
+
+**1. 짐작한 병목은 실제 원인의 2%였다** ([측정 기록](docs/performance.md))
+- 문제: 검색이 느렸다. 나이 · 마감일 조건을 의심했지만 재 보니 SQL 시간의 2%였고, 지역 확인이 93%였다.
+- 결정: 세 가지 방법을 실험해 기준(100ms)을 통과한 "시도 단위 표"를 골랐다. 긴 글 분리와 응답 압축도 하나씩 적용하고 쟀다.
+- 결과: 가장 느린 조건의 SQL이 1,179ms에서 83ms로, 응답 크기가 356KB에서 28KB로 줄었다.
+
+**2. 주소 하나 때문에 검색 결과가 0건이 됐다** ([사건 기록](docs/quality-check.md))
+- 문제: 542자짜리 주소 1건이 500자 칸을 넘어 3,763건 정규화가 통째로 실패했다.
+- 결정: 이전 버전으로 되돌린 뒤, 실패한 정책만 건너뛰게 했다. 실패가 10건이나 1%를 넘으면 전체를 되돌린다.
+- 결과: 같은 날(10/30) 3,763건을 실패 없이 모두 넣었다.
+
+**3. 직접 써 보니 결과가 많아 무엇을 신청할지 몰랐다** ([결정 D-039](docs/decisions.md))
+- 문제: 25세 · 서울의 검색 결과가 767건(12/7)이었고, 온통청년 정책 중 신청 주소가 있는 것은 29.7%뿐이었다.
+- 결정: 검색 목록 대신 추천에서 신청까지 안내하는 서비스로 바꾸고, AI가 정리한 내용은 코드로 검증하게 했다.
+- 결과: 12/22에 첫 화면을 바꿔 배포했다. 신청을 끝까지 마치는 비율은 아직 재지 않았다([#115](https://github.com/lhjunkr/chajaga/issues/115)).
 
 ## 주요 기능
 
-- **조건 검색** — 나이 · 시도(필수), 취업 상태 · 연소득(선택). 소득은 `충족` / `미충족` / `판단불가`로 표시
-- **좁혀 보기** — 분야 탭 · 세부 칩 · 결과 안 키워드 · 인기순 / 마감 임박순 · 마감 배지
-- **주소로 공유** — 조건이 주소 `#` 뒤에 남아 새로고침 · 링크로 같은 결과 (서버로 보내지 않음)
-- **정책 상세 페이지** `/p/{id}` — 카카오톡 미리보기 · 검색 노출(출처별)
-- **즐겨찾기 · 마감일 캘린더**(.ics · Google 캘린더) — 로그인 없이 사용
-- **카카오 로그인(선택)** — 회원번호만 받음 · 기기 사이 즐겨찾기 공유 · 탈퇴 즉시 삭제
-- **주간 알림 메일** — 이중 확인 · 1클릭 수신거부
-- **관리자 화면** — 수집 현황 · 수동 수집 · 의견 처리 · 정책 숨김
+1. **추천과 문장으로 찾기**: 나이 · 사는 곳 · 취업 상태 · 연소득(선택)으로 추천한다. 필요한 도움을 한 문장으로 적어도 된다.
+2. **자격 질문**: 자격 조건을 하나씩 묻고, 답에 따라 신청할 수 있어 보이는지와 더 확인할 것을 알려 준다.
+3. **서류와 신청 안내**: 준비할 서류, 신청 사이트, 신청 순서를 번호로 보여 준다.
+4. **내 정보와 신청 기록**: 로그인 없이 브라우저에 저장한다. 카카오로 로그인하면 다른 기기에서도 이어서 한다.
+5. **전체 보기**: 분야 · 키워드 · 마감일로 직접 찾고, 즐겨찾기와 새 정책 알림 메일을 쓸 수 있다.
+6. **앱**: 아이폰 · 안드로이드 앱을 빌드해 시뮬레이터에서 확인했다. 스토어에는 아직 내지 않았다([mobile](docs/mobile.md)).
 
-→ 기능별 동작: [설계 상세](docs/architecture.md#3-화면-기능) · API 전체: [api.md](docs/api.md)
+자격을 확정하지 않는다. 최종 자격은 각 정책의 신청처가 정한다.
 
-## 아키텍처
+## 서버 구조
 
 ```mermaid
-flowchart LR
-    user(["사용자"])
-    apis["공공 API 5개<br/>온통청년 · 공공데이터포털 4개"]
-    ext["카카오 로그인 · Resend 메일"]
-    discord["디스코드 알림"]
-
-    subgraph oci ["Oracle Cloud · VM 2대"]
-        subgraph appvm ["앱 서버"]
-            caddy["Caddy<br/>HTTPS"]
-            app["Spring Boot<br/>화면 · API · 매일 갱신"]
-        end
-        subgraph dbvm ["DB 서버"]
-            db[("MySQL 8.4")]
-        end
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 36}}}%%
+flowchart TB
+    user(["웹 · 앱 사용자"]) -->|HTTPS| appvm
+    gha["GitHub Actions"] -->|배포| appvm
+    subgraph appvm ["앱 서버 (Oracle Cloud)"]
+        direction TB
+        caddy["Caddy"] --> app["Spring Boot"]
     end
-
-    gha["GitHub Actions<br/>테스트 → 이미지 → 배포"]
-    b2[("외부 백업<br/>암호화 · 7일")]
-
-    user -- "HTTPS" --> caddy --> app
-    app -- "사설 IP" --> db
-    app -- "수집" --> apis
-    app --> ext
-    app -- "실패 · 의견" --> discord
-    db -- "매일 백업" --> b2
-    gha -- "main 머지 시" --> app
+    subgraph dbvm ["DB 서버 (Oracle Cloud)"]
+        mysql[("MySQL")]
+    end
+    appvm -->|사설망| dbvm
+    dbvm -->|매일 암호화 백업| backup[("외부 저장소")]
 ```
 
-- **앱 서버와 DB 서버를 분리** — 1GB 서버 한 대에 함께 올리면 한쪽 부하가 다른 쪽을 멈춤
-- **외부 입구는 Caddy(80 · 443)뿐** — 앱 포트와 DB는 인터넷에 열지 않음
-- **원본을 그대로 보관** — 규칙을 바꾸면 다시 수집하지 않고 정규화만 다시 돌림 (몇 번 돌려도 결과가 같음)
-
-→ 구성 이유 · 데이터 흐름 · 전체 그림: [설계 상세](docs/architecture.md#4-아키텍처)
+- **앱과 DB를 나눴다.** 메모리 1GB 서버 한 대에 함께 두면 한쪽 부하가 다른 쪽까지 멈춘다.
+- **밖에서는 Caddy로만 들어온다.** HTTPS를 한곳에서 처리하고, 앱 포트와 DB는 인터넷에 열지 않는다.
+- **서버에서 빌드하지 않는다.** GitHub Actions가 테스트한 이미지를 서버는 내려받기만 하고, 이전 이미지로 되돌릴 수 있다.
 
 ## 기술 스택
 
 | 구분 | 기술 |
 |---|---|
-| 백엔드 | Java 21 · Spring Boot 4.1 · Spring Security 7(카카오 OAuth2) |
-| 데이터 | MySQL 8.4 · Flyway(V1 ~ V16) · JdbcTemplate · Caffeine(결과 캐시) |
-| 화면 | 정적 HTML + `fetch` · Thymeleaf(상세 페이지) |
-| 외부 연동 | RestClient — 공공 API 5개 · Resend 메일 · 카카오 |
-| 인프라 | Docker Compose · Caddy · Oracle Cloud VM 2대 · GitHub Actions(CI/CD) |
-| 운영 | 디스코드 알림 · UptimeRobot · 매일 백업(두 서버 + 외부 저장소) |
-| 테스트 | JUnit 5 · MockMvc · 실제 MySQL로 489개 |
+| 백엔드 | Java 21, Spring Boot 4.1.1, Spring Security(OAuth2 로그인), Spring Session JDBC |
+| 데이터 | MySQL 8.4, Flyway, JdbcTemplate, Caffeine(검색 결과 캐시) |
+| AI | Gemini API |
+| 화면 | HTML · CSS · JavaScript(프레임워크 없음), Thymeleaf(정책 상세 페이지) |
+| 앱 | Swift(WKWebView), Android Trusted Web Activity |
+| 인프라 | Docker Compose, Caddy, GitHub Actions, Oracle Cloud |
+| 테스트 | JUnit 5, MockMvc |
 
-## 측정으로 고친 것
+## 개발 방식
 
-**성능** — 범위 인덱스가 병목이라고 짐작했지만, 실행 계획을 재 보니 범위 조건은 SQL의 2%이고 **지역 확인이 93%**였습니다. 시도 단위 표 → 긴 글 분리 → 응답 압축 순으로 고쳤습니다. ([performance](docs/performance.md))
+- **내가 한 일**: 문제 정의, 요구사항과 수정 방향 결정, 직접 써 보며 문제 찾기([D-039](docs/decisions.md)), AI 문구를 보여 줄 기준 결정([D-040](docs/decisions.md)), 배포와 운영([12/7 기록](docs/operations-log.md))
+- **AI 도구(Claude Code)가 한 일**: 코드 · 테스트 · 문서 초안 작성. 커밋에 `Co-Authored-By`로 표시했고, 표시가 없는 초기 커밋에도 AI가 쓴 코드가 있다([회고 4-1](docs/retrospective.md)).
+- **배포 결정**: 머지는 대부분 내가 결정했고, 화면 개편과 로그인 작업은 조건을 정해 AI에 맡겼다.
+- **검수 방법**: 자동 테스트와 CI, 실제 화면 확인([점검표](docs/release-checklist.md)), 결정 기록([decisions](docs/decisions.md))
 
-| 항목 | Before | After |
-|---|---|---|
-| 처음 방문 응답 (p50) | 1.17초 | **0.35초** |
-| 동시 5명 처리량 | 초당 1.37건 | **초당 10.5건** (7.7배) |
-| 응답 크기 | 356KB | **28KB** |
-| 같은 조건 재검색 (서버 안 p50) | 127ms | **4.5ms** (결과 캐시) |
+## 로컬 실행
 
-**장애** — 로그 저장 → 되돌리기 → 원인 측정 → 수정 → 결정 기록 순서로 처리했습니다. ([사건 전체](docs/project-summary.md#4-사건과-대응))
-
-- **10/30 검색 결과 0건** — URL 542자가 칸(500자)을 넘어 정규화 전체가 되돌려짐 → 칸 2,048자 · 정책 단위로 실패 격리 (D-019)
-- **10/30 정상 정책 30건 누락** — API 일시 오류로 끊긴 수집을 그대로 정규화 → '마지막으로 성공한 수집' 기준으로만 정규화 (D-017)
-- **11/1 새벽 갱신 실패** — 일시적인 `403` → 화면은 전날 데이터로 계속 서비스 · 재시도 · 디스코드 알림 (D-022 · D-026)
-
-## 핵심 설계 결정
-
-| 결정 | 이유 | 기록 |
-|---|---|---|
-| 판정하지 않고 좁힌다 | 받을 수 있는 정책을 잘못 빼는 것이 더 나쁘다 | D-001 |
-| 콤마 다중값을 연결 표로 | 콤마 문자열은 정확한 검색 · 집계 · 무결성 검사를 모두 잃는다 | [ADR-001](docs/adr/ADR-001.md) |
-| 원본 보관 · 마지막 성공 수집 기준 정규화 | 다시 수집하지 않고 규칙만 바꿀 수 있고, 수집이 끊긴 날에도 정책이 빠지지 않는다 | D-008 · D-017 |
-| 출처 5곳을 한 표에, 실패는 출처별로 | 화면 · 매칭은 한 표만 보고, 한 출처가 실패해도 다른 출처는 그대로다 | D-029 |
-| 고치기 전에 재고, 예측을 먼저 적는다 | 짐작한 병목은 실제 원인의 2%였다 | D-027 |
-| 필요한 정보만 받고, 쓰면 지운다 | 로그인은 회원번호만 · 비로그인 쿠키 0개 · 지운 데이터는 백업 포함 최대 7일 | D-031 · D-038 |
-
-→ 결정 38건 전체와 근거: [decisions.md](docs/decisions.md) · 요약표: [설계 상세](docs/architecture.md#6-설계-결정-요약)
-
-## 실행
-
-준비물: JDK 21 · Docker · 온통청년 Open API 인증키
+JDK 21과 Docker가 필요하다. 3306 · 8080 포트가 비어 있어야 한다.
 
 ```bash
 git clone https://github.com/lhjunkr/chajaga.git
 cd chajaga
 cp .env.example .env
-docker compose up -d
+docker compose up -d --wait
 ./gradlew bootRun
 ```
 
-`.env`에서 `change-me`로 된 값을 바꿉니다 — MySQL 비밀번호 2개 · `YOUTH_API_KEY`(온통청년 인증키) · `ADMIN_TOKEN`(아무 문자열) · `DATA_GO_KR_KEY`(나머지 4개 출처, 선택). 카카오 · 메일 키는 선택이며, 비우면 그 기능만 꺼집니다. 테스트는 `docker compose up -d` 상태에서 `./gradlew test`입니다.
+http://localhost:8080 이 열린다. 처음에는 정책이 없다. `.env`의 `YOUTH_API_KEY`에 [온통청년](https://www.youthcenter.go.kr) Open API 인증키를 넣고 앱을 다시 켠 뒤, 다른 터미널에서 한 번 받아 온다(약 1분).
 
-→ 환경 변수 전체 · 첫 데이터 적재 · 배포 · 되돌리기: [deployment.md](docs/deployment.md)
+```bash
+curl -X POST http://localhost:8080/api/v1/admin/refresh -H "X-Admin-Token: change-me"
+```
 
-## 한계와 다음 계획
+전체 테스트는 MySQL을 켜 둔 상태에서 `./gradlew test`로 돌린다. 나머지 키와 배포 방법은 [deployment](docs/deployment.md)에 있다.
 
-- 학력 · 전공 등 특화 조건과 시군구 단위 매칭은 아직 하지 않음
-- 앱이 한 대라 배포마다 40 ~ 50초 점검 화면이 나오고 로그인이 풀림 → 사용자가 생기면 무중단 배포
-- 동시 처리량이 초당 약 10.5건에서 DB 서버 CPU에 막힘 (같은 조건은 캐시로 초당 30건)
-- '인기순'이 원본 조회수 기준이라, 조회수가 없는 공고형 4개 출처는 사실상 마감 임박순
+## 더 볼 문서
 
-→ 전체 목록과 다음 단계: [설계 상세](docs/architecture.md#7-현재-한계와-다음-계획)
-
-## 문서
-
-| 문서 | 내용 |
-|---|---|
-| [project-summary](docs/project-summary.md) | 한 장 요약 — 기능 · 수치 · 타임라인 · 사건 · 결정 |
-| [architecture](docs/architecture.md) | 설계 상세 — 문제 · 기능 · 구조 · 결정 · 한계 |
-| [decisions](docs/decisions.md) | 설계 결정 기록 D-001 ~ D-038 |
-| [api](docs/api.md) | API 전체 · 요청 · 응답 예시 |
-| [deployment](docs/deployment.md) | 로컬 실행 · 환경 변수 · 배포 |
-| [mobile](docs/mobile.md) | 아이폰 · 안드로이드 앱 — 구조 · 빌드 · 설치 · 스토어 전에 남은 일 |
-| [performance](docs/performance.md) | 성능 측정 · 원인 분석 · 개선 전후 |
-| [quality-check](docs/quality-check.md) | 데이터 품질 측정 · 원문 대조 |
-| [operations-log](docs/operations-log.md) | 운영 기록 · 출처별 데이터 규모 · 출시 전 점검 결과 |
-| [ai-cost](docs/ai-cost.md) | AI 비용 기록 · 앞으로의 예상 비용 |
-| [release-checklist](docs/release-checklist.md) | 출시 전 점검표 |
-| [erd](docs/erd.md) · [ADR-001](docs/adr/ADR-001.md) | 테이블 설계 · 연결 표 근거 |
-| [sources](docs/sources/) | 새 데이터원 필드 분포 측정 |
-| [retrospective](docs/retrospective.md) | 회고 |
-| [scripts](scripts/README.md) | 측정 · 점검 · 운영 스크립트 목록 |
+- [architecture](docs/architecture.md): 문제별 해결 방법, 구조, 한계
+- [decisions](docs/decisions.md): 설계 결정 90건과 이유
+- [performance](docs/performance.md): 성능 측정과 개선 전후
+- [guide-pipeline](docs/guide-pipeline.md): AI 신청 안내의 측정과 검증
+- [operations-log](docs/operations-log.md): 배포 · 장애 · 운영 기록
 
 ## 데이터 출처
 
-- 온통청년 청년정책 Open API (국무조정실 · 한국고용정보원)
-- K-Startup 사업공고 조회서비스 (창업진흥원 · 공공데이터포털)
-- 마이홈 공공주택 모집공고 조회 서비스 (국토교통부 · 공공데이터포털)
-- 잡알리오 공공기관 채용정보 조회서비스 (재정경제부 · 공공데이터포털)
-- 클린아이 잡플러스 지방공공기관 채용정보 조회서비스 (행정안전부 · 공공데이터포털)
+온통청년(국무조정실 · 한국고용정보원), K-Startup(창업진흥원), 마이홈(국토교통부), 잡알리오(재정경제부), 클린아이 잡플러스(행정안전부)의 공개 API를 쓴다.
+**찾아가는 정부 기관이 아니며**, 개인이 만든 비영리 서비스다.
