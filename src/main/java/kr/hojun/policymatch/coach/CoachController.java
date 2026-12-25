@@ -109,7 +109,9 @@ public class CoachController {
                 PolicyPageView.ageText(p), incomeText, extra.sensitive(), route, ai,
                 shown.containsKey(GuideField.DOCUMENTS) ? store.documents(id) : List.of(),
                 original, card, store.sidoCodes(id), store.jobCodes(id), asked, median ? incomes.current().orElse(null) : null,
-                store.documentLinks(original.documents()));
+                store.documentLinks(original.documents()),
+                ApplyRoute.backup(p.applyUrl(), p.refUrl())
+                        .map(b -> new CoachResponse.Backup(b.kind(), "/go/" + id + "?to=backup")).orElse(null));
     }
 
     /** 원본의 0 은 '제한 없음'이다. */

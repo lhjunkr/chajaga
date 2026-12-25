@@ -2,6 +2,7 @@ package kr.hojun.policymatch.usage;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -10,6 +11,7 @@ import kr.hojun.policymatch.journey.BlockReason;
 import kr.hojun.policymatch.journey.JourneyState;
 import kr.hojun.policymatch.match.PolicyLinks;
 import kr.hojun.policymatch.match.PolicyMatchRepository;
+import kr.hojun.policymatch.recommend.ApplyRoute;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -84,7 +86,7 @@ public class UsageController {
 
     /**
      * 신청처로 이동한다. 저장된 그 정책의 주소로 302 를 돌려주면서 횟수를 1 더한다.
-     * to=apply(기본) → "신청하기" 주소, to=ref → "참고 링크" 주소.
+     * to=apply(기본) → "신청하기" 주소, to=ref → "참고 링크" 주소, to=backup → 예비 주소(ApplyRoute.backup).
      *  - 주소는 DB 에서만 가져온다(RedirectTarget). 요청이 주소를 정할 수 없다.
      *  - 브라우저 · 중간 서버가 이 이동을 캐시하면 다음 클릭이 서버에 오지 않아 세지 못하므로 no-store 를 붙인다.
      *  - 검색엔진이 이 주소를 따라가거나 색인하지 않게 X-Robots-Tag 를 단다(화면 링크에도 rel=nofollow).
@@ -93,15 +95,19 @@ public class UsageController {
     public ResponseEntity<Void> go(@PathVariable long id,
                                    @RequestParam(value = "to", defaultValue = "apply") String to,
                                    @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
-        boolean ref = "ref".equals(to);
-        if (!ref && !"apply".equals(to)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "to 는 apply 또는 ref 여야 합니다.");
-        }
+        UsageMetric metric = switch (to) {
+            case "apply" -> UsageMetric.APPLY;
+            case "ref" -> UsageMetric.REF;
+            case "backup" -> UsageMetric.BACKUP;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "to 는 apply · ref · backup 가운데 하나여야 합니다.");
+        };
         PolicyLinks links = policies.findLinks(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다: " + id));
-        String target = RedirectTarget.of(ref ? links.refUrl() : links.applyUrl())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "이동할 주소가 없는 정책입니다: " + id));
-        counter.record(ref ? UsageMetric.REF : UsageMetric.APPLY, Long.toString(id), userAgent);
+        Optional<String> found = metric == UsageMetric.BACKUP
+                ? ApplyRoute.backup(links.applyUrl(), links.refUrl()).map(ApplyRoute.Backup::target)
+                : RedirectTarget.of(metric == UsageMetric.REF ? links.refUrl() : links.applyUrl());
+        String target = found.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "이동할 주소가 없는 정책입니다: " + id));
+        counter.record(metric, Long.toString(id), userAgent);
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(HttpHeaders.LOCATION, target)
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")

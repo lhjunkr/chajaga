@@ -106,10 +106,32 @@ class UsageApiIntegrationTest {
     }
 
     @Test
+    void 예비_주소는_저장된_값으로만_정하고_따로_센다() throws Exception {
+        mvc.perform(get("/go/{id}", policyId).param("to", "backup").param("url", "https://evil.example").header("User-Agent", BROWSER))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "https://ref.example.go.kr/%EA%B3%B5%EA%B3%A0%201"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));
+        jdbc.update("UPDATE policy SET ref_url = NULL WHERE id = ?", policyId);
+        mvc.perform(get("/go/{id}", policyId).param("to", "backup").header("User-Agent", BROWSER))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "https://apply.example.go.kr/"));
+        jdbc.update("UPDATE policy SET apply_url = 'https://forms.gle/a' WHERE id = ?", policyId);
+        mvc.perform(get("/go/{id}", policyId).param("to", "backup").header("User-Agent", BROWSER)).andExpect(status().isNotFound());
+
+        counter.flush();
+        assertEquals(2L, cnt("backup", Long.toString(policyId)));
+        assertEquals(0L, cnt("apply", Long.toString(policyId)));
+        assertEquals(0L, cnt("ref", Long.toString(policyId)));
+    }
+
+    @Test
     void 없는_정책_보낼_주소가_없는_정책_잘못된_to는_보내지_않고_세지_않는다() throws Exception {
         mvc.perform(get("/go/{id}", 987_654_321L).header("User-Agent", BROWSER)).andExpect(status().isNotFound());
         mvc.perform(get("/go/{id}", badLinkId).header("User-Agent", BROWSER)).andExpect(status().isNotFound());
         mvc.perform(get("/go/{id}", badLinkId).param("to", "ref").header("User-Agent", BROWSER))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/go/{id}", badLinkId).param("to", "backup").header("User-Agent", BROWSER))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/go/{id}", policyId).param("to", "https://evil.example").header("User-Agent", BROWSER))
                 .andExpect(status().isBadRequest());

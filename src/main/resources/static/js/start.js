@@ -963,6 +963,8 @@
         parts: [["신청 링크", false], ["신청 방법", false], aiPart("form_tip", "입력칸 설명"), aiPart("pre_submit", "내기 전에 확인"), contact && ["문의할 곳", true]],
         menu: button("필요한 서류 다시 보기", function () { open("docs"); }, "item"),
         dock: [route.url && h("a", { class: "btn", href: route.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: canMove ? finish.opened : null }, place + " 열기"),
+          coach.backup && h("a", { class: "btn line", href: coach.backup.url, target: "_blank", rel: "noopener noreferrer nofollow", onclick: canMove ? finish.opened : null },
+            coach.backup.kind === "HOME" ? "안 열리면 홈페이지 첫 화면 열기" : "안 열리면 예비 링크 열기"),
           applying && finish.done(route.url ? "link" : "btn")], body: [
           nobody && h("p", { class: "box" }, NOT_MINE),
           guide.items.length > 0 && numbered(guide.items.map(function (i) { return [rows[i.type](i), i.copy && P.copy(coach.title)].flat().filter(Boolean); })),

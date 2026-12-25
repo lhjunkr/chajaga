@@ -72,4 +72,72 @@ class ApplyRouteTest {
         assertTrue(Links.host("ftp://a.kr").isEmpty());
         assertTrue(Links.host(null).isEmpty());
     }
+
+    // ---- 예비 주소 (D-082) ----
+
+    static void backup(ApplyRoute.BackupKind kind, String target, String applyUrl, String refUrl) {
+        assertEquals(Optional.of(new ApplyRoute.Backup(kind, target)), ApplyRoute.backup(applyUrl, refUrl));
+    }
+
+    static void noBackup(String applyUrl, String refUrl) {
+        assertEquals(Optional.empty(), ApplyRoute.backup(applyUrl, refUrl), applyUrl + " / " + refUrl);
+    }
+
+    @Test
+    void 예비_주소는_버튼에_쓰지_않은_쪽이_먼저다() {
+        backup(ApplyRoute.BackupKind.OTHER, "https://b.go.kr/notice?id=1", "https://a.go.kr/apply", "https://b.go.kr/notice?id=1");
+        backup(ApplyRoute.BackupKind.OTHER, "https://b.go.kr/", "https://a.go.kr/apply", "https://b.go.kr/");
+        // 버튼 주소가 첫 화면이거나 함께 쓰는 사이트여도 다른 주소가 있으면 그쪽을 쓴다
+        backup(ApplyRoute.BackupKind.OTHER, "https://b.go.kr/n", "https://a.go.kr", "https://b.go.kr/n");
+        backup(ApplyRoute.BackupKind.OTHER, "https://b.go.kr/n", "https://forms.gle/abc", "https://b.go.kr/n");
+    }
+
+    @Test
+    void 다른_주소가_같은_사이트의_첫_화면이면_첫_화면이라고_알린다() {
+        backup(ApplyRoute.BackupKind.HOME, "https://www.a.go.kr", "https://a.go.kr/apply", "https://www.a.go.kr");
+    }
+
+    @Test
+    void 다른_주소가_없으면_같은_사이트의_첫_화면() {
+        backup(ApplyRoute.BackupKind.HOME, "https://a.go.kr/", "https://a.go.kr/x/y.do?id=1#t", null);
+        backup(ApplyRoute.BackupKind.HOME, "http://a.go.kr:1021/", "http://a.go.kr:1021/main.asp", "없음");
+        backup(ApplyRoute.BackupKind.HOME, "https://b.go.kr/", "", "https://b.go.kr/notice");
+        backup(ApplyRoute.BackupKind.HOME, "https://a.go.kr/", "https://a.go.kr?p=3", "javascript:alert(1)");
+        backup(ApplyRoute.BackupKind.HOME, "https://a.go.kr/", "https://a.go.kr/#/notice/662", null);
+        // 기관마다 따로 쓰는 채용 사이트는 그 기관의 첫 화면이 있다
+        backup(ApplyRoute.BackupKind.HOME, "https://cnuh.recruiter.co.kr/", "https://cnuh.recruiter.co.kr/career/jobs/1", null);
+        backup(ApplyRoute.BackupKind.HOME, "https://cndc.incruit.com/", "https://cndc.incruit.com/hire/viewhire.asp?projectid=103", null);
+    }
+
+    @Test
+    void 프로토콜_www_끝_빗금만_다른_주소는_같은_주소다() {
+        backup(ApplyRoute.BackupKind.HOME, "http://a.go.kr/", "http://a.go.kr/x.jsp", "https://a.go.kr/x.jsp");
+        noBackup("https://a.go.kr", "https://www.a.go.kr/");
+        // 경로의 대소문자가 다르면 다른 주소다
+        backup(ApplyRoute.BackupKind.OTHER, "https://a.go.kr/X", "https://a.go.kr/x", "https://a.go.kr/X");
+    }
+
+    @Test
+    void 이미_첫_화면이면_예비_주소가_없다() {
+        for (String home : new String[] {"https://a.go.kr", "https://a.go.kr/", "https://a.go.kr/#anchor1", "https://a.go.kr/#/",
+                "https://a.go.kr/?utm_source=chatgpt.com"}) {
+            noBackup(home, null);
+            noBackup(null, home);
+        }
+        noBackup(null, null);
+        noBackup("ftp://a.go.kr/x", "");
+    }
+
+    @Test
+    void 여러_사람이_함께_쓰는_사이트는_첫_화면으로_보내지_않는다() {
+        for (String url : new String[] {"https://forms.gle/abc", "https://docs.google.com/forms/d/e/1/viewform",
+                "https://form.naver.com/response/1", "https://m.blog.naver.com/a/1", "https://cafe.naver.com/a", "https://naver.me/a",
+                "https://www.instagram.com/a/", "http://pf.kakao.com/_x", "https://a-b-1.notion.site/x", "https://bit.ly/a",
+                "https://www.saramin.co.kr/zf_user/jobs/view", "https://WWW.Instagram.com/a"}) {
+            noBackup(url, null);
+        }
+        // 이름이 비슷할 뿐인 사이트는 막지 않는다
+        backup(ApplyRoute.BackupKind.HOME, "https://notnaver.com/", "https://notnaver.com/a", null);
+        backup(ApplyRoute.BackupKind.HOME, "https://naver.com.example.kr/", "https://naver.com.example.kr/a", null);
+    }
 }

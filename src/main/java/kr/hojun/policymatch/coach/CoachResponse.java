@@ -22,13 +22,19 @@ import kr.hojun.policymatch.recommend.ApplyRoute;
  * @param medianIncome 원문이 중위소득 비율을 쓸 때만. 비율은 화면이 곱한다
  * @param documents 서류 칸의 표시가 꺼져 있거나 서류가 없으면 빈 목록 → original.documents 를 보여 준다
  * @param documentLinks original.documents 에 이름이 나오는 서류의 발급처. 화면이 이름이 똑같은 서류에만 링크를 붙인다 (D-072)
+ * @param backup    route.url 이 열리지 않을 때 쓸 예비 주소. 없으면 null (D-082)
  */
 public record CoachResponse(long policyId, String title, String source, String sourceLabel, String org,
                             LocalDate applyStartDate, LocalDate applyEndDate, boolean closed, boolean periodNeedsCheck,
                             String applyPeriodText, Integer minAge, Integer maxAge, String ageText, String incomeText,
                             boolean localOnly, ApplyRoute route, Map<String, List<Item>> ai, List<Document> documents,
                             Original original, Card card, List<String> sidoCodes, List<String> jobCodes,
-                            PolicyQuestions questions, MedianIncome medianIncome, List<DocumentLink> documentLinks) {
+                            PolicyQuestions questions, MedianIncome medianIncome, List<DocumentLink> documentLinks,
+                            Backup backup) {
+
+    /** @param url 앱의 이동 주소(/go/{id}?to=backup). 실제 주소는 서버가 정한다 */
+    public record Backup(ApplyRoute.BackupKind kind, String url) {
+    }
 
     public record Card(String summary, String amount, String period) {
     }
