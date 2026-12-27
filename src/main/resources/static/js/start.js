@@ -246,9 +246,16 @@
     return profile || My.read();
   }
 
+  // 로그인했는데 계정에도 이 브라우저에도 저장한 내 정보가 없는가. 서버에서 불러오지 못했으면 없다고 보지 않는다(D-091)
+  function noInfo() {
+    return !!session && profileKnown && !saved();
+  }
+
   // 내 조건 화면에 적힌 그대로 { age, sido, job, income }. 이 탭에서 적던 것 → 저장한 내 정보 → 마지막 추천
+  // 저장한 정보가 없는 회원에게는 추천 주소에서 온 조건을 쓰지 않는다. 남이 보낸 주소일 수 있다
   function written() {
     const own = saved(), draft = recall(DRAFT_KEY);
+    if (noInfo()) return fields(new URLSearchParams(/&from=pick$/.test(draft) ? "" : draft || ""));
     return fields(draft || !own ? new URLSearchParams(draft || recall(PICK_KEY) || "") : new URLSearchParams(own));
   }
 
@@ -318,7 +325,7 @@
   function condition(want, message) {
     coach = null;
     if (want === "need" && saved()) drop(DRAFT_KEY);   // 저장하지 않고 고치다 만 값은 쓰지 않는다
-    const v = values(), step = Conditions.open(want, v), first = !new URLSearchParams(location.hash.slice(1)).has("q");
+    const v = values(), step = noInfo() ? "me" : Conditions.open(want, v), first = !new URLSearchParams(location.hash.slice(1)).has("q");
     const at = Conditions.STEPS.indexOf(step) + 1, total = Conditions.STEPS.length, screen = CONDITIONS[step](v);
     if (first && step === "me") history.replaceState({ n: here, step: "me" }, "");
     show(screen.title, screen.lead, 0, [message && errorBox(message), step === "need" && askSave(), screen.body, first && notGov()], {
@@ -448,7 +455,7 @@
   }
 
   function redraft(query) {
-    if (!saved()) remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString());
+    if (!saved() && !noInfo()) remember(DRAFT_KEY, new URLSearchParams(Array.from(query).filter(function (e) { return e[0] !== "ask" && e[0] !== "tab"; })).toString() + "&from=pick");
   }
 
   // 서버의 SentencePrivacy 와 같은 규칙. 보내기 전에 브라우저에서 먼저 가린다
@@ -1320,6 +1327,7 @@
       cameFromLogin && window.ChajagaFavorites && window.ChajagaFavorites.available()
         ? window.ChajagaFavorites.connect({ csrfHeader: session.csrfHeader, csrfToken: session.csrfToken, merge: true }) : null
     ]);
+    if (savedHash === "#my" && noInfo()) history.replaceState(null, "", "/");   // 내 정보에서 가입했으면 바로 내 조건을 적는다
   }
 
   journeys.onChange(drawTabs);
