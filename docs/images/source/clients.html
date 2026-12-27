@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>웹과 앱 구조</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { font-size: 15.5px; }
+h3 { font-size: 18px; }
+.cols { display: flex; align-items: center; }
+.clients { width: 296px; margin-right: 72px; display: grid; gap: 14px; }
+.clients .card { padding: 14px 16px; }
+.clients .pill { margin: 4px 0; font-size: 14px; }
+.one { flex: 1 1 0; padding: 20px 10px; text-align: center; white-space: nowrap; }
+.to { width: 34px; }
+#site { border-color: var(--purple); }
+.point { margin-top: 18px; padding: 11px 12px; border: 1px solid var(--green); border-radius: 10px; background: var(--green-bg); color: var(--green-text); font-weight: 700; font-size: 17px; text-align: center; }
+</style>
+</head>
+<body>
+<section class="stage">
+  <div class="cols">
+    <div class="clients">
+      <div class="card" id="web"><h3>웹 브라우저</h3></div>
+      <div class="card" id="ios"><h3>아이폰 앱</h3><span class="pill">Swift · WKWebView</span><p>앱 안에서 웹 화면을 엶</p></div>
+      <div class="card" id="android"><h3>안드로이드 앱</h3><span class="pill">TWA</span><p>크롬이 주소창 없이 엶</p></div>
+    </div>
+    <div class="card one" id="site"><h3>chajaga.com</h3><p>같은 화면과 API</p></div>
+    <div class="to"></div>
+    <div class="card one"><h3>Spring Boot 서버</h3><p>추천 · 로그인</p></div>
+    <div class="to"></div>
+    <div class="card one"><h3>MySQL</h3><p>정책 · 회원<br>신청 기록</p></div>
+  </div>
+  <p class="point">웹을 한 번 배포하면 두 앱의 화면도 함께 바뀜</p>
+</section>
+<script src="draw.js"></script>
+<script>
+document.fonts.ready.then(() => {
+  const purple = "var(--purple)", site = box("site"), from = ["web", "ios", "android"].map(box), bus = from[0].r + 32;
+  from.forEach(b => wire([[b.r, b.y], [bus, b.y]], purple, { arrow: false }));
+  wire([[bus, from[0].y - 1], [bus, from[2].y + 1]], purple, { arrow: false });
+  wire([[bus - 1, site.y], [site.l - 3, site.y]], purple);
+  window.drawn = true;
+});
+</script>
+</body>
+</html>

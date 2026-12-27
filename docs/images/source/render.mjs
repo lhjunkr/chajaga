@@ -1,4 +1,4 @@
-// 그림 원본(flow.html · runtime.html)을 밝은 · 어두운 화면용 PNG 네 장으로 만든다. 쓰는 법은 README.md.
+// 그림 원본(flow.html · runtime.html · clients.html)을 밝은 · 어두운 화면용 PNG 여섯 장으로 만든다. 쓰는 법은 README.md.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +27,7 @@ try {
   const send = (method, params = {}) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   const run = async expression => (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
 
-  for (const name of ["flow", "runtime"]) {
+  for (const name of ["flow", "runtime", "clients"]) {
     for (const theme of ["light", "dark"]) {
       await send("Emulation.setDeviceMetricsOverride", { width: 960, height: 900, deviceScaleFactor: 2, mobile: false });
       await send("Page.navigate", { url: new URL(`${name}.html?theme=${theme}`, here).href });

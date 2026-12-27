@@ -4,12 +4,13 @@
 |---|---|---|
 | `flow.html` | `flow.png`, `flow-dark.png` | 동작 과정 |
 | `runtime.html` | `runtime.png`, `runtime-dark.png` | 실행 환경 |
+| `clients.html` | `clients.png`, `clients-dark.png` | 웹과 앱 구조 |
 
-`style.css`(색 · 글꼴 · 상자)와 `draw.js`(화살표 · 선)는 두 그림이 함께 쓴다. 글꼴은 서비스 화면과 같은 Pretendard 파일을 쓴다.
+`style.css`(색 · 글꼴 · 상자)와 `draw.js`(화살표 · 선)는 세 그림이 함께 쓴다. 글꼴은 서비스 화면과 같은 Pretendard 파일을 쓴다.
 
 ## 다시 만드는 방법
 
-Node.js 22 이상과 크롬이 필요하다. HTML을 고친 뒤 리포 맨 위 폴더에서 실행하면 PNG 네 장이 새로 만들어진다.
+Node.js 22 이상과 크롬이 필요하다. HTML을 고친 뒤 리포 맨 위 폴더에서 실행하면 PNG 여섯 장이 새로 만들어진다.
 
 ```bash
 node docs/images/source/render.mjs
