@@ -127,7 +127,7 @@ curl -X POST http://localhost:8080/api/v1/admin/refresh -H "X-Admin-Token: chang
 ## 더 볼 문서
 
 - [architecture](docs/architecture.md): 문제별 해결 방법, 구조, 한계
-- [decisions](docs/decisions.md): 설계 결정 90건과 이유
+- [decisions](docs/decisions.md): 설계 결정 91건과 이유
 - [performance](docs/performance.md): 성능 측정과 개선 전후
 - [guide-pipeline](docs/guide-pipeline.md): AI 신청 안내의 측정과 검증
 - [operations-log](docs/operations-log.md): 배포 · 장애 · 운영 기록
