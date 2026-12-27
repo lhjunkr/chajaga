@@ -328,7 +328,7 @@
     const v = values(), step = noInfo() ? "me" : Conditions.open(want, v), first = !new URLSearchParams(location.hash.slice(1)).has("q");
     const at = Conditions.STEPS.indexOf(step) + 1, total = Conditions.STEPS.length, screen = CONDITIONS[step](v);
     if (first && step === "me") history.replaceState({ n: here, step: "me" }, "");
-    show(screen.title, screen.lead, 0, [message && errorBox(message), step === "need" && askSave(), screen.body, first && notGov()], {
+    show(screen.title, screen.lead, 0, [message && step === want && errorBox(message), step === "need" && askSave(), screen.body, first && notGov()], {
       kicker: first && step === "me" && "받을 수 있는 정책, 신청 끝까지 같이 가요",
       meter: [at, total, total + "단계 중 " + at + "단계, " + screen.name],
       dock: screen.dock, tab: first ? "find" : null, back: !first, compact: step === "me"
