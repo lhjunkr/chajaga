@@ -158,6 +158,22 @@ class CardSentenceApiTest {
     }
 
     @Test
+    void 분야를_고르지_않은_추천은_채용_공고를_빼고_남은_정책이_모두_대상이_아니면_다시_넣는다() throws Exception {
+        long recruit = card(policy("채용 공고", TODAY), "JOB", "ANYONE", null, true, null);
+        jdbc.update("UPDATE policy_category SET category_code = 'recruit.regular' WHERE policy_id = ?", recruit);
+        long open = card(policy("생활비", null), "CASH", "ANYONE", null, true, null);
+
+        byConditions().andExpect(jsonPath("$.candidates").value(1))
+                .andExpect(jsonPath("$.items[*].policyId", contains((int) open)));
+
+        // 채용 아닌 정책이 있어도 신청 대상이 달라 모두 빠지면 0건이다
+        jdbc.update("UPDATE policy_card SET targets = '[\"BORDERLINE\"]', target_text = '경계선지능 청년' WHERE policy_id = ?", open);
+        byConditions().andExpect(jsonPath("$.candidates").value(1))
+                .andExpect(jsonPath("$.items[*].policyId", contains((int) recruit)))
+                .andExpect(jsonPath("$.excluded.count").value(1));
+    }
+
+    @Test
     void 특정_대상_정책은_빼고_건수와_목록을_알린다() throws Exception {
         long open = card(policy("구직 수당", null, "CASH"), "CASH", "ANYONE", null, true, null);
         long slow = card(policy("경계선 수당", null, "CASH"), "CASH", "BORDERLINE", "경계선지능 청년", true, null);
