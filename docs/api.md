@@ -54,6 +54,7 @@
 | `GET` | `/api/v1/admin/subscriptions` | 알림 구독 상태별 줄 수 `{active, pending}` — 주소는 보여 주지 않음 (ADMIN) |
 | `POST` | `/api/v1/admin/subscriptions/digest` | 주간 요약을 지금 한 번 실행(예약과 같은 규칙: 마지막 처리 뒤 7일 지난 구독만). `?force=true`는 7일 조건 없이 — 시험용, 실제로 발송됨 (ADMIN) |
 | `GET` | `/api/v1/admin/usage?days=7` | 사용 지표 날짜별 합계 — 검색(시도별) · 0건 검색 · 탭 · 신청처 이동(정책별) · 뺀 요청 (ADMIN) |
+| `GET` | `/api/v1/admin/actuator/metrics` · `/metrics/{이름}` | 지표 이름 목록 · 지표 하나의 값. 읽는 법은 [아래](#지표-읽기) (ADMIN, D-094) |
 | `GET` | `/api/v1/admin/journeys/summary` | 회원 여정의 단계별 도달 수(여정마다 한 번) · 막힌 단계와 이유 (ADMIN, D-048) |
 | `POST` | `/api/v1/admin/guide/generate` | 신청 완주 가이드 AI 생성(유료 Gemini 호출) — 대상은 활성 · 숨김 아님 · 청소년 전용 제외. 바로 `202 {runId, targets}` 후 백그라운드 실행. `?limit=5` 시험 · `?source=youth` 출처 하나 · `?force=true` 같은 원문 · 같은 판이어도 다시. 같은 원문 · 모델 · 프롬프트 판의 READY 는 건너뜀(이어 하기). 실행 중이면 `409`, 키가 없으면 `503` (ADMIN, D-044) |
 | `GET` | `/api/v1/admin/guide/runs/latest` · `/guide/summary` | 마지막 가이드 실행의 진행(100건마다 갱신) · 토큰 · 비용 추정 / 가이드 상태별 수 · 칸별 판정 수 (ADMIN) |
@@ -120,3 +121,23 @@ curl -X POST https://chajaga.com/api/v1/policies/match \
 ```
 
 없거나 비활성인 정책은 `404`, id가 숫자가 아니면 `400`입니다. 상세 조회는 정책을 하나씩 내주는 입구라, id를 차례로 불러 전체를 통째로 가져가지 못하게 IP마다 요청 수를 제한합니다(D-023).
+
+## 지표 읽기
+
+`/api/v1/admin/actuator/metrics/{이름}`에 `?tag=이름:값`을 붙여 좁힙니다(여러 개면 `&tag=`로 잇습니다). 시간은 모두 초입니다.
+
+| 보고 싶은 것 | 이름 | 태그 |
+|---|---|---|
+| 응답 시간: 횟수 · 합계 · 최댓값 | `http.server.requests` | `uri` · `method` · `status` |
+| 응답 시간: p50 · p95 | `http.server.requests.percentile` | `phi:0.5` · `phi:0.95`에 `uri` · `method` · `status`를 함께 |
+| DB 연결: 쓰는 중 · 쉬는 중 · 기다리는 요청 · 최대 | `hikaricp.connections.active` · `.idle` · `.pending` · `.max` | |
+| Gemini 호출: 횟수 · 걸린 시간 | `gemini.calls` | `result:success` · `retryable`(429 · 5xx · 연결 실패) · `failure`, `model` |
+
+```bash
+curl -s -H "X-Admin-Token: $TOKEN" \
+  "https://chajaga.com/api/v1/admin/actuator/metrics/http.server.requests.percentile?tag=uri:/api/v1/policies/match&tag=method:POST&tag=status:200&tag=phi:0.95"
+```
+
+- 앱을 다시 띄우면(배포 포함) 숫자는 0부터 시작합니다. 한 번도 없던 일의 지표는 `404`입니다(예: 재시작 뒤 Gemini를 아직 부르지 않음).
+- p50 · p95는 `uri` · `method` · `status`를 모두 좁혀서 봅니다. 좁히지 않으면 주소마다의 값이 **더해져** 나와 뜻이 없습니다.
+- p50 · p95는 둘 다 한 번씩 읽어야 다음에 새로 계산됩니다. `phi:0.5`와 `phi:0.95`를 차례로 읽고, 한 번 더 읽은 값을 씁니다. 최근 1시간의 요청만 담습니다.

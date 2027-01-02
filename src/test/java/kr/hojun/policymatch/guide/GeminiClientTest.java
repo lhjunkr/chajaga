@@ -6,12 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -158,5 +165,53 @@ class GeminiClientTest {
 
         assertFalse(client.enabled());
         assertThrows(IllegalStateException.class, () -> client.generate(request(null)));
+    }
+
+    private static Timer timer(SimpleMeterRegistry meters, String result) {
+        return meters.get(GeminiClient.METRIC).tag("result", result).timer();
+    }
+
+    @Test
+    void 성공과_실패를_나눠_횟수와_시간을_센다() throws IOException {
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        new GeminiClient("test-key", start(200, OK), 10, mapper, meters).generate(request(null));
+        stop();
+        String badRequest = start(400, "{\"error\": {\"code\": 400, \"status\": \"INVALID_ARGUMENT\", \"message\": \"청년 월세\"}}");
+        assertThrows(GeminiException.class,
+                () -> new GeminiClient("test-key", badRequest, 10, mapper, meters).generate(request(null)));
+        stop();
+        String tooMany = start(429, "{\"error\": {\"code\": 429, \"status\": \"RESOURCE_EXHAUSTED\", \"message\": \"Quota exceeded\"}}");
+        assertThrows(GeminiException.class,
+                () -> new GeminiClient("test-key", tooMany, 10, mapper, meters).generate(request(null)));
+
+        for (String result : Set.of("success", "failure", "retryable")) {
+            assertEquals(1, timer(meters, result).count(), result);
+            assertTrue(timer(meters, result).totalTime(TimeUnit.NANOSECONDS) > 0, result);
+        }
+        // 태그는 모델과 결과뿐이다. 요청 글 · 오류 메시지 · 키가 지표로 새지 않는다
+        assertEquals(Set.of(Tags.of("model", "gemini-test", "result", "success"),
+                        Tags.of("model", "gemini-test", "result", "failure"),
+                        Tags.of("model", "gemini-test", "result", "retryable")),
+                meters.getMeters().stream().map(Meter::getId).map(id -> Tags.of(id.getTags())).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void 응답을_읽지_못하면_실패로_센다() throws IOException {
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        GeminiClient client = new GeminiClient("test-key", start(200, "<html>"), 10, mapper, meters);
+
+        assertThrows(RuntimeException.class, () -> client.generate(request(null)));
+
+        assertEquals(1, timer(meters, "failure").count());
+    }
+
+    @Test
+    void 키가_없어_부르지_않은_것은_세지_않는다() {
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        GeminiClient client = new GeminiClient("", "http://127.0.0.1:9/v1beta", 10, mapper, meters);
+
+        assertThrows(IllegalStateException.class, () -> client.generate(request(null)));
+
+        assertTrue(meters.getMeters().isEmpty());
     }
 }
