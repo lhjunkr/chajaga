@@ -10,8 +10,9 @@ import kr.hojun.policymatch.recommend.ApplyRoute;
 /**
  * 고른 정책 하나의 신청 안내.
  *
- * 배경: docs/decisions.md D-040 · D-044 · D-050 · D-055
+ * 배경: docs/decisions.md D-040 · D-044 · D-050 · D-055 · D-096
  *
+ * @param gone      원본에서 내려간 정책인가. 하던 신청은 이어서 하고, 새로 시작하지는 않게 한다
  * @param minAge    나이 조건. 제한이 없거나 모르면 null
  * @param localOnly 건강 관련 정책이라 여정을 서버에 저장하지 않는가
  * @param ai        칸 이름(GuideField.key) → AI 가 정리한 항목. 표시 기준을 넘은 칸만 들어 있고, 없는 칸은 original 을 보여 준다
@@ -24,7 +25,7 @@ import kr.hojun.policymatch.recommend.ApplyRoute;
  * @param documentLinks original.documents 에 이름이 나오는 서류의 발급처. 화면이 이름이 똑같은 서류에만 링크를 붙인다 (D-072)
  * @param backup    route.url 이 열리지 않을 때 쓸 예비 주소. 없으면 null (D-082)
  */
-public record CoachResponse(long policyId, String title, String source, String sourceLabel, String org,
+public record CoachResponse(long policyId, boolean gone, String title, String source, String sourceLabel, String org,
                             LocalDate applyStartDate, LocalDate applyEndDate, boolean closed, boolean periodNeedsCheck,
                             String applyPeriodText, Integer minAge, Integer maxAge, String ageText, String incomeText,
                             boolean localOnly, ApplyRoute route, Map<String, List<Item>> ai, List<Document> documents,

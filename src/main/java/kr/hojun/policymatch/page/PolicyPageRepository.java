@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
  *  - 비활성 정책(선정 규칙에서 빠진 것)은 내주지 않는다 → 페이지는 404. 매칭 목록 · 상세 API 와 같은 기준이다.
  *  - 마감이 지난 정책은 내준다. 공유된 링크가 마감 다음 날 404 가 되면 받은 사람이 이유를 모르기 때문이다.
  *    대신 페이지가 "마감"을 보여 준다.
+ *  - 비활성 정책도 내주는 것은 findEvenIfGone 하나다. 하던 신청을 이어서 하는 신청 안내만 쓴다(D-096).
  *  - 정책 하나당 기본 키 조회 1번 + 칩 조회 1번이라 매칭 SQL 처럼 무겁지 않다.
  *
  * 배경: docs/decisions.md D-014 · D-030
@@ -22,14 +23,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PolicyPageRepository {
 
+    /** 비활성 정책도 읽는다. 거르는 것은 find 가 한다. */
     private static final String PAGE_SQL = """
             SELECT id, source, title, category_large, category_medium, supervising_org,
                    description, support_content, apply_method, extra_qualification,
                    min_age, max_age, earn_cnd_se_cd, earn_min_amt, earn_max_amt, earn_etc_cn,
                    apply_period_text, apply_period_cd, apply_start_date, apply_end_date,
-                   apply_url, ref_url
+                   apply_url, ref_url, active
             FROM policy
-            WHERE id = :id AND active = TRUE AND hidden = FALSE
+            WHERE id = :id AND hidden = FALSE
             """;
 
     private static final String NOTES_SQL = """
@@ -67,8 +69,17 @@ public class PolicyPageRepository {
 
     /** 없거나 비활성이거나 관리자가 숨겼으면(D-036) 빈 Optional. */
     public Optional<PolicyPageRow> find(long id) {
-        Optional<PolicyPageRow> row = jdbc.query(PAGE_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) ->
-                        new PolicyPageRow(
+        return findEvenIfGone(id).filter(found -> !found.gone()).map(Found::policy);
+    }
+
+    /** @param gone 원본에서 내려간(비활성) 정책인가 */
+    public record Found(PolicyPageRow policy, boolean gone) {
+    }
+
+    /** 원본에서 내려간 정책도 준다. 없거나 관리자가 숨겼으면 빈 Optional. 상세 페이지처럼 정책을 새로 보여 주는 곳에는 쓰지 않는다. */
+    public Optional<Found> findEvenIfGone(long id) {
+        Optional<Found> found = jdbc.query(PAGE_SQL, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+                        new Found(new PolicyPageRow(
                                 rs.getLong("id"),
                                 rs.getString("source"),
                                 rs.getString("title"),
@@ -91,17 +102,17 @@ public class PolicyPageRepository {
                                 rs.getObject("apply_end_date", LocalDate.class),
                                 rs.getString("apply_url"),
                                 rs.getString("ref_url"),
-                                List.of()))
+                                List.of()), !rs.getBoolean("active")))
                 .stream()
                 .findFirst();
-        if (row.isEmpty()) {
-            return row;
+        if (found.isEmpty()) {
+            return found;
         }
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("id", id)
                 .addValue("openChips", catalog.openChipCodes());
         List<String> chips = jdbc.queryForList(CHIPS_SQL, params, String.class);
-        return Optional.of(row.get().withChips(chips));
+        return Optional.of(new Found(found.get().policy().withChips(chips), found.get().gone()));
     }
 
     /** 상세 페이지에만 보이는 원문: 제출 서류 · 그 밖의 안내. 없는 칸은 null. */

@@ -1,4 +1,4 @@
-// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084 · D-085 · D-086
+// 첫 화면(신청 화면): 조건 → 추천 3개 → 자격 확인 → 신청(서류 안내 → 신청 순서) → 결과. 배경: docs/decisions.md D-039 · D-046 · D-050 · D-052 · D-055 · D-059 · D-060 · D-061 · D-063 · D-064 · D-066 · D-067 · D-071 · D-072 · D-076 · D-083 · D-084 · D-085 · D-086 · D-096
 //
 // 주소의 # 뒤가 화면을 정한다. # 뒤는 서버로 가지 않으므로 나이 · 연소득이 로그에 남지 않는다.
 //   (없음)                          처음 화면. 저장한 내 정보가 있으면 필요한 도움부터. 로그인도 둘러보기도 고른 적이 없으면 시작 화면
@@ -50,6 +50,7 @@
   const STEP_NO = { check: 2, docs: 3, apply: 3, result: 4, stopped: 2 };
   const ORDER = ["check", "docs", "apply", "result"];
   const NOT_MINE = "이용자가 직접 신청하는 정책이 아니에요. 기관이나 기업이 신청합니다.";
+  const GONE = "원본에서 내려간 정책이에요. 신청 기간이 끝났거나 새 공고로 바뀌었을 수 있으니, 기관에 확인하고 진행하세요.";
   const DONE = ["APPROVED", "REJECTED", "STOPPED"];
   const PICK_KEY = "chajaga.lastPick";
   const DRAFT_KEY = "chajaga.draft";   // 추천을 보기 전까지 답한 조건
@@ -756,6 +757,11 @@
       }
     }
     const item = journeys.get(id);
+    if (!item && coach.gone) {   // 새로 시작할 수 없는 정책
+      show("원본에서 내려간\n정책이에요", coach.org, 2, h("p", null, "신청 기간이 끝났거나 새 공고로 바뀌었을 수 있어요."),
+        { white: true, kicker: coach.title, dock: button("처음으로", function () { go(""); }) });
+      return;
+    }
     if (!item) {   // 주소만 받아서 연 사람: 눌러야 시작한다
       show("이 정책을\n신청해 볼까요?", coach.org, 2, [due(coach.applyStartDate, coach.applyEndDate, coach.periodNeedsCheck), benefit(), foot([benefitPart()].filter(Boolean))],
         { white: true, kicker: coach.title, dock: act("이 정책으로 시작", async function () {
@@ -773,10 +779,11 @@
     const screen = VIEWS[name](item);
     const parts = (screen.parts || []).filter(Boolean);
     show(screen.title, screen.lead, STEP_NO[name], [
+      coach.gone && !isDone(item) && h("p", { class: "box" }, GONE),
       !screen.only && item.localOnly && h("p", { class: "msg" }, "이 정책의 진행 상황은 서버에 저장하지 않고 이 브라우저에만 둡니다. 로그아웃하면 지워집니다."),
       screen.body, foot(parts)
     ], { white: true, kicker: screen.kicker === undefined ? coach.title : screen.kicker, dock: screen.dock, meter: screen.meter,
-      menu: [screen.menu, h("a", { href: "/p/" + id, target: "_blank", rel: "noopener" }, "정책 원문 전체"), parts.length > 0 && reportMenu("정책 " + id, parts.map(function (p) { return p[0]; })),
+      menu: [screen.menu, !coach.gone && h("a", { href: "/p/" + id, target: "_blank", rel: "noopener" }, "정책 원문 전체"), parts.length > 0 && reportMenu("정책 " + id, parts.map(function (p) { return p[0]; })),
         item.state !== "STOPPED" && journeys.NEXT[item.state].indexOf("STOPPED") >= 0 && act("이 신청 그만두기", function () { return move("STOPPED"); }, "item"),
         removeButton(id), h("p", { class: "sub" }, "출처: " + coach.sourceLabel)].flat() });
   }
@@ -1006,7 +1013,7 @@
     return { menu: again, title: why.risky ? "신청이 안 될 수도 있어요" : n > 3 ? "확인할 것이\n" + n + "가지 있어요" : n > 1 ? n + "가지만 더\n확인하면 돼요" : "하나만 더\n확인하면 돼요",
       parts: [["판정", false], ["조건", false], call && ["전화번호", true]], dock: [askWhere(call), anyway()], body: [
         n > 0 ? reasons("이것을 확인해 보세요", why.items) : h("p", null, "원문만으로는 내 나이에 맞는 조건을 알 수 없어요."),
-        s.hidden > 0 && h("p", null, "남은 조건은 공고문에서 확인하세요. ", call && h("a", { href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기")),
+        s.hidden > 0 && h("p", null, "남은 조건은 공고문에서 확인하세요. ", call && !coach.gone && h("a", { href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기")),
         askWho(call), h("div", null, otherPolicy("link"))] };
   }
 
@@ -1028,8 +1035,9 @@
     return call ? h("a", { class: "btn", href: "tel:" + call.number.replace(/\D/g, "") }, "전화로 물어보기") : notice("btn");
   }
 
+  // 내려간 정책은 상세 페이지가 없다(404)
   function notice(kind) {
-    return h("a", { class: kind, href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기");
+    return !coach.gone && h("a", { class: kind, href: "/p/" + coach.policyId, target: "_blank", rel: "noopener" }, "공고문 보기");
   }
 
   function anyway() {

@@ -126,6 +126,17 @@ class UsageApiIntegrationTest {
     }
 
     @Test
+    void 원본에서_내려간_정책의_주소로는_가고_숨긴_정책의_주소로는_가지_않는다() throws Exception {
+        jdbc.update("UPDATE policy SET active = FALSE WHERE id = ?", policyId);
+        mvc.perform(get("/go/{id}", policyId).header("User-Agent", BROWSER))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "https://apply.example.go.kr/a?b=1"));
+
+        jdbc.update("UPDATE policy SET hidden = TRUE WHERE id = ?", policyId);
+        mvc.perform(get("/go/{id}", policyId).header("User-Agent", BROWSER)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void 없는_정책_보낼_주소가_없는_정책_잘못된_to는_보내지_않고_세지_않는다() throws Exception {
         mvc.perform(get("/go/{id}", 987_654_321L).header("User-Agent", BROWSER)).andExpect(status().isNotFound());
         mvc.perform(get("/go/{id}", badLinkId).header("User-Agent", BROWSER)).andExpect(status().isNotFound());

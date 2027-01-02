@@ -33,8 +33,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * 고른 정책의 신청 안내: 확인할 조건 · 서류 · 신청하는 곳. AI 는 부르지 않고 배치가 저장한 값만 읽는다.
  * 정책을 하나씩 내주는 입구라 상세 조회와 같은 IP 한도를 함께 쓴다.
+ * 원본에서 내려간 정책도 준다. 비회원의 신청은 브라우저에만 있어 서버가 가릴 수 없으므로 gone 으로 알리고 화면이 나눈다.
  *
- * 배경: docs/decisions.md D-039 · D-041 · D-050 · D-055
+ * 배경: docs/decisions.md D-039 · D-041 · D-050 · D-055 · D-096
  */
 @RestController
 public class CoachController {
@@ -71,7 +72,8 @@ public class CoachController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해 주세요. 정책 상세와 신청 안내는 합쳐서 1분에 "
                     + PolicyDetailRateLimiter.MAX_PER_WINDOW + "번까지 볼 수 있습니다.");
         }
-        PolicyPageRow p = policies.find(id).orElseThrow(CoachController::notFound);
+        PolicyPageRepository.Found found = policies.findEvenIfGone(id).orElseThrow(CoachController::notFound);
+        PolicyPageRow p = found.policy();
         CoachStore.Extra extra = store.extra(id).orElseThrow(CoachController::notFound);
         Map<GuideField, JsonNode> shown = store.shownFields(id);
 
@@ -100,7 +102,7 @@ public class CoachController {
 
         boolean knownAge = PolicyPageView.AGE_SOURCES.contains(p.source());
         LocalDate end = p.applyEndDate();
-        return new CoachResponse(id, PolicyPageView.display(p.title()), p.source(), PolicyPageView.sourceLabel(p.source()),
+        return new CoachResponse(id, found.gone(), PolicyPageView.display(p.title()), p.source(), PolicyPageView.sourceLabel(p.source()),
                 PolicyPageView.display(p.supervisingOrg()), p.applyStartDate(), end,
                 end != null && end.isBefore(LocalDate.now(SEOUL)),
                 end == null && PolicyPageView.PERIOD_CLOSED_CODE.equals(p.applyPeriodCd()),
