@@ -1,10 +1,13 @@
 package kr.hojun.policymatch.guide;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,11 +34,15 @@ import tools.jackson.databind.ObjectMapper;
  *  6. 배치는 공개 원문만 보낸다(GuideInput 이 policy 칼럼만 묶음).
  *  7. 문장으로 찾기는 사용자 문장(마스킹 뒤)을 보낸다. 이때는 generate(request, timeout) 으로 연결 · 읽기 시간을 짧게 건다.
  *     요청 본문 · 응답 글은 로그에 남기지 않는다.
+ *  8. 호출마다 걸린 시간과 결과를 지표 gemini.calls 에 센다. 태그는 모델과 결과뿐이다. 요청 · 응답 · 오류 메시지는 넣지 않는다.
  *
- * 배경: docs/decisions.md D-039 · D-041 · D-052
+ * 배경: docs/decisions.md D-039 · D-041 · D-052 · D-094
  */
 @Component
 public class GeminiClient implements GuideModel {
+
+    /** 지표 이름. 태그: model(설정의 모델 이름) · result(success · retryable · failure). */
+    static final String METRIC = "gemini.calls";
 
     private static final int MAX_ERROR_MESSAGE = 300;
 
@@ -43,14 +50,23 @@ public class GeminiClient implements GuideModel {
     private final String baseUrl;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
+    private final MeterRegistry meters;
 
+    /** 스프링 없이 만들 때(테스트 · GuidePilot). 지표는 이 객체 안에서만 세고 버린다. */
+    public GeminiClient(String apiKey, String baseUrl, int readTimeoutSeconds, ObjectMapper objectMapper) {
+        this(apiKey, baseUrl, readTimeoutSeconds, objectMapper, new SimpleMeterRegistry());
+    }
+
+    @Autowired
     public GeminiClient(@Value("${guide.gemini.api-key:}") String apiKey,
                         @Value("${guide.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl,
                         @Value("${guide.gemini.read-timeout-seconds:120}") int readTimeoutSeconds,
-                        ObjectMapper objectMapper) {
+                        ObjectMapper objectMapper,
+                        MeterRegistry meters) {
         this.apiKey = apiKey == null ? "" : apiKey.strip();
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.objectMapper = objectMapper;
+        this.meters = meters;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
         factory.setReadTimeout(Duration.ofSeconds(readTimeoutSeconds));
@@ -83,6 +99,21 @@ public class GeminiClient implements GuideModel {
         }
         byte[] body = objectMapper.writeValueAsString(requestBody(request)).getBytes(StandardCharsets.UTF_8);
         long started = System.nanoTime();
+        String result = "failure";
+        try {
+            GeminiResult answer = send(request, client, body, started);
+            result = "success";
+            return answer;
+        } catch (GeminiException e) {
+            result = e.retryable() ? "retryable" : "failure";
+            throw e;
+        } finally {
+            meters.timer(METRIC, "model", request.model(), "result", result)
+                    .record(Duration.ofNanos(System.nanoTime() - started));
+        }
+    }
+
+    private GeminiResult send(GeminiRequest request, RestClient client, byte[] body, long started) {
         String response;
         try {
             response = client.post()
