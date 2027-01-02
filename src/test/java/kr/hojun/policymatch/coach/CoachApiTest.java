@@ -129,6 +129,31 @@ class CoachApiTest {
     }
 
     @Test
+    void 내려간_정책도_신청_안내를_주고_gone으로_알린다() throws Exception {
+        coach().andExpect(jsonPath("$.gone").value(false));
+
+        jdbc.update("UPDATE policy SET active = FALSE WHERE id = ?", policy);
+        coach().andExpect(jsonPath("$.gone").value(true))
+                .andExpect(jsonPath("$.title").value("T-COACH 월세"))
+                .andExpect(jsonPath("$.original.documents").value("주민등록등본\n통장 사본"))
+                .andExpect(jsonPath("$.route.method").value("방문 접수"));
+
+        // 원본에 다시 올라오면 표시가 없어진다
+        jdbc.update("UPDATE policy SET active = TRUE WHERE id = ?", policy);
+        coach().andExpect(jsonPath("$.gone").value(false));
+    }
+
+    @Test
+    void 숨긴_정책은_내려갔어도_404() throws Exception {
+        for (boolean active : new boolean[] {true, false}) {
+            jdbc.update("UPDATE policy SET hidden = TRUE, active = ? WHERE id = ?", active, policy);
+            mvc.perform(get("/api/v1/policies/{id}/coach", policy).with(MemberTestSupport.from("198.51.100.95")))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("없는 정책입니다."));
+        }
+    }
+
+    @Test
     void 없는_정책은_404() throws Exception {
         mvc.perform(get("/api/v1/policies/999999999/coach")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("없는 정책입니다."));

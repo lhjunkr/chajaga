@@ -179,6 +179,22 @@ class JourneyApiTest {
     }
 
     @Test
+    void 내려간_정책은_하던_신청만_결과까지_적을_수_있고_새로_시작할_수_없다() throws Exception {
+        call(put(BASE + p1)).andExpect(status().isOk());
+        jdbc.update("UPDATE policy SET active = FALSE WHERE id IN (?, ?)", p1, p2);
+
+        send(post(BASE + p1 + "/check"), "{\"result\":\"CLEAR\"}").andExpect(status().isOk());
+        for (String state : new String[] {"PREPARED", "MOVED", "SUBMITTED", "APPROVED"}) {
+            to(p1, state).andExpect(status().isOk()).andExpect(jsonPath("$.state").value(state));
+        }
+
+        call(put(BASE + p2)).andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("없는 정책입니다."));
+        send(post(BASE + "merge"), "{\"journeys\":[{\"policyId\":" + p2 + ",\"state\":\"SELECTED\"}]}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.notFound", contains((int) p2)));
+        assertEquals(0, count(jdbc, "SELECT COUNT(*) FROM journey WHERE policy_id = ?", p2));
+    }
+
+    @Test
     void 잘못된_요청() throws Exception {
         call(put(BASE + "999999999")).andExpect(status().isNotFound());
         call(put(BASE + "abc")).andExpect(status().isBadRequest());
