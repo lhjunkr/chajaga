@@ -19,7 +19,7 @@
 | `POST` | `/api/v1/subscriptions/confirm` | 확인 메일 링크의 토큰으로 구독 시작 `{token}` → `200` · 없음/이미 씀 `404` · 24시간 지남 `410` |
 | `POST` | `/api/v1/subscriptions/unsubscribe?t=토큰` | 수신거부(1클릭) — 그 주소의 구독 · 신청을 모두 삭제 `200`(이미 해지돼도 `200`). 메일 앱의 '구독 취소' 버튼(RFC 8058 `List-Unsubscribe-Post`)과 수신거부 페이지가 부름 |
 | `POST` | `/api/v1/usage/tab?code=housing` | 탭 · 칩을 누른 횟수에 1 더하기 (화면이 보냄, `204`). 화면에 있는 코드만 받음 |
-| `GET` | `/api/v1/policies/{id}/coach` | 고른 정책의 신청 안내: 조건 · 신청 경로 · `ai`(표시 기준을 넘은 칸만) · `documents` · `original`(원문). `questions`(자격 질문 · 직접 확인할 문장, 없거나 원문이 바뀌었으면 `null`) · `medianIncome`. 질문의 답은 받지 않음(D-055). 상세 조회와 합쳐 1분 30번 (D-050) |
+| `GET` | `/api/v1/policies/{id}/coach` | 고른 정책의 신청 안내: 조건 · 신청 경로 · `ai`(표시 기준을 넘은 칸만) · `documents` · `original`(원문). `questions`(자격 질문 · 직접 확인할 문장, 없거나 원문이 바뀌었으면 `null`) · `medianIncome`. 질문의 답은 받지 않음(D-055). 원본에서 내려간 정책도 주고 `gone=true`로 알림, 숨긴 정책은 `404`(D-096). 상세 조회와 합쳐 1분 30번 (D-050) |
 | `POST` | `/api/v1/usage/journey?step=MOVED` | 여정 단계 도달 · 막힘(`BLOCKED.LOGIN` 등) 횟수에 1 더하기(비회원 포함, `204`). 정책 번호는 받지 않음 (D-048) |
 | `GET` | `/api/v1/me` | 로그인 상태 `{loginAvailable, loginProviders, loggedIn}` — `loginProviders`는 켜진 로그인 회사(지금은 `kakao`). 로그인했을 때만 로그인한 회사(`provider`)와 CSRF 토큰(`csrfHeader` · `csrfToken`)을 함께 줌. 비로그인에게는 세션 · 쿠키를 만들지 않음 (D-031) |
 | `GET` | `/oauth2/authorization/{kakao · naver · google · apple}` | 로그인 시작(그 회사로 `302`). 켜지 않은 회사면 `/?login=error`. 같은 IP에서 1분에 10번까지. 로그인이 끝나면 `/`로 돌아옴. 아이폰 앱의 로그인 창은 `?app=<해시>`를 붙이고 `com.chajaga.app://login`으로 돌아감(D-088) |
@@ -38,7 +38,7 @@
 | `DELETE` | `/api/v1/me` | (로그인 · CSRF) 회원 탈퇴 `204` — 회원 · 즐겨찾기 삭제 → 카카오 연결 끊기 → 세션 삭제 |
 | `GET` | `/p/{id}` | 정책 상세 페이지(HTML, 서버 렌더링 · OG 태그 · 출처별 `noindex`). 같은 IP 1분 30번(상세 API와 같은 카운터) (D-030) |
 | `GET` | `/p/{id}/deadline.ics` | 마감일 캘린더 파일(`text/calendar`, 알림 2개). 상시 · 마감 지남 · 없는 정책은 `404` (D-035) |
-| `GET` | `/go/{id}` | 신청처로 이동(`302`, DB에 저장된 그 정책의 주소) + 하루 합계에 1. `?to=ref`는 참고 링크 |
+| `GET` | `/go/{id}` | 신청처로 이동(`302`, DB에 저장된 그 정책의 주소. 원본에서 내려간 정책도 감) + 하루 합계에 1. `?to=ref`는 참고 링크 |
 | `GET` | `/sitemap.xml` | 검색엔진 제출용 주소 목록 — 홈 + 색인을 허용한 상세 페이지 `/p/{id}`만(D-030 규칙 그대로 · 비활성/숨김 제외). `lastmod` = 원본이 바뀐 날, 1시간 캐시 (D-037) |
 | `GET` | `/robots.txt` | 크롤러 규칙(정적 파일) — `/go/` · `/oauth2/` · `/login/`만 막고 sitemap 위치를 알림. 상세 페이지는 막지 않고 `noindex`로 거름 (D-037) |
 | `POST` | `/api/v1/admin/refresh` | 수집 → 성공하면 정규화. 기본(`youth`)은 매일 자동 갱신과 같은 일, `?source=kstartup` · `?source=myhome` · `?source=alio` · `?source=cleaneye`로 출처를 고름 (ADMIN) |
