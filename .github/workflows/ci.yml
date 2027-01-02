@@ -54,7 +54,7 @@ jobs:
 
       - name: 테스트 리포트 보관
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: build/reports/tests/test
@@ -63,7 +63,7 @@ jobs:
       # 테스트를 통과한 jar 를 docker job 에 넘긴다. 이미지 안에서 다시 빌드하지 않는다(의존성 재다운로드 429 방지).
       - name: 실행 jar 전달
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-jar
           path: build/libs/policy-match-0.0.1-SNAPSHOT.jar
