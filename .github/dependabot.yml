@@ -36,12 +36,15 @@ updates:
         patterns: [ '*' ]
         update-types: [ minor, patch ]
 
-  # Dockerfile 의 기본 이미지
+  # Dockerfile 의 기본 이미지. 자바 큰 버전은 build.gradle · ci.yml 과 함께 직접 올린다(PR 의 CI 는 이미지를 만들지 않아 어긋나도 통과한다)
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: [ 'version-update:semver-major' ]
     groups:
       docker-minor-patch:
         patterns: [ '*' ]

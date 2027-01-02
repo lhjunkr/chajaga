@@ -7,7 +7,7 @@
 |---|---|
 | 서비스 | 나이 · 사는 지역 · 취업 상태 · 연소득으로 공공 출처 5곳의 청년 정책 · 창업 지원 · 공공주택 · 공공기관 채용 공고를 추천하고 신청 방법까지 안내하는 서비스 '찾아가' — https://chajaga.com |
 | 기간 | 2026-09-01 시작 · 09-15 첫 공개 · 매일 운영 중 · 12-07 출시 전 점검 전 항목 통과 |
-| 스택 | Java 21 · Spring Boot 4.1 · Spring Security 7 · MySQL 8.4 · Flyway · JdbcTemplate · Thymeleaf · Caffeine · Docker · Caddy · GitHub Actions · Oracle Cloud VM 2대 |
+| 스택 | Java 21 · Spring Boot 4.2 · Spring Security 7 · MySQL 8.4 · Flyway · JdbcTemplate · Thymeleaf · Caffeine · Docker · Caddy · GitHub Actions · Oracle Cloud VM 2대 |
 | 규모 | PR #1 ~ #94 이상 · 설계 결정 D-001 ~ D-090 · ADR 1건 · Flyway V1 ~ V26 · 테스트 812개 (2026-12-26) |
 | 데이터 | 추천 대상(화면에 보이는 정책 중 만 17세 이하 전용 제외) 5,009건 (12/22) · 보이는 정책 · 공고 5,470건 (온통청년 4,000 · K-Startup 155 · 마이홈 126 · 잡알리오 580 · 지방공공기관 609) · 매일 04:10 ~ 04:32 출처별 자동 갱신 |
 | 성능 | 처음 방문 1.17초 → **0.35초** · 동시 5명 처리량 초당 1.37건 → **10.5건(7.7배)** · 결과 캐시 적중 시 서버 안 127ms → **4.5ms** |

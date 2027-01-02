@@ -14,6 +14,7 @@
 - 구현 순서: 이슈 읽기 → 계획(바꿀 파일 · 테스트) → 구현 → 테스트 통과 → diff 요약.
 - 커밋 메시지: `feat|fix|docs|refactor|test|chore(범위): 한국어 요약` + 본문에 이유 · 수치, 마지막 줄 `Refs #이슈`. PR 본문에는 `Closes #이슈`(머지되면 이슈가 닫힘).
 - PR은 `.github/pull_request_template.md` 형식. `main`은 PR + CI(`build`) 통과로만 머지한다.
+- 언어: 이슈, PR 제목과 본문, 커밋 요약, 나에게 하는 답은 한국어로 쓴다. feat 같은 종류 이름, 코드, 파일 이름, 명령, 오류 메시지는 원문 그대로 둔다. Dependabot이 만든 제목은 고치지 않는다.
 
 ## 코드만 봐서는 모르는 규칙
 - Flyway: 운영에 들어간 V 파일은 절대 고치지 않는다 → 새 V 파일. MySQL DDL은 롤백되지 않아 실패 행이 `flyway_schema_history`에 남으면 다음 실행을 막는다. 칸 이름에 MySQL 예약어 금지(12/14 `SENSITIVE` 사고).
