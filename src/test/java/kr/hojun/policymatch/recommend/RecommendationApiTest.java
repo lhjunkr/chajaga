@@ -53,6 +53,10 @@ class RecommendationApiTest {
         return id;
     }
 
+    void chip(long policyId, String chip) {
+        jdbc.update("INSERT INTO policy_category (policy_id, category_code) VALUES (?, ?)", policyId, chip);
+    }
+
     void guide(long policyId, String field, String fieldStatus, String json) {
         jdbc.update("""
                 INSERT INTO guide (policy_id, source_hash, status, model, prompt_version, generated_at)
@@ -148,6 +152,39 @@ class RecommendationApiTest {
         jdbc.update("UPDATE policy_relation SET confirmed = FALSE WHERE policy_a = ?", rent);
         assertEquals(0, rule.link(), "사람이 끈 관계를 다시 켜지 않는다");
         call("age=25&sido=99").andExpect(jsonPath("$.items[*].policyId", contains((int) rent, (int) molit, (int) allowance)));
+    }
+
+    @Test
+    void 분야를_고르지_않으면_채용만_있는_정책은_빠지고_다른_분야에도_있는_정책은_남는다() throws Exception {
+        long recruitOnly = policy("채용 공고", "기관", "recruit.regular", TODAY, "https://a.kr");
+        chip(recruitOnly, "recruit.entry");
+        long alsoJobs = policy("채용 연계 일자리", "기관", "recruit.intern", TODAY.plusDays(1), "https://a.kr");
+        chip(alsoJobs, "jobs.employment");
+        long rent = policy("월세 지원", "기관", "housing.rent", null, "https://a.kr");
+
+        call("age=25&sido=99").andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidates").value(2))
+                .andExpect(jsonPath("$.items[*].policyId", contains((int) alsoJobs, (int) rent)));
+    }
+
+    @Test
+    void 채용_분야를_고르면_채용_공고가_나온다() throws Exception {
+        long recruit = policy("채용 공고", "기관", "recruit.regular", TODAY, "https://a.kr");
+        policy("월세 지원", "기관", "housing.rent", null, "https://a.kr");
+
+        call("age=25&sido=99&purpose=recruit")
+                .andExpect(jsonPath("$.candidates").value(1))
+                .andExpect(jsonPath("$.items[*].policyId", contains((int) recruit)));
+    }
+
+    @Test
+    void 채용_공고뿐이면_분야를_고르지_않아도_그대로_나온다() throws Exception {
+        long late = policy("늦은 채용", "기관", "recruit.contract", TODAY.plusDays(3), "https://a.kr");
+        long soon = policy("빠른 채용", "기관", "recruit.regular", TODAY, "https://a.kr");
+
+        call("age=25&sido=99")
+                .andExpect(jsonPath("$.candidates").value(2))
+                .andExpect(jsonPath("$.items[*].policyId", contains((int) soon, (int) late)));
     }
 
     @Test
