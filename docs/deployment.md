@@ -59,7 +59,7 @@ curl -X POST http://localhost:8080/api/v1/admin/refresh -H "X-Admin-Token: <ADMI
 ./deploy.sh <이전 커밋 7자리>
 ```
 
-앱이 한 대라 배포 · 재시작마다 40 ~ 50초 동안 Caddy가 점검 화면(`503` + `Retry-After`)을 냅니다. 세션이 앱 메모리에 있어 로그인한 사람은 로그아웃됩니다 (D-031).
+앱이 한 대라 배포 · 재시작마다 40 ~ 50초 동안 Caddy가 점검 화면(`503` + `Retry-After`)을 냅니다. 세션은 DB에 있어 배포 · 재시작해도 로그인이 유지됩니다 (D-049).
 
 Caddy 설정([`deploy/app/Caddyfile`](../deploy/app/Caddyfile))은 자동 배포 대상이 아닙니다. 바꾸면 앱 서버의 `~/policy/Caddyfile`에 복사한 뒤 다시 읽힙니다(연결을 끊지 않음).
 
