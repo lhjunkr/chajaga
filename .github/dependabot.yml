@@ -1,0 +1,48 @@
+# 라이브러리 새 버전을 한 달에 한 번 PR 로 알린다. 자동 머지는 하지 않는다.
+# 혼자 운영하므로 작은 버전(minor · patch)은 종류마다 PR 하나로 묶고, 열린 PR 은 종류마다 2개까지만 둔다.
+# Dependabot PR 에는 저장소 시크릿이 전달되지 않는다. ci.yml 의 build 는 시크릿을 쓰지 않아 그대로 돈다.
+version: 2
+updates:
+  # 서버
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      gradle-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+
+  # 안드로이드 앱
+  - package-ecosystem: gradle
+    directory: /mobile/android
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      android-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+
+  # 워크플로가 쓰는 액션 (.github/workflows)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      actions-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+
+  # Dockerfile 의 기본 이미지
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      docker-minor-patch:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
