@@ -424,19 +424,21 @@ public class PolicyNormalizer implements SourceNormalizer {
         }
     }
 
-    private static String text(JsonNode node, String field) {
+    /**
+     * 필드 값을 JSON 이스케이프를 푼 문자열로 꺼낸다(\n → 줄바꿈). 숫자 필드는 숫자를 문자열로 돌려준다.
+     * toString() 은 JSON 표기라 따옴표만 벗기면 \n 이 두 글자로 남는다. 다른 정규화기와 같이 readValue 로 푼다.
+     */
+    private String text(JsonNode node, String field) {
         JsonNode v = node.path(field);
         if (v.isMissingNode() || v.isNull()) {
             return null;
         }
         String raw = v.toString();
-        if (raw.length() >= 2 && raw.charAt(0) == '"' && raw.charAt(raw.length() - 1) == '"') {
-            raw = raw.substring(1, raw.length() - 1);
-        }
-        return raw.isBlank() ? null : raw;
+        String value = raw.startsWith("\"") ? objectMapper.readValue(raw, String.class) : raw;
+        return value.isBlank() ? null : value;
     }
 
-    private static Long number(JsonNode node, String field) {
+    private Long number(JsonNode node, String field) {
         String t = text(node, field);
         if (t == null) {
             return null;

@@ -131,6 +131,50 @@ class PolicyNormalizerTest {
         assertTrue(active("T-N-EXPIRED"));
     }
 
+    // ---------- 글자 그대로 저장 ----------
+
+    @Test
+    void 줄바꿈_탭_따옴표를_진짜_문자로_저장한다() {
+        // 예전에는 JSON 표기에서 바깥 따옴표만 벗겨 역슬래시 + n 두 글자가 저장됐다
+        String text = "1. 신청\n\t- \"청년\" 대상\r\n2. 접수";
+        set("T-N-IN", "plcySprtCn", text);
+        set("T-N-IN", "plcyNm", "청춘 \"금손\" 모여락\t");
+
+        normalizer.normalize();
+
+        assertEquals(text, column("T-N-IN", "support_content"));
+        assertEquals("청춘 \"금손\" 모여락", column("T-N-IN", "title"));
+    }
+
+    @Test
+    void 원문에_정말로_적힌_역슬래시_n_글자는_그대로_둔다() {
+        String text = "경로는 C:\\new 이고 \\n 은 글자다";
+        set("T-N-IN", "plcySprtCn", text);
+
+        normalizer.normalize();
+
+        assertEquals(text, column("T-N-IN", "support_content"), "한 번만 푼다");
+    }
+
+    @Test
+    void 숫자_null_빈_글은_그대로_옮긴다() {
+        set("T-N-IN", "sprtTrgtMinAge", 19);        // 따옴표 없는 숫자
+        set("T-N-IN", "sprtTrgtMaxAge", " 34 ");    // 글자로 온 숫자
+        set("T-N-IN", "plcySprtCn", null);
+        set("T-N-IN", "plcyExplnCn", "");
+        set("T-N-IN", "etcMttrCn", "   ");
+        set("T-N-IN", "earnEtcCn", 120);            // 글 칸에 온 숫자
+
+        normalizer.normalize();
+
+        assertEquals("19", column("T-N-IN", "min_age"));
+        assertEquals("34", column("T-N-IN", "max_age"));
+        assertNull(column("T-N-IN", "support_content"));
+        assertNull(column("T-N-IN", "description"));
+        assertNull(column("T-N-IN", "etc_matters"));
+        assertEquals("120", column("T-N-IN", "earn_etc_cn"));
+    }
+
     // ---------- 비활성 ----------
 
     @Test
@@ -379,6 +423,17 @@ class PolicyNormalizerTest {
     }
 
     // ---------- 도우미 ----------
+
+    /** 원본 JSON 의 칸 하나를 바꾼다. 값은 JSON 으로 바뀌어 들어간다(줄바꿈 → \n). */
+    private void set(String no, String field, Object value) {
+        jdbc.update("UPDATE policy_raw SET raw_json = JSON_SET(raw_json, ?, ?) WHERE source = 'youth' AND policy_no = ?",
+                "$." + field, value, no);
+    }
+
+    private String column(String no, String column) {
+        return jdbc.queryForObject("SELECT " + column + " FROM policy WHERE source = 'youth' AND policy_no = ?",
+                String.class, no);
+    }
 
     /** ref_url 칼럼(2,048자)보다 긴 참고 링크를 가진 원본. */
     private void rawWithLongUrl(String no) {
