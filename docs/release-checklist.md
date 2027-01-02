@@ -18,7 +18,7 @@
 | 알림 구독 | `RESEND_API_KEY` (운영용 키) | Resend 도메인 `mail.chajaga.com` 인증 완료 상태 |
 
 - 배포(CD)는 서버의 compose 파일을 옮기지 않는다. 리포 `deploy/app/docker-compose.yml`과 서버 파일을 `diff`로 맞춘 뒤 `docker compose up -d app`(약 45초 점검 화면).
-- 앱 세션은 메모리에 있어 배포 · 재시작마다 모두 로그아웃된다(D-031의 대가).
+- 앱 세션은 DB에 있어 배포 · 재시작해도 로그인이 유지된다(D-049).
 
 ## 1. 자동 · 바깥 — `bash scripts/release-check.sh`
 
