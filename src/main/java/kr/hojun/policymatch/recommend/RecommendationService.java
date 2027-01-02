@@ -26,15 +26,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * 추천 3개: 기존 매칭(캐시 포함) → 목적으로 거르기 → 신청 대상으로 거르기(카드) → 순서 규칙 → 중복 제외 → 경로 판정.
+ * 추천 3개: 기존 매칭(캐시 포함) → 목적으로 거르기(없으면 채용 공고 빼기) → 신청 대상으로 거르기(카드) → 순서 규칙 → 중복 제외 → 경로 판정.
  * AI 는 부르지 않는다. 배치가 저장해 둔 값만 읽는다.
  *
- * 배경: docs/decisions.md D-039 · D-046 · D-054
+ * 배경: docs/decisions.md D-039 · D-046 · D-054 · D-095
  */
 @Service
 public class RecommendationService {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    /** 공공기관 채용 탭의 칩 앞부분(application.yml 의 category.tabs) */
+    private static final String RECRUIT = "recruit.";
 
     private final PolicyMatchService matching;
     private final RecommendationStore store;
@@ -55,16 +57,30 @@ public class RecommendationService {
         this.sido = sido;
     }
 
-    /** @param purpose 목적 = 열린 탭 코드(housing · welfare …). null 이면 모든 분야 */
+    /**
+     * @param purpose 목적 = 열린 탭 코드(housing · welfare …). null 이면 모든 분야. 이때 채용 공고는 빼고,
+     *                그래서 후보가 0건이면 넣은 결과를 준다(D-095)
+     */
     public RecommendationResponse recommend(MatchRequest request, String purpose) {
         if (purpose != null && catalog.openTabs().stream().noneMatch(t -> t.code().equals(purpose))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "존재하지 않는 목적입니다: " + purpose + ". 목록은 GET /api/v1/categories 의 탭 코드");
         }
-        List<MatchedPolicy> matched = eligible(request).stream()
-                .filter(p -> purpose == null || p.categories().stream().anyMatch(c -> c.startsWith(purpose + ".")))
-                .toList();
+        List<MatchedPolicy> eligible = eligible(request);
+        if (purpose != null) {
+            return recommend(request, eligible.stream()
+                    .filter(p -> p.categories().stream().anyMatch(c -> c.startsWith(purpose + "."))).toList());
+        }
+        RecommendationResponse response = recommend(request, eligible.stream().filter(p -> !recruitOnly(p)).toList());
+        return response.candidates() > 0 ? response : recommend(request, eligible);
+    }
 
+    /** 분야가 모두 채용인 정책(= 채용 공고). 분야가 없는 정책은 채용으로 보지 않는다. */
+    private static boolean recruitOnly(MatchedPolicy p) {
+        return !p.categories().isEmpty() && p.categories().stream().allMatch(c -> c.startsWith(RECRUIT));
+    }
+
+    private RecommendationResponse recommend(MatchRequest request, List<MatchedPolicy> matched) {
         LocalDate today = today();
         List<Relation> relations = store.relations();
         if (!gate.open()) {
