@@ -137,7 +137,7 @@ flowchart LR
 
 | 구분 | 사용 기술 |
 |---|---|
-| 언어 · 프레임워크 | Java 21, Spring Boot 4.1 |
+| 언어 · 프레임워크 | Java 21, Spring Boot 4.2 |
 | 데이터 | MySQL 8.4, Flyway(V1~V26), JdbcTemplate · NamedParameterJdbcTemplate(조회 · 적재), JPA(스키마 검증) |
 | 외부 연동 | RestClient — 온통청년 Open API · 공공데이터포털 4개(JSON · XML) · Gemini API · Resend 메일 HTTP API · 카카오 연결 끊기 (타임아웃 · 재시도) |
 | 보안 · 로그인 | Spring Security 7 — 카카오 로그인(OAuth2 Client, 회원번호만 · 토큰 저장 안 함), CSRF(세션 쿠키로 사람을 알아보는 요청만), 세션은 MySQL(Spring Session JDBC, HttpOnly · SameSite=Lax · Secure) (D-031 · D-049) |

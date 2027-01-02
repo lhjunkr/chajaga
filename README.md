@@ -8,7 +8,7 @@
 
 <p>
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-437291?logo=openjdk&logoColor=white">
-  <img alt="Spring Boot 4.1.1" src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?logo=springboot&logoColor=white">
+  <img alt="Spring Boot 4.2.1" src="https://img.shields.io/badge/Spring_Boot-4.2.1-6DB33F?logo=springboot&logoColor=white">
   <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white">
   <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white">
@@ -108,7 +108,7 @@
 
 | 구분 | 기술 |
 |---|---|
-| 백엔드 | Java 21, Spring Boot 4.1.1, Spring Security(OAuth2 로그인), Spring Session JDBC |
+| 백엔드 | Java 21, Spring Boot 4.2.1, Spring Security(OAuth2 로그인), Spring Session JDBC |
 | 데이터 | MySQL 8.4, Flyway, JdbcTemplate, Caffeine(검색 결과 캐시) |
 | AI | Gemini API |
 | 화면 | HTML · CSS · JavaScript(프레임워크 없음), Thymeleaf(정책 상세 페이지) |
